@@ -1,3 +1,4 @@
+import Access from "./Access";
 import SystemCard from "./SystemCard";
 import Lineage from "./Lineage";
 import Neighborhood from "./Neighborhood";
@@ -48,6 +49,7 @@ import "./style.css";
 type Row = Record<string, string>;
 type Items = [string, Row][];
 type State = {
+  access_version?: number;
   hub?: string;
   org: { name: string; domain: string; rev: number };
   systems: Row[];
@@ -70,6 +72,8 @@ const roles: Row = {
   receiver: "Получатель",
   architect: "Архитектор",
   reader: "Читатель",
+  auditor: "Аудитор",
+  security: "Безопасность",
   sales_reader: "Только продажи",
   finance: "Финансы",
   director: "ИТ-директор",
@@ -77,15 +81,23 @@ const roles: Row = {
 };
 const role = localStorage.role || "analyst";
 const author = role === "analyst";
-const technical = ["analyst", "sender", "receiver", "architect"].includes(role);
+const technical = [
+  "auditor",
+  "analyst",
+  "sender",
+  "receiver",
+  "architect",
+].includes(role);
 export async function api(
   url: string,
   body?: unknown,
   key = "",
   match?: string,
+  method?: string,
 ) {
   const r = await fetch("/api/v1/" + url, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
+    cache: "no-store",
     headers: {
       "X-Demo": role,
       "Content-Type": "application/json",
@@ -200,6 +212,19 @@ function App() {
       {error} ×
     </button>
   );
+  useEffect(() => {
+    if (!s?.access_version) return;
+    const check = async () => {
+      const { version } = await api("access/version");
+      if (version !== s.access_version) location.reload();
+    };
+    const timer = setInterval(check, 5000);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [s?.access_version]);
   if (!s) return alert || "Загрузка…";
   const profile = (
     <select
@@ -207,7 +232,15 @@ function App() {
       value={role}
       onChange={(e) => {
         localStorage.role = e.target.value;
-        go(e.target.value === "director" ? "/portfolio" : pathname + params);
+        go(
+          e.target.value === "security"
+            ? "/settings"
+            : e.target.value === "director"
+              ? "/portfolio"
+              : pathname === "/settings"
+                ? "/map"
+                : pathname + params,
+        );
       }}
     >
       {Object.keys(roles).map((r) => (
@@ -263,11 +296,10 @@ function App() {
     ["systems", "Системы", Server],
     ["integrations", "Интеграции", ArrowRightLeft],
   ];
-  if (technical)
-    links.push(
-      ["data", "Данные", Database],
-      ["changes", "Изменения", GitBranch],
-    );
+  if (technical) links.push(["data", "Данные", Database]);
+  if (technical && role !== "auditor")
+    links.push(["changes", "Изменения", GitBranch]);
+  if (role === "security") links.push(["settings", "Права доступа", Layers]);
   if (author) links.push(["imports", "Загрузка", Upload]);
   if (author || role === "architect")
     links.push(["review", "Сверка данных", Inbox]);
@@ -404,6 +436,7 @@ function App() {
         </Link>
       </>
     ),
+    settings: role === "security" && <Access />,
     assistant: <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
@@ -624,7 +657,7 @@ function App() {
         )}
         {field ? <Lineage key={id} field={id} /> : table()}
         <p>Передача за пределы указанных правил не подтверждена</p>
-        {field && (
+        {field && role !== "auditor" && (
           <>
             <h2>Обсуждение</h2>
             {s.events

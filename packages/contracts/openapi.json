@@ -323,6 +323,32 @@
         "title": "Question",
         "type": "object"
       },
+      "Scope": {
+        "properties": {
+          "domains": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Domains",
+            "type": "array"
+          },
+          "hidden": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Hidden",
+            "type": "array"
+          }
+        },
+        "required": [
+          "domains",
+          "hidden"
+        ],
+        "title": "Scope",
+        "type": "object"
+      },
       "Setup": {
         "properties": {
           "demo": {
@@ -396,6 +422,181 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/access": {
+      "get": {
+        "operationId": "current_api_v1_access_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Current"
+      },
+      "put": {
+        "operationId": "update_api_v1_access_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update"
+      }
+    },
+    "/api/v1/access/fields": {
+      "get": {
+        "operationId": "field_names_api_v1_access_fields_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Field Names"
+      }
+    },
+    "/api/v1/access/version": {
+      "get": {
+        "operationId": "version_api_v1_access_version_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Version"
+      }
+    },
     "/api/v1/assistant": {
       "get": {
         "operationId": "config_api_v1_assistant_get",

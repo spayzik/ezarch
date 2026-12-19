@@ -1,4 +1,4 @@
-from .core import columns, require, roles, visible
+from .core import columns, field_roles, require, roles, visible
 
 
 def register(api, User, DB):
@@ -14,7 +14,7 @@ def register(api, User, DB):
     def search(q: str, user=User, c=DB):
         result = []
         for k in columns:
-            if k in ("fields", "mapping") and user not in roles[1:5]:
+            if k in ("fields", "mapping") and user not in field_roles:
                 continue
             result.extend(
                 c.execute(
@@ -32,7 +32,7 @@ def register(api, User, DB):
     def collection(k):
         def read(cursor: str = "", user=User, c=DB):
             if k in ("fields", "mapping"):
-                require(user in roles[1:5])
+                require(user in field_roles)
             return [
                 r["data"]
                 for r in c.execute(

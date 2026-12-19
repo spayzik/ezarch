@@ -1,15 +1,16 @@
 from typing import Literal
 
-from .core import require, roles
+from .core import field_roles, require
 
 
-def walk(c, field_id, revision, direction):
+def walk(c, field_id, revision, direction, user):
+    source = "scoped_contracts" if user == "auditor" else "contract_versions"
     # Traverse only field mappings captured in the same registry revision.
     c.execute("set local statement_timeout='2s'")
     rows = c.execute(
-        """
+        f"""
     with recursive versions as (
-      select distinct on (flow) flow,mappings from contract_versions
+      select distinct on (flow) flow,mappings from {source}
       where revision<=%s order by flow,revision desc
     ), edges as (
       select m->'source'->>'external_id' src,m->'target'->>'external_id' dst,m
@@ -51,11 +52,16 @@ def register(api, User, DB):
         user=User,
         c=DB,
     ):
-        require(user in roles[1:5])
+        require(user in field_roles)
         org = c.execute("select rev from org").fetchone()
         require(
             org and (revision is None or 0 < revision <= org["rev"]),
             "Неизвестная ревизия",
             404,
         )
-        return walk(c, fieldId, revision or org["rev"], direction)
+        require(
+            user != "auditor" or revision is None or revision == org["rev"],
+            "Нет доступа к архиву",
+            403,
+        )
+        return walk(c, fieldId, revision or org["rev"], direction, user)

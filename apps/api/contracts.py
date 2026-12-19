@@ -82,6 +82,11 @@ def capture(c, versions, affected, revision):
 def register(api, User, DB):
     @api.get("/contracts")
     def versions(flow: str, revision: int = 2147483647, user=User, c=DB):
+        if user == "auditor":
+            return c.execute(
+                "select *,array[]::text[] as votes from scoped_contracts where flow=%s and revision<=%s",
+                (flow, revision),
+            ).fetchall()
         require(user in roles[1:5])
         return c.execute(
             """select v.*,c.id as change_id,c.author,c.votes,c.signed_digest,c.published_at

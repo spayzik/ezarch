@@ -77,18 +77,22 @@ export default function Versions({
               {x.current_version ? " · действует" : ""}
             </button>
           ))}
-          <Link to={"/changes/" + selected.change_id}>
-            Проект № {selected.change_id} ·{" "}
-            {selected.published_at
-              ? new Date(selected.published_at).toLocaleString("ru")
-              : "Снимок при переносе"}
-          </Link>
-          <p>
-            Согласования ·{" "}
-            {selected.votes
-              .map((x) => (x === "sender" ? "Отправитель" : "Получатель"))
-              .join(", ")}
-          </p>
+          {selected.change_id && (
+            <>
+              <Link to={"/changes/" + selected.change_id}>
+                Проект № {selected.change_id} ·{" "}
+                {selected.published_at
+                  ? new Date(selected.published_at).toLocaleString("ru")
+                  : "Снимок при переносе"}
+              </Link>
+              <p>
+                Согласования ·{" "}
+                {selected.votes
+                  .map((x) => (x === "sender" ? "Отправитель" : "Получатель"))
+                  .join(", ")}
+              </p>
+            </>
+          )}
           <table>
             <thead>
               <tr>

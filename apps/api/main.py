@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import (
+    access,
     assistant,
     contracts,
     discovery,
@@ -102,6 +103,8 @@ def setup(body: Setup, user=User, c=DB):
 
 @api.get("/state")
 def state(user=User, c=DB):
+    if user == "auditor":
+        c.execute("select version from audit_scope for share")
     data = catalog(c, user)
     large = len(data["systems"]) > 80 or len(data["flows"]) >= 150
     if large:
@@ -110,10 +113,15 @@ def state(user=User, c=DB):
         ).fetchone()
         data["hub"] = hub["id"] if hub else data["systems"][0]["external_id"]
     admin = user in roles[1:5]
-    if not admin:
+    if not admin and user != "auditor":
         data.update(fields=[], mapping=[])
     return dict(
         **data,
+        access_version=c.execute("select version from audit_scope").fetchone()[
+            "version"
+        ]
+        if user == "auditor"
+        else None,
         org=c.execute("select * from org").fetchone(),
         changes=c.execute("select * from changes order by id desc limit 50").fetchall()
         if admin
@@ -197,6 +205,7 @@ def apply(
     user=User,
     c=DB,
 ):
+    require(user == "analyst")
     c.execute("select rev from org for update")
     body = [id, base, selected]
     saved = c.execute(
@@ -232,6 +241,7 @@ contracts.register(api, User, DB)
 jobs.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
+access.register(api, User, DB)
 app.include_router(api)
 
 

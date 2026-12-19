@@ -24,6 +24,8 @@ roles = [
     "director",
     "ops",
     "sales_reader",
+    "auditor",
+    "security",
 ]
 
 
@@ -48,10 +50,15 @@ def require(ok, msg="Недостаточно прав", status=403):
         raise HTTPException(status, msg)
 
 
+field_roles = roles[1:5] + ["auditor"]
+
+
 def visible(user, k):
     require(user in roles and k in columns)
     if k in ("fields", "mapping"):
-        require(user in roles[1:5])
+        require(user in field_roles)
+    if user == "auditor":
+        return "scoped_" + k
     if user != "sales_reader":
         return k
     sales = "select * from systems where data->>'domain'='Продажи'"
@@ -70,7 +77,7 @@ def catalog(c, user):
             )
         ]
         for k in columns
-        if k not in ("fields", "mapping") or user in roles[1:5]
+        if k not in ("fields", "mapping") or user in field_roles
     }
 
 
@@ -240,6 +247,9 @@ def advance(c, user, id, action):
             "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
         )
         capture(c, versions, affected | touched(c, row["body"]), rev["rev"])
+        from .access import invalidate
+
+        invalidate(c)
         status = "published"
     else:
         raise HTTPException(404)
