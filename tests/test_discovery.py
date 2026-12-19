@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from test_core import client, post
 
 
@@ -93,3 +94,38 @@ def test_alias_publication():
         for p in read("review")["rows"]
         if p["environment"] == "TEST"
     )
+
+
+@pytest.mark.parametrize("external", ["external-A4", "F-A4"])
+def test_unmatched_route_needs_explicit_confirmation(external):
+    from test_core import publish
+
+    from apps.api.core import columns, draft, parse, tx
+
+    post("setup", data={"name": "Test", "domain": "D"})
+    source = json.loads(Path("fixtures/routes.json").read_text())
+    source["routes"][0]["flow"] = external
+    assert post("sources/routes", data=source).json() == 3
+    with tx() as c:
+        items = parse(
+            {kind: Path("fixtures", kind + ".csv").read_text() for kind in columns}
+        )
+        project = draft(c, "analyst", items, 0)
+    assert publish(project["id"]) == 200
+    assert post("sources/routes", data=source).json() == 0
+
+    def rows():
+        return client.get("/api/v1/review", headers={"X-Demo": "analyst"}).json()[
+            "rows"
+        ]
+
+    row = next(r for r in rows() if r["evidence"]["title"] == external)
+    path = f"review/{row['id']}/match?flow="
+    assert post(path + "F-A4").status_code == 403
+    assert post(path + "F-A1", "architect").status_code == 422
+    assert post(path + "F-A4", "architect").json() == {"created": 1}
+    new = next(r for r in rows() if "new" in r["evidence"])
+    assert new["evidence"]["new"]["name"] == "validUntil"
+    assert new["evidence"]["flow"] == "F-A4"
+    assert post("sources/routes", data=source).json() == 0
+    assert len(client.get("/api/v1/fields", headers={"X-Demo": "analyst"}).json()) == 10

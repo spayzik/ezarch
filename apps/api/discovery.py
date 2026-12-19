@@ -13,7 +13,7 @@ def digest(d):
     return sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()
 
 
-def normalize(c, kind, d):
+def normalize(c, kind, d, source):
     if kind == "assistant":
         yield {
             "kind": "Предложение AI-архитектора",
@@ -85,10 +85,28 @@ def normalize(c, kind, d):
                     }
     elif kind == "routes":
         for r in d["routes"]:
-            f = c.execute(
-                "select data from flows where id=%s and data->>'environment'=%s",
-                (r.get("flow"), d["environment"]),
+            external = r.get("flow")
+            linked = c.execute(
+                "select flow from route_links where source=%s and environment=%s and external_id=%s",
+                (source, d["environment"], external),
             ).fetchone()
+            waiting = (
+                not linked
+                and external
+                and c.execute(
+                    "select 1 from proposals where source=%s and environment=%s and evidence->'route'->>'flow'=%s limit 1",
+                    (source, d["environment"], external),
+                ).fetchone()
+            )
+            flow = linked["flow"] if linked else external
+            f = (
+                None
+                if waiting
+                else c.execute(
+                    "select data from flows where id=%s and data->>'environment'=%s",
+                    (flow, d["environment"]),
+                ).fetchone()
+            )
             if not f:
                 yield {
                     "kind": "Новая связь",
@@ -102,7 +120,7 @@ def normalize(c, kind, d):
             current = [
                 x["data"]
                 for x in c.execute(
-                    "select data from fields where flow=%s order by id", (r["flow"],)
+                    "select data from fields where flow=%s order by id", (flow,)
                 )
             ]
             for item in r["response"]["schema"]:
@@ -113,7 +131,7 @@ def normalize(c, kind, d):
                         "fact": f["data"]["interaction_id"]
                         + " / "
                         + f["data"]["local_code"],
-                        "flow": r["flow"],
+                        "flow": flow,
                         "before": [x["path"] for x in current],
                         "new": item,
                     }
@@ -160,8 +178,16 @@ def sync(c, kind, d):
         (source, digest(d), when),
     ).fetchone():
         return 0
+    count = store(c, kind, d, source, env, when)
+    from .attestation import reconcile
+
+    reconcile(c)
+    return count
+
+
+def store(c, kind, d, source, env, when):
     count = 0
-    for item in normalize(c, kind, d):
+    for item in normalize(c, kind, d, source):
         fingerprint = digest(
             [source, item] if env in (None, "PROD") else [source, env, item]
         )
@@ -192,13 +218,54 @@ def sync(c, kind, d):
                 "update proposals set environment=%s where fingerprint=%s and environment is null",
                 (env, fingerprint),
             )
-    from .attestation import reconcile
-
-    reconcile(c)
     return count
 
 
 def register(api, User, DB):
+    @api.post("/review/{id}/match")
+    def match(id: int, flow: str, user=User, c=DB):
+        require(user == "architect")
+        row = c.execute(
+            "select * from proposals where id=%s and status in ('pending','sent') for update",
+            (id,),
+        ).fetchone()
+        require(row, "Заявка не найдена", 404)
+        route = row["evidence"].get("route", {})
+        external = route.get("flow")
+        env = row["environment"]
+        require(
+            external and route.get("response", {}).get("schema"),
+            "Нет схемы ответа",
+            422,
+        )
+        require(
+            c.execute(
+                "select 1 from flows where id=%s and data->>'environment'=%s and data->>'role'='response' for share",
+                (flow, env),
+            ).fetchone(),
+            "Проверьте код ответа и окружение",
+            422,
+        )
+        c.execute(
+            "insert into route_links(source,environment,external_id,flow,actor,proposal) values(%s,%s,%s,%s,%s,%s) on conflict do nothing",
+            (row["source"], env, external, flow, who(user), id),
+        )
+        require(c.rowcount, "Маршрут уже сопоставлен", 409)
+        count = store(
+            c,
+            "routes",
+            {"environment": env, "routes": [route]},
+            row["source"],
+            env,
+            row["observed"],
+        )
+        c.execute(
+            "update proposals set status='matched',actor=%s,note=%s where id=%s",
+            (who(user), "Подтверждённый поток · " + flow, id),
+        )
+        event(c, user, "match_route", {"id": id, "flow": flow})
+        return {"created": count}
+
     @api.get("/review")
     def queue(user=User, c=DB):
         require(user in ("analyst", "architect"))

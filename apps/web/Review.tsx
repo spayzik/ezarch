@@ -16,7 +16,11 @@ type Proposal = {
     title: string;
     fact: string;
     alias?: { candidate: string; possible_system: string };
-    route?: { receiver_alias?: string };
+    route?: {
+      receiver_alias?: string;
+      flow?: string;
+      response?: { schema: unknown[] };
+    };
     confirmed_receiver?: string;
     survey?: Record<string, string>;
     before?: string[];
@@ -147,6 +151,7 @@ export default function Review() {
         draft: "Проекты",
         reject: "Отклонены",
         published: "Опубликованы",
+        matched: "Сопоставлены",
       }).map(([v, t]) => (
         <button
           key={v}
@@ -211,6 +216,40 @@ export default function Review() {
               <summary>Свидетельство</summary>
               <pre>{JSON.stringify(e, null, 2)}</pre>
             </details>
+            {role === "architect" &&
+              ["pending", "sent"].includes(filter) &&
+              e.route?.flow &&
+              e.route?.response?.schema && (
+                <form
+                  key={r.id}
+                  onSubmit={async (x) => {
+                    x.preventDefault();
+                    const flow = String(
+                      new FormData(x.currentTarget).get("flow"),
+                    );
+                    await api(
+                      "review/" +
+                        r.id +
+                        "/match?" +
+                        new URLSearchParams({ flow }),
+                      {},
+                    );
+                    show("matched");
+                    update();
+                  }}
+                >
+                  <p>
+                    Свяжите внешний ответ {e.route.flow} с опубликованным
+                    потоком того же окружения. Отличия полей попадут на
+                    отдельную проверку.
+                  </p>
+                  <label>
+                    Код подтверждённого потока
+                    <input name="flow" required placeholder="Например, F-A4" />
+                  </label>
+                  <button className="primary">Подтвердить соответствие</button>
+                </form>
+              )}
             {["pending", "sent"].includes(filter) && role !== "architect" && (
               <form
                 key={r.id}
