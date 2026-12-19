@@ -1316,12 +1316,23 @@ export interface components {
         /** Setup */
         Setup: {
             /**
+             * Dataset
+             * @default north
+             * @enum {string}
+             */
+            dataset: "north" | "publication";
+            /**
              * Demo
              * @default false
              */
             demo: boolean;
             /** Domain */
             domain: string;
+            /**
+             * Include Routes
+             * @default false
+             */
+            include_routes: boolean;
             /** Name */
             name: string;
         };

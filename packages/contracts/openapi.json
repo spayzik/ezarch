@@ -813,6 +813,15 @@
       },
       "Setup": {
         "properties": {
+          "dataset": {
+            "default": "north",
+            "enum": [
+              "north",
+              "publication"
+            ],
+            "title": "Dataset",
+            "type": "string"
+          },
           "demo": {
             "default": false,
             "title": "Demo",
@@ -822,6 +831,11 @@
             "minLength": 1,
             "title": "Domain",
             "type": "string"
+          },
+          "include_routes": {
+            "default": false,
+            "title": "Include Routes",
+            "type": "boolean"
           },
           "name": {
             "minLength": 1,

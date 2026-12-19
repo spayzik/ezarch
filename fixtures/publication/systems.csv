@@ -1,0 +1,6 @@
+external_id,name,domain,purpose,owner_group
+ERP,1С ERP,Учёт,Утверждение цен,erp
+ESB,Шина ESB,Интеграции,Преобразование цен,bus
+CPQ,DealSystem,Продажи,Расчёт предложений,cpq
+CRM,CRM,Продажи,Сделки,sales
+PORTAL,Портал,Клиенты,Статус предложения,portal

@@ -57,7 +57,7 @@ type Items = [string, Row][];
 type State = {
   access_version?: number;
   hub?: string;
-  org: { name: string; domain: string; rev: number };
+  org: { dataset?: string; name: string; domain: string; rev: number };
   systems: Row[];
   flows: Row[];
   fields: Row[];
@@ -359,19 +359,36 @@ function App() {
             </label>
             <button className="primary">Создать вручную</button>
             {session.demo && (
-              <button
-                type="button"
-                onClick={async () => {
-                  await api("setup", {
-                    demo: true,
-                    name: "Север",
-                    domain: "Продажи",
-                  });
-                  go("/map");
-                }}
-              >
-                Открыть демо
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api("setup", {
+                      demo: true,
+                      name: "Север",
+                      domain: "Продажи",
+                      include_routes: true,
+                    });
+                    go("/map");
+                  }}
+                >
+                  Открыть демо «Север»
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api("setup", {
+                      demo: true,
+                      name: "Публикация цен",
+                      domain: "Продажи",
+                      dataset: "publication",
+                    });
+                    go("/map");
+                  }}
+                >
+                  Открыть демо «Публикация цен»
+                </button>
+              </>
             )}
           </form>
         )}
@@ -401,6 +418,7 @@ function App() {
   links.push(["assistant", "AI-архитектор", Sparkles]);
   const { systems, flows, fields, mapping } =
     requestRoute && route?.key === routeKey ? route : s;
+  const publication = s.org.dataset === "publication";
   const cameraKey = identity + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
@@ -911,14 +929,11 @@ function App() {
                           }));
                     }}
                     nodes={systems.map((r, i) => {
-                      const j = [
-                          "CRM",
-                          "MDM",
-                          "WMS",
-                          "CPQ",
-                          "ESB",
-                          "ERP",
-                        ].indexOf(r.external_id),
+                      const j = (
+                          publication
+                            ? ["ERP", "ESB", "CPQ", "", "PORTAL", "CRM"]
+                            : ["CRM", "MDM", "WMS", "CPQ", "ESB", "ERP"]
+                        ).indexOf(r.external_id),
                         n = j < 0 ? 6 + i : j;
                       return {
                         type: "box",
@@ -952,14 +967,24 @@ function App() {
                       id: f.external_id,
                       source: f.sender,
                       target: f.receiver,
-                      sourceHandle:
-                        f.role === "event"
+                      sourceHandle: publication
+                        ? f.local_code === "P3"
+                          ? "bottoms"
+                          : f.local_code === "P4"
+                            ? "lefts"
+                            : "rights"
+                        : f.role === "event"
                           ? "bottoms"
                           : f.role === "response"
                             ? "lefts"
                             : "rights",
-                      targetHandle:
-                        f.role === "event"
+                      targetHandle: publication
+                        ? f.local_code === "P3"
+                          ? "topt"
+                          : f.local_code === "P4"
+                            ? "rightt"
+                            : "leftt"
+                        : f.role === "event"
                           ? "topt"
                           : f.role === "response"
                             ? "rightt"

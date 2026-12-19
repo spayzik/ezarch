@@ -1,11 +1,9 @@
-import json
-from pathlib import Path
+"""Populate explicitly selected local demo data through the publication service."""
 
-from . import discovery, monitoring, portfolio
+import os
+
 from .main import seed, tx
 
-with tx() as c:
-    seed(c)
-    portfolio.seed(c)
-    monitoring.seed(c)
-    discovery.sync(c, "routes", json.loads(Path("fixtures/routes.json").read_text()))
+if __name__ == "__main__":
+    with tx() as c:
+        seed(c, os.getenv("EZ_DATASET", "north"), include_routes=True)

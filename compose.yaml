@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: ezarch
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a local DB_PASSWORD}
-    ports: ["127.0.0.1:55432:5432"]
+    ports: ["127.0.0.1:${EZ_PG_PORT:-55432}:5432"]
     volumes: [ezdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
@@ -19,6 +19,7 @@ services:
       DB_PORT: 5432
       DB_PASSWORD: ${DB_PASSWORD}
       EZ_DEMO: "1"
+      EZ_DATASET: ${EZ_DATASET:-north}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       GRAFANA_URL: ${GRAFANA_URL:-}
       LLM_URL: ${LLM_URL:-}
@@ -39,7 +40,7 @@ services:
       migrate: {condition: service_completed_successfully}
       seed: {condition: service_completed_successfully, required: false}
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8765
-    ports: ["127.0.0.1:8766:8765"]
+    ports: ["127.0.0.1:${EZ_PORT:-8766}:8765"]
   worker:
     <<: *runtime
     depends_on: *ready

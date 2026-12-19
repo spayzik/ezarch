@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
@@ -62,27 +64,63 @@ def ready(c=DB):
     ).fetchone()
 
 
-def seed(c):
-    c.execute(
-        "insert into org(id,name,domain) values(1,'Север','Продажи') on conflict do nothing"
+def seed(c, dataset="north", include_routes=False):
+    require(identity.DEMO, "В защищённом режиме демоданные запрещены")
+    require(dataset in ("north", "publication"), "Неизвестный набор", 422)
+    c.execute("lock table org in exclusive mode")
+    north = dataset == "north"
+    folder = Path("fixtures") if north else Path("fixtures/publication")
+    items = parse(
+        {k: (folder / (k + ".csv")).read_text(encoding="utf-8") for k in columns}
     )
-    items = parse({k: Path("fixtures", k + ".csv").read_text() for k in columns})
-    if c.execute("select rev from org").fetchone()["rev"]:
+    existing = c.execute("select * from org").fetchone()
+    if existing:
+        if not existing["dataset"]:
+            # Allow the original four-file onboarding scenario, but never mix datasets.
+            first = c.execute("select body from changes where rev=1").fetchone()
+            expected = sorted(items, key=lambda pair: (pair[0], pair[1]["external_id"]))
+            original = (
+                sorted(
+                    first["body"], key=lambda pair: (pair[0], pair[1]["external_id"])
+                )
+                if first
+                else []
+            )
+            require(original == expected, "Нужна отдельная чистая база для демо", 409)
+            c.execute("update org set dataset=%s", (dataset,))
+        else:
+            require(
+                existing["dataset"] == dataset,
+                "Смена набора требует отдельной базы",
+                409,
+            )
+    else:
+        c.execute(
+            "insert into org(id,name,domain,dataset) values(1,%s,'Продажи',%s)",
+            ("Север" if north else "Публикация цен", dataset),
+        )
+        i = draft(c, "analyst", items, 0)["id"]
+        for user, action in zip(
+            ["analyst", "sender", "receiver", "architect"],
+            ["submit", "review", "review", "publish"],
+        ):
+            advance(c, user, i, action)
+    if north:
         assignments.seed(c)
-        return
-    i = draft(c, "analyst", items, 0)["id"]
-    for user, action in zip(
-        ["analyst", "sender", "receiver", "architect"],
-        ["submit", "review", "review", "publish"],
-    ):
-        advance(c, user, i, action)
-    assignments.seed(c)
+        portfolio.seed(c)
+        monitoring.seed(c)
+        if include_routes:
+            discovery.sync(
+                c, "routes", json.loads(Path("fixtures/routes.json").read_text())
+            )
 
 
 class Setup(BaseModel):
     name: str = Field(min_length=1)
     domain: str = Field(min_length=1)
     demo: bool = False
+    include_routes: bool = False
+    dataset: Literal["north", "publication"] = "north"
 
 
 @api.post("/setup")
@@ -92,11 +130,7 @@ def setup(body: Setup, user=User, c=DB):
     require(not c.execute("select 1 from org").fetchone(), "Уже настроено", 409)
     if body.demo:
         require(identity.DEMO)
-        seed(c)
-        from . import portfolio
-
-        portfolio.seed(c)
-        monitoring.seed(c)
+        seed(c, body.dataset, body.include_routes)
     else:
         c.execute(
             "insert into org(id,name,domain) values(1,%s,%s)", (body.name, body.domain)
