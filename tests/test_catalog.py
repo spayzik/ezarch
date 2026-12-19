@@ -82,3 +82,12 @@ def test_ranked_catalog_3000():
     assert read("catalog/flows?sort=path").status_code == 422
     assert read("catalog/systems?sort=name", "sales_reader").json()["total"] == 2
     assert read("catalog/fields?sort=contract_version").status_code == 200
+
+
+def test_group_direction():
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    url = "graph/groups?system=ERP&group=ESB&direction="
+    for direction, key in [("in", "receiver"), ("out", "sender")]:
+        rows = read(url + direction).json()["rows"]
+        assert rows and all(f[key] == "ERP" for f in rows)
+        assert not read(url + direction, "sales_reader").json()["rows"]

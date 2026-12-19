@@ -1,9 +1,11 @@
 from typing import Literal
 
+from fastapi import Query
+
 from .core import field_roles, require
 
 
-def walk(c, field_id, revision, direction, user):
+def walk(c, field_id, revision, direction, user, offset=0):
     source = "scoped_contracts" if user == "auditor" else "contract_versions"
     # Traverse only field mappings captured in the same registry revision.
     c.execute("set local statement_timeout='2s'")
@@ -27,17 +29,19 @@ def walk(c, field_id, revision, direction, user):
       ) e
       where not e.next_id=any(w.visited) and cardinality(w.steps)<9
     )
-    select dir,visited,steps from walk where cardinality(steps)>0 limit 101
+    select dir,visited,steps from walk where cardinality(steps)>0 order by cardinality(steps),dir,visited,steps limit 101 offset %s
     """,
         (
             revision,
             field_id,
             field_id,
             ["upstream", "downstream"] if direction == "both" else [direction],
+            offset,
         ),
     ).fetchall()
     return {
         "revision": revision,
+        "more": len(rows) > 100 and len(rows[100]["steps"]) <= 8,
         "truncated": len(rows) > 100 or any(len(x["steps"]) > 8 for x in rows),
         "paths": [r for r in rows[:100] if len(r["steps"]) <= 8],
     }
@@ -49,6 +53,7 @@ def register(api, User, DB):
         fieldId: str,
         revision: int | None = None,
         direction: Literal["both", "upstream", "downstream"] = "both",
+        offset: int = Query(0, ge=0),
         user=User,
         c=DB,
     ):
@@ -64,4 +69,4 @@ def register(api, User, DB):
             "Нет доступа к архиву",
             403,
         )
-        return walk(c, fieldId, revision or org["rev"], direction, user)
+        return walk(c, fieldId, revision or org["rev"], direction, user, offset)

@@ -195,7 +195,10 @@ export default function Monitoring() {
           {i.values?.map((v) => (
             <div key={v.name} className="row">
               {v.name} · {v.value} · {new Date(v.observed).toLocaleString("ru")}{" "}
-              · возраст при проверке {v.age} с · {v.status}
+              · возраст при проверке {v.age} с ·{" "}
+              {v.status === "Устарело"
+                ? "Нет актуальных данных · устарело"
+                : v.status}
             </div>
           ))}
         </section>

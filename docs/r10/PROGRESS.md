@@ -13,3 +13,5 @@
 npm ci, npm ci --prefix packages/contracts, uv venv, uv pip install -r requirements.txt, npm run build, CHROMIUM_PATH=/usr/bin/chromium npm run preflight PASS. Первый preflight без пути не нашёл браузер. docker compose up -d db, source scripts/local.sh, alembic upgrade head, python -m apps.api.seed, pg_dump -Fc и pg_restore в ezarch_restore_test выполнены. Chromium на R6 после Обсуждение → Обзор → Обсуждение вернул пустую строку. Далее сортировка и ввод.
 
 R6.1 · alembic upgrade head на заполненной 023 и пустой ezarch_test PASS. DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py 3 PASS, 3000/3000 в каждом порядке и возврат, 0 дублей. npm run build и node tests/e2e/draft.mjs PASS. Далее направление групп и пути.
+
+R7 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py::test_group_direction tests/test_contracts.py 5 PASS. Направление группы проверено на ERP и ограниченной роли. Далее HTTP и worker.

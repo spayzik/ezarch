@@ -41,6 +41,7 @@ def register(api, User, DB):
         groupBy: Literal["neighbor", "domain", "interface"] = "neighbor",
         environment: str = "PROD",
         cursor: str = "",
+        direction: Literal["both", "in", "out"] = "both",
         user=User,
         c=DB,
     ):
@@ -53,8 +54,19 @@ def register(api, User, DB):
             f"""select f.data from {visible(user, "flows")} f
            join {visible(user, "systems")} s on s.id=case when sender=%s then receiver else sender end
            where (sender=%s or receiver=%s) and f.data->>'environment'=%s and {match}=%s and f.id>%s
+           and (%s='both' or (sender=%s)=(%s='out'))
            order by f.id limit 26""",
-            (system, system, system, environment, group, cursor),
+            (
+                system,
+                system,
+                system,
+                environment,
+                group,
+                cursor,
+                direction,
+                system,
+                direction,
+            ),
         ).fetchall()
         return {"rows": [x["data"] for x in rows[:25]], "truncated": len(rows) > 25}
 
