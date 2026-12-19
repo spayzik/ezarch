@@ -50,7 +50,7 @@ jobs:
       - run: node tests/e2e/assistant-back.mjs
       - run: node tests/e2e/workspace.mjs
       - run: node tests/e2e/draft.mjs
-      - run: node tests/e2e/r101.mjs
+      - run: node --test tests/e2e/r101.mjs
       - run: node tests/e2e/review-drafts.mjs
       - run: node tests/e2e/versions.mjs
       - run: node tests/e2e/costs.mjs

@@ -2,7 +2,7 @@
 // uses the real API and DB. Failed reads and writes are injected by Playwright.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, test } from "node:test";
+import { after, afterEach, test } from "node:test";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.TEST_BASE || "http://127.0.0.1:8766/");
@@ -11,6 +11,17 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
 after(() => browser.close());
+
+// Emit the failing subcase and the assertion location even if the CI log
+// archive isn't available. Keep message bodies and response data out.
+afterEach((t) => {
+  if (t.passed || !process.env.GITHUB_ACTIONS) return;
+  const stack = t.error?.stack || "";
+  const line = stack.match(/r101\.mjs:(\d+):/)?.[1] || "1";
+  console.log(
+    `::error file=tests/e2e/r101.mjs,line=${line}::${t.name} · ${t.error?.name || "failure"}`,
+  );
+});
 
 async function open(
   t,
