@@ -21,3 +21,38 @@ def test_observation(reset):
         ).status_code
         == 422
     )
+
+
+def test_without_catalog():
+    post("setup", data={"name": "Test", "domain": "D"})
+    source = json.loads(Path("fixtures/routes.json").read_text())
+    assert post("sources/routes", data=source).json() == 3
+    rows = client.get("/api/v1/review", headers={"X-Demo": "analyst"}).json()["rows"]
+    assert rows[0]["evidence"]["kind"] == "Новая связь"
+    survey = {
+        "name": "First",
+        "owner": "bus",
+        "purpose": "Demo",
+        "domain": "D",
+        "peer": "Unknown",
+        "source": "owner",
+        "external_id": "first",
+    }
+    assert post("sources/survey", data=survey).json() == 1
+    row = client.get("/api/v1/review", headers={"X-Demo": "analyst"}).json()["rows"][-1]
+    result = post(f"review/{row['id']}?action=draft")
+    assert result.status_code == 200 and result.json() == 1
+    assert client.get("/api/v1/systems", headers={"X-Demo": "analyst"}).json() == []
+
+
+def test_openapi_yaml():
+    raw = "openapi: 3.1.0\npaths:\n  /prices:\n    get: {}"
+    assert post("sources/openapi", data={"yaml": raw}).json() == 1
+    assert (
+        post(
+            "sources/openapi",
+            data={"yaml": raw + "\nexternal:\n  $ref: https://invalid.example"},
+        ).status_code
+        == 422
+    )
+    assert post("sources/openapi", data={"yaml": "paths: &a [*a]"}).status_code == 422

@@ -9,6 +9,7 @@ type Proposal = {
     kind: string;
     title: string;
     fact: string;
+    survey?: Record<string, string>;
     before?: string[];
     new?: { name: string; type: string; required: boolean };
   };
@@ -36,21 +37,58 @@ export default function Review() {
           <select value={kind} onChange={(x) => choose(x.target.value)}>
             <option value="routes">Маршруты ESB</option>
             <option value="directory">Каталог AD</option>
-            <option value="openapi">OpenAPI JSON</option>
+            <option value="openapi">OpenAPI JSON / YAML</option>
           </select>
           <input
             aria-label="Загрузить файл"
             type="file"
-            accept=".json"
+            accept={kind === "openapi" ? ".json,.yaml,.yml" : ".json"}
             onChange={async (x) => {
               const f = x.target.files?.[0];
               if (f) {
-                await api("sources/" + kind, JSON.parse(await f.text()));
+                const raw = await f.text();
+                await api(
+                  "sources/" + kind,
+                  /\.ya?ml$/i.test(f.name) ? { yaml: raw } : JSON.parse(raw),
+                );
                 update();
               }
             }}
           />
         </div>
+      )}
+      {localStorage.role !== "architect" && (
+        <details>
+          <summary>Начать с анкеты владельца</summary>
+          <form
+            onSubmit={async (x) => {
+              x.preventDefault();
+              const node = x.currentTarget;
+              await api("sources/survey", {
+                ...Object.fromEntries(new FormData(node)),
+                source: "owner",
+              });
+              node.reset();
+              show("pending");
+              update();
+            }}
+          >
+            {Object.entries({
+              external_id: "Код",
+              name: "Система",
+              purpose: "Назначение",
+              owner: "Группа владельца",
+              domain: "Домен",
+              peer: "Предполагаемый получатель",
+            }).map(([key, title]) => (
+              <label key={key}>
+                {title}
+                <input name={key} required />
+              </label>
+            ))}
+            <button>Передать анкету</button>
+          </form>
+        </details>
       )}
       {Object.entries({
         pending: "К проверке",
@@ -150,6 +188,9 @@ export default function Review() {
                       </label>
                       <button value="draft">Создать проект версии</button>
                     </>
+                  )}
+                  {e.survey && (
+                    <button value="draft">Создать проект карточки</button>
                   )}
                   <button value="reject">Отклонить</button>
                   {filter === "pending" && (

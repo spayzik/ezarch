@@ -1,7 +1,9 @@
 import json
 from datetime import UTC, datetime
 from hashlib import sha256
+from uuid import UUID
 
+import yaml
 from fastapi import HTTPException
 
 from .core import Jsonb, draft, event, require
@@ -18,11 +20,34 @@ def normalize(c, kind, d):
             "title": d["proposal"],
             "fact": f"Ревизия {d['revision']} · требуется проверка",
         }
+    elif kind == "survey":
+        require(
+            all(
+                isinstance(d.get(k), str) and d[k].strip()
+                for k in (
+                    "name",
+                    "owner",
+                    "purpose",
+                    "domain",
+                    "source",
+                    "peer",
+                    "external_id",
+                )
+            ),
+            "Заполните анкету",
+            422,
+        )
+        yield {
+            "kind": "Анкета владельца",
+            "title": d["name"],
+            "fact": d["name"] + " → " + d["peer"] + " · маршрут не подтверждён",
+            "survey": d,
+        }
     elif kind == "directory":
         for u in d["users"]:
             c.execute(
                 "insert into directory values(%s,%s,%s,%s) on conflict(directory,guid) do update set account=excluded.account,enabled=excluded.enabled",
-                (d["source"], u["objectGUID"], u["account"], u["enabled"]),
+                (d["source"], UUID(u["objectGUID"]), u["account"], u["enabled"]),
             )
     elif kind == "openapi":
         require(
@@ -133,7 +158,30 @@ def register(api, User, DB):
     @api.post("/sources/{kind}")
     def ingest(kind: str, data: dict, user=User, c=DB):
         require(user == "analyst")
-        require(kind in ("directory", "openapi", "routes"))
+        require(kind in ("directory", "openapi", "routes", "survey"))
+        if kind == "openapi" and "yaml" in data:
+            try:
+                raw = data["yaml"]
+                require(
+                    isinstance(raw, str) and len(raw) <= 500000, "Превышен размер", 413
+                )
+                for token in yaml.scan(raw):
+                    require(
+                        not isinstance(
+                            token,
+                            (
+                                yaml.tokens.AliasToken,
+                                yaml.tokens.AnchorToken,
+                                yaml.tokens.TagToken,
+                            ),
+                        ),
+                        "YAML со ссылками или тегами не поддерживается",
+                        422,
+                    )
+                data = yaml.safe_load(raw)
+                require(isinstance(data, dict), "Нужен документ OpenAPI", 422)
+            except (yaml.YAMLError, RecursionError) as e:
+                raise HTTPException(422, "Проверьте YAML") from e
         try:
             return sync(c, kind, data)
         except (TypeError, KeyError, ValueError, AttributeError) as e:
@@ -162,7 +210,24 @@ def register(api, User, DB):
         )
         item = row["evidence"]
         change = None
-        if action == "draft":
+        if action == "draft" and "survey" in item:
+            d = item["survey"]
+            system = {k: d[k] for k in ("name", "purpose", "domain", "external_id")}
+            system["owner_group"] = d["owner"]
+            require(
+                not c.execute(
+                    "select 1 from systems where id=%s", (system["external_id"],)
+                ).fetchone(),
+                "Система уже есть",
+                409,
+            )
+            change = draft(
+                c,
+                user,
+                [["systems", system]],
+                c.execute("select rev from org").fetchone()["rev"],
+            )["id"]
+        elif action == "draft":
             require(
                 "new" in item and master and version, "Проверьте мастер и версию", 422
             )
