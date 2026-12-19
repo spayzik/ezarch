@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import { DependencyForm, Impact, type Effect, type Placement } from "./Impact";
 import { role } from "./auth";
@@ -188,7 +189,7 @@ export default function Monitoring() {
             ))}
           {i.grafana && (
             <a href={i.grafana} rel="noreferrer" target="_blank">
-              Показать интервал в Grafana ↗
+              Показать интервал в Grafana <ArrowUpRight aria-hidden="true" />
             </a>
           )}
           {i.values?.map((v) => (

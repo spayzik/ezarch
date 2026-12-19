@@ -38,6 +38,7 @@ import {
   X,
   ChevronRight,
   ArrowRight,
+  ArrowUpRight,
   Rows3,
   Layers3,
   LayoutGrid,
@@ -783,7 +784,7 @@ function App() {
                 className="secondary"
                 to={mapLink(mapOrigin, focus.external_id)}
               >
-                На карте ↗
+                На карте <ArrowUpRight aria-hidden="true" />
               </Link>
               {author && (
                 <Sheet primary title={<> Предложить новую версию </>}>
@@ -1018,7 +1019,9 @@ function App() {
             {detail?.flow
               ? info(detail.flow)
               : flows.filter((f) => f.external_id === field.flow_id).map(info)}
-            <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
+            <Link to={"/map?flow=" + field.flow_id}>
+              На карте <ArrowUpRight aria-hidden="true" />
+            </Link>
             {state?.returnMap && (
               <Link to={state.returnMap}>
                 Вернуться к шагу {state.returnStep} на карте

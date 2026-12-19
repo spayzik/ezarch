@@ -56,7 +56,8 @@ try {
   await page.mouse.move(pos.x + 65, pos.y + 70, { steps: 10 });
   await page.mouse.up();
   assert.ok((await node.boundingBox()).x > pos.x + 20);
-  await node.press("Enter");
+  await node.focus();
+  await page.keyboard.press("Enter");
   await page.getByText("Открыть систему", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await page.getByLabel("Слои", { exact: true }).selectOption("path");
@@ -75,11 +76,19 @@ try {
     "Обсуждение",
   );
   await page.keyboard.press("Home");
+  await page
+    .locator("[role=tab]:focus[aria-selected=true]")
+    .filter({ hasText: "Обзор" })
+    .waitFor();
   await page.keyboard.press("ArrowRight");
+  await page
+    .locator("[role=tab]:focus[aria-selected=true]")
+    .filter({ hasText: "Атрибуты" })
+    .waitFor();
   await page.getByRole("link", { name: "Price", exact: true }).click();
   await page.getByRole("heading", { name: "Price", exact: true }).waitFor();
   assert.equal(
-    await page.getByText("На карте ↗", { exact: true }).getAttribute("href"),
+    await page.getByText("На карте", { exact: true }).getAttribute("href"),
     "/map?flow=F-A3",
   );
   await page.getByText("Вернуться к шагу A4 на карте", { exact: true }).click();
@@ -93,6 +102,10 @@ try {
   await page.locator(".rowSelect").first().press("Enter");
   await page.locator(".rowInspector a").click();
   await tab("Свойства").press("ArrowRight");
+  await page
+    .locator("[role=tab]:focus[aria-selected=true]")
+    .filter({ hasText: "Потоки" })
+    .waitFor();
   await page.getByText("← Реестр").click();
   await page.locator("tr[aria-selected=true]").waitFor();
   await page.locator("th[aria-sort=descending]").waitFor();
@@ -134,7 +147,42 @@ try {
   assert.ok(
     await page.locator("main").evaluate((e) => e.scrollWidth <= e.clientWidth),
   );
+  await open("integrations/INT-142?flow=F-A4");
+  await page.waitForFunction(() => {
+    const step = document.querySelector(".flowChain .chosen");
+    return step && step.getBoundingClientRect().right <= innerWidth;
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open("map?flow=F-A4");
+  await page.getByText("Открыть интеграцию →").waitFor();
+  assert.ok(
+    await page
+      .locator(".inspector .primary")
+      .evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight),
+  );
+  await page.route("**/auth/session", (r) =>
+    r.fulfill({ status: 401, body: "" }),
+  );
+  await page.goto(base);
+  await page.getByRole("link", { name: "Войти через организацию" }).waitFor();
+  assert.equal(
+    await page.locator(".setup a").getAttribute("href"),
+    "/auth/login",
+  );
   console.log("R6 workspace OK");
+} catch (error) {
+  const frame = error.stack
+    .split("\n")
+    .find((x) => x.includes("workspace.mjs:"));
+  console.error(
+    "::error::" +
+      error.message.split("\n")[0] +
+      " " +
+      frame +
+      " " +
+      new URL(page.url()).pathname,
+  );
+  throw error;
 } finally {
   await browser.close();
 }

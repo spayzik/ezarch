@@ -92,7 +92,7 @@ try {
   await page.getByText("Price", { exact: true }).waitFor();
   await page.screenshot({ path: "docs/contract.png" });
   await click("Price");
-  await click("На карте ↗");
+  await click("На карте");
   await page.waitForURL("**/map?flow=F-A3");
   console.log("Реестр, повтор импорта, карта и переходы OK");
 } catch (e) {

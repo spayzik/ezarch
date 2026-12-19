@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import { Feedback } from "./Workspace";
 import { useEffect, useState, useRef } from "react";
 import { session } from "./auth";
@@ -155,7 +156,7 @@ export default function Assistant({
             {!!answer.facts.length && <h3>Источники</h3>}
             {answer.facts.map(([fact, url], i) => (
               <Link to={url} key={i}>
-                {fact} ↗
+                {fact} <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
             <p>{answer.gap}</p>

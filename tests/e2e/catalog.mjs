@@ -27,7 +27,7 @@ try {
   await page.screenshot({ path: "docs/catalog.png" });
   await page.goto(base + "data/P99999");
   await page.getByRole("heading", { name: "value99999" }).waitFor();
-  await click("На карте ↗");
+  await click("На карте");
   await page.getByText("Открыть интеграцию →").waitFor();
   await click("Открыть интеграцию →");
   await page.getByText(/value99999 ·/).waitFor();
