@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: python -m unittest scripts.check_pilot
       - run: npx playwright install --with-deps chromium
       - run: npm run preflight
       - run: openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env

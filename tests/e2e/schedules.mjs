@@ -20,9 +20,13 @@ try {
     .filter({ hasText: "Запросить подтверждение" })
     .locator("summary")
     .click();
-  await page.getByText("Запросить подтверждение").waitFor();
+  await page
+    .getByRole("button", { name: "Запросить подтверждение", exact: true })
+    .waitFor();
   await page.screenshot({ path: "docs/schedule.png" });
-  await page.getByText("Запросить подтверждение").click();
+  await page
+    .getByRole("button", { name: "Запросить подтверждение", exact: true })
+    .click();
   await page.getByText("Отправить", { exact: true }).waitFor();
 } finally {
   await browser.close();
