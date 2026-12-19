@@ -43,6 +43,16 @@ try {
     console.log(selector, ratio.toFixed(2));
     assert.ok(ratio >= 4.5, selector);
   }
+  // Check keyboard activation independently of pointer capture during dragging.
+  await node.focus();
+  await page.locator('.react-flow__node[data-id="CRM"]:focus').waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByText("Открыть систему", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page
+    .locator(".inspector .primary")
+    .filter({ hasText: "Открыть интеграцию" })
+    .waitFor();
   const viewport = page.locator(".react-flow__viewport");
   const before = await viewport.getAttribute("style");
   await page.locator(".react-flow__controls-zoomin").click();
@@ -56,10 +66,6 @@ try {
   await page.mouse.move(pos.x + 65, pos.y + 70, { steps: 10 });
   await page.mouse.up();
   assert.ok((await node.boundingBox()).x > pos.x + 20);
-  await node.focus();
-  await page.keyboard.press("Enter");
-  await page.getByText("Открыть систему", { exact: true }).waitFor();
-  await page.keyboard.press("Escape");
   await page.getByLabel("Слои", { exact: true }).selectOption("path");
   await page.waitForFunction(
     () => document.querySelectorAll(".react-flow__edge").length === 4,
