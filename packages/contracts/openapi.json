@@ -90,6 +90,17 @@
             "maxLength": 100,
             "title": "Vendor",
             "type": "string"
+          },
+          "zone": {
+            "default": "",
+            "enum": [
+              "",
+              "Внутренняя",
+              "Внешняя",
+              "DMZ"
+            ],
+            "title": "Zone",
+            "type": "string"
           }
         },
         "required": [

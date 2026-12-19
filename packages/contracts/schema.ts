@@ -1071,6 +1071,12 @@ export interface components {
              * @default
              */
             vendor: string;
+            /**
+             * Zone
+             * @default
+             * @enum {string}
+             */
+            zone: "" | "Внутренняя" | "Внешняя" | "DMZ";
         };
         /** Contract */
         Contract: {

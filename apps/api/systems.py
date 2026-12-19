@@ -16,6 +16,7 @@ class Card(BaseModel):
     support: str = Field(default="", max_length=100)
     vendor: str = Field(default="", max_length=100)
     sla: str = Field(default="", max_length=100)
+    zone: Literal["", "Внутренняя", "Внешняя", "DMZ"] = ""
     criticality: Literal["", "low", "medium", "high"] = ""
 
 

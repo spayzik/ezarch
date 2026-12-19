@@ -504,3 +504,38 @@ textarea {
     width: 100%;
   }
 }
+.mapFilters {
+  position: relative;
+}
+.mapFilters form {
+  position: absolute;
+  z-index: 9;
+  left: 0;
+  top: 100%;
+  margin: 4px 0;
+  padding: 16px;
+  background: #fff;
+  box-shadow: 0 6px 26px #1520301f;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  width: 280px;
+  max-height: 68vh;
+  overflow: auto;
+}
+.mapFilters label,
+.mapFilters .primary {
+  margin: 0;
+}
+.mapFilters select {
+  width: 100%;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .mapFilters form {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 16%;
+    width: auto;
+  }
+}

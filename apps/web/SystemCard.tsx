@@ -75,6 +75,11 @@ export default function SystemCard({
               ))}
             </>
           )}
+          <p>
+            Зона
+            <br />
+            <b>{card.data.zone || "Не указана"}</b>
+          </p>
           {Object.entries(labels).map(([k, v]) => (
             <p key={k}>
               {v}
@@ -138,6 +143,15 @@ export default function SystemCard({
                       />
                     </label>
                   ))}
+                  <label>
+                    Зона
+                    <select name="zone" defaultValue={card.data.zone}>
+                      <option value="">Не указана</option>
+                      <option>Внутренняя</option>
+                      <option>Внешняя</option>
+                      <option>DMZ</option>
+                    </select>
+                  </label>
                   <label>
                     Критичность
                     <select

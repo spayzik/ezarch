@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run preflight
       - run: openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env
@@ -48,6 +50,7 @@ jobs:
       - run: node tests/e2e/scenario.mjs
       - run: node tests/e2e/documents.mjs
       - run: node tests/e2e/views.mjs
+      - run: node tests/e2e/filters.mjs
       - run: node tests/e2e/assignments.mjs
       - run: npm ci --prefix packages/contracts
       - name: Check API contract

@@ -1,3 +1,5 @@
+import { project, mapLink } from "./projection";
+import MapFilters from "./MapFilters";
 import Assignments from "./Assignments";
 import Catalog from "./Catalog";
 import MapViews from "./MapViews";
@@ -416,8 +418,13 @@ function App() {
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Activity]);
   links.push(["assistant", "AI-архитектор", Sparkles]);
-  const { systems, flows, fields, mapping } =
-    requestRoute && route?.key === routeKey ? route : s;
+  const source = requestRoute && route?.key === routeKey ? route : s;
+  const { fields, mapping } = source;
+  const { systems, flows, filtered } = project(
+    source.systems,
+    source.flows,
+    new URLSearchParams(page === "map" && !s.hub ? params : ""),
+  );
   const publication = s.org.dataset === "publication";
   const cameraKey = identity + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
@@ -878,6 +885,13 @@ function App() {
         ) : page === "map" && active ? (
           <>
             <header>
+              {!s.hub && (
+                <MapFilters
+                  systems={s.systems}
+                  flows={s.flows}
+                  filtered={filtered}
+                />
+              )}
               {s.hub && <Link to="/map">К группам</Link>}
               <h2>{active.interaction_name}</h2>
               {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
@@ -887,7 +901,7 @@ function App() {
               <select
                 aria-label="Маршрут"
                 value={active.external_id}
-                onChange={(e) => nav("/map?flow=" + e.target.value)}
+                onChange={(e) => nav(mapLink(params, e.target.value))}
               >
                 {flows.map((f) => (
                   <option key={f.external_id} value={f.external_id}>
@@ -895,7 +909,7 @@ function App() {
                   </option>
                 ))}
               </select>
-              {systems.length} систем · {flows.length} потоков
+              Системы · {systems.length}　Потоки · {flows.length}
             </header>
             <div className="canvas">
               {!canvas ? (
@@ -904,7 +918,7 @@ function App() {
                     <button
                       key={f.external_id}
                       className={f === active ? "chosen" : ""}
-                      onClick={() => nav("/map?flow=" + f.external_id)}
+                      onClick={() => nav(mapLink(params, f.external_id))}
                     >
                       {f.local_code} · {name(f.sender)} → {name(f.receiver)}
                     </button>
@@ -928,13 +942,13 @@ function App() {
                             [change.id]: change.position!,
                           }));
                     }}
-                    nodes={systems.map((r, i) => {
+                    nodes={systems.map((r) => {
                       const j = (
                           publication
                             ? ["ERP", "ESB", "CPQ", "", "PORTAL", "CRM"]
                             : ["CRM", "MDM", "WMS", "CPQ", "ESB", "ERP"]
                         ).indexOf(r.external_id),
-                        n = j < 0 ? 6 + i : j;
+                        n = j < 0 ? 6 + source.systems.indexOf(r) : j;
                       return {
                         type: "box",
                         id: r.external_id,
@@ -955,6 +969,7 @@ function App() {
                             <>
                               <b>{r.name}</b>
                               <p>
+                                {r.zone ? r.zone + " · " : ""}
                                 {r.lifecycle === "archived" ? "Архив · " : ""}
                                 {r.purpose}
                               </p>
@@ -1008,7 +1023,7 @@ function App() {
                       ))
                     }
                     onNodeClick={(_, n) => nav("/systems/" + n.id)}
-                    onEdgeClick={(_, e) => nav("/map?flow=" + e.id)}
+                    onEdgeClick={(_, e) => nav(mapLink(params, e.id))}
                   >
                     <MapViews flow={active.external_id} move={move} />
                     <Controls />
@@ -1021,7 +1036,7 @@ function App() {
                         <button
                           className={active === f ? "chosen" : ""}
                           key={f.external_id}
-                          onClick={() => nav("/map?flow=" + f.external_id)}
+                          onClick={() => nav(mapLink(params, f.external_id))}
                         >
                           {f.local_code}　{f.label}
                         </button>
@@ -1084,7 +1099,16 @@ function App() {
         ) : (
           <article>
             {page === "map" ? (
-              <Link to="/systems">Добавьте первую систему</Link>
+              filtered ? (
+                <>
+                  <p>Нет доступных потоков для выбранных фильтров</p>
+                  <Link to="/map">Сбросить фильтры</Link>
+                </>
+              ) : systems.length ? (
+                <Link to="/integrations">Добавьте первый обмен</Link>
+              ) : (
+                <Link to="/systems">Добавьте первую систему</Link>
+              )
             ) : (
               pages[page]
             )}
