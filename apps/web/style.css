@@ -315,17 +315,117 @@ label:has([type="checkbox"]) {
     z-index: 10;
   }
 }
-.split{display:grid;grid-template-columns:30% 1fr;gap:32px;margin-top:30px}
-.split>div{min-width:0}
-.split>div:first-child button{width:100%;margin-bottom:10px;text-align:left}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:800px){.split{display:block}}
-.metrics,.money,.bar{display:grid;align-items:center;gap:16px;margin:24px 0;grid-template-columns:repeat(4,1fr)}
-.metrics>div{border-left:1px solid var(--line);padding-left:16px}
-.money{grid-template-columns:1fr 1fr;gap:40px}
-.money section{background:#f1f6fe;border:0}
-.bar{width:100%;grid-template-columns:95px 1fr 116px;text-align:left;border:none;margin:8px 0}
-.bar i{background:#92bbfc;height:12px;border-radius:4px}
-.bar:first-of-type i{background:var(--blue)}
-progress{width:100%;accent-color:var(--blue)}
-@media(max-width:900px){.metrics,.money{display:block}.bar{grid-template-columns:1fr 1fr 1fr;padding:0}}
+.split {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 32px;
+  margin-top: 30px;
+}
+.split > div {
+  min-width: 0;
+}
+.split > div:first-child button {
+  width: 100%;
+  margin-bottom: 10px;
+  text-align: left;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .split {
+    display: block;
+  }
+}
+.metrics,
+.money,
+.bar {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0;
+  grid-template-columns: repeat(4, 1fr);
+}
+.metrics > div {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+}
+.money {
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+}
+.money section {
+  background: #f1f6fe;
+  border: 0;
+}
+.bar {
+  width: 100%;
+  grid-template-columns: 95px 1fr 116px;
+  text-align: left;
+  border: none;
+  margin: 8px 0;
+}
+.bar i {
+  background: #92bbfc;
+  height: 12px;
+  border-radius: 4px;
+}
+.bar:first-of-type i {
+  background: var(--blue);
+}
+progress {
+  width: 100%;
+  accent-color: var(--blue);
+}
+@media (max-width: 900px) {
+  .metrics,
+  .money {
+    display: block;
+  }
+  .bar {
+    grid-template-columns: 1fr 1fr 1fr;
+    padding: 0;
+  }
+}
+.canvas .list {
+  width: auto;
+  flex: 1;
+}
+.list button {
+  width: 100%;
+  margin-bottom: 6px;
+}
+aside .search input {
+  min-width: 0;
+}
+header select {
+  max-width: 145px;
+}
+@media (max-width: 600px) {
+  header {
+    flex-wrap: wrap;
+    gap: 4px;
+    height: auto;
+    min-height: 64px;
+  }
+  header h2 {
+    width: 100%;
+    margin: 0;
+  }
+  .canvas article {
+    max-width: 100%;
+  }
+  .canvas .list {
+    max-height: 30vh;
+  }
+  .tabs > div {
+    flex-basis: 100%;
+  }
+  .small aside {
+    width: 224px;
+  }
+  aside footer select {
+    padding: 10px 0;
+  }
+}

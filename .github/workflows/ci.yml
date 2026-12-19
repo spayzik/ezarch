@@ -38,3 +38,5 @@ jobs:
       - run: docker compose --profile local restart api worker
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs
+      - run: docker compose run --rm --no-deps api python -m apps.api.seed
+      - run: node tests/e2e/demo.mjs

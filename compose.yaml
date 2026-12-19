@@ -13,15 +13,18 @@ services:
   migrate: &runtime
     image: ezarch-local
     pull_policy: never
-    build: .
     profiles: [demo, local]
     environment:
       DB_HOST: db
       DB_PORT: 5432
       DB_PASSWORD: ${DB_PASSWORD}
       EZ_DEMO: "1"
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      LLM_URL: ${LLM_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     depends_on:
       db: {condition: service_healthy}
+    build: .
     command: alembic upgrade head
   seed:
     <<: *runtime
