@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import FilePicker from "./FilePicker";
 import { useState } from "react";
 import { api } from "./main";
@@ -26,8 +27,7 @@ export default function FinanceImport({
   const [preview, set] = useState<{ input: Upload; result: Check }>();
   const [message, notify] = useState("");
   return (
-    <details className="versions">
-      <summary>Загрузить годовые суммы из CSV</summary>
+    <Sheet title={<> Загрузить годовые суммы из CSV </>}>
       <p>
         Одна базовая сумма на систему в рублях без НДС. Нужны столбцы
         external_id и {kind}_rub_{year}. Дополнительные статьи считаются сверх
@@ -93,6 +93,6 @@ export default function FinanceImport({
         </>
       )}
       <p role="status">{message}</p>
-    </details>
+    </Sheet>
   );
 }

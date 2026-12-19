@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Row = Record<string, string>;
@@ -62,8 +63,7 @@ export default function ChangeEditor({
         </p>
       )}
       {editable && (
-        <details className="versions">
-          <summary>Редактировать и сверить изменения</summary>
+        <Sheet wide title={<> Редактировать и сверить изменения </>}>
           <p>
             При сохранении проект вернётся в черновики. Понадобятся новые
             согласования.
@@ -183,18 +183,17 @@ export default function ChangeEditor({
             {error && <p role="alert">{error}</p>}
             <button>Сохранить черновик</button>
           </form>
-        </details>
+        </Sheet>
       )}
       {!!report.history.length && (
-        <details className="versions">
-          <summary>История правок · {report.history.length}</summary>
+        <Sheet title={<> История правок · {report.history.length} </>}>
           {report.history.map((x) => (
             <p key={x.edit_no}>
               {new Date(x.created).toLocaleString("ru")} · {x.reason} ·
               Предыдущих подписей {x.prior_votes.length}
             </p>
           ))}
-        </details>
+        </Sheet>
       )}
     </>
   );

@@ -21,7 +21,6 @@ export default function Discussion({
   revision?: number;
 }) {
   const [thread, load] = useState<Thread>(),
-    [open, expand] = useState(false),
     [reply, respond] = useState<number>(),
     [tick, refresh] = useState(0),
     [before, page] = useState<number>();
@@ -29,7 +28,7 @@ export default function Discussion({
     role,
   );
   useEffect(() => {
-    if (!open || !permitted) return;
+    if (!permitted) return;
     const params = new URLSearchParams({ kind, target });
     if (revision) params.set("revision", String(revision));
     if (before) params.set("before", String(before));
@@ -40,14 +39,11 @@ export default function Discussion({
     return () => {
       active = false;
     };
-  }, [open, permitted, kind, target, revision, tick, before]);
+  }, [permitted, kind, target, revision, tick, before]);
   if (!permitted) return null;
   return (
-    <details
-      className="versions"
-      onToggle={(e) => expand(e.currentTarget.open)}
-    >
-      <summary>Обсуждение{revision ? " ревизии № " + revision : ""}</summary>
+    <section className="versions discussion">
+      <h3>Обсуждение{revision ? " ревизии № " + revision : ""}</h3>
       {thread && (
         <>
           {!thread.messages.length && <p>Пока нет комментариев</p>}
@@ -115,6 +111,6 @@ export default function Discussion({
           </form>
         </>
       )}
-    </details>
+    </section>
   );
 }

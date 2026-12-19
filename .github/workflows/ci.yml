@@ -47,6 +47,7 @@ jobs:
       - run: docker compose run --rm --no-deps api python -m apps.api.seed
       - run: python scripts/acceptance.py
       - run: node tests/e2e/demo.mjs
+      - run: node tests/e2e/workspace.mjs
       - run: node tests/e2e/versions.mjs
       - run: node tests/e2e/costs.mjs
       - run: node tests/e2e/access.mjs

@@ -1,3 +1,4 @@
+import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
 import { role } from "./auth";
@@ -29,6 +30,7 @@ type Proposal = {
   };
 };
 export default function Review() {
+  const [busy, wait] = useState(true);
   const [rows, set] = useState<Proposal[]>([]),
     [aliases, bindings] = useState<
       {
@@ -47,6 +49,7 @@ export default function Review() {
   function update() {
     api("review").then((data) => {
       set(data.rows);
+      wait(false);
       bindings(data.aliases);
       loaded(data.sources);
       select(0);
@@ -59,119 +62,130 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
-      <Link to="/map?layer=observations">
-        Запросить подтверждение маршрута →
-      </Link>
-      <Schedules />
-      <details className="versions">
-        <summary>Журнал источников · {sources.length}</summary>
-        {sources.map((x) => (
-          <div key={x.name}>
-            <b>{x.name}</b>
-            <p>
-              Наблюдение · {new Date(x.observed).toLocaleString("ru")} ·
-              Загрузка · {new Date(x.synced).toLocaleString("ru")}
-            </p>
-            <small>Контрольная сумма · {x.checkpoint.slice(0, 12)}</small>
-          </div>
-        ))}
-      </details>
-      {!!aliases.length && (
-        <details className="versions">
-          <summary>Подтверждённые имена · {aliases.length}</summary>
-          {aliases.map((x) => (
-            <Link
-              key={JSON.stringify(x)}
-              to={"/systems/" + encodeURIComponent(x.system_id)}
-            >
-              {x.alias} → {x.system_id} · {x.source} · {x.environment}
-            </Link>
+      <div className="toolbar reviewTools">
+        {" "}
+        <Schedules />
+        <Sheet title={<> Журнал источников · {sources.length} </>}>
+          {sources.map((x) => (
+            <div key={x.name}>
+              <b>{x.name}</b>
+              <p>
+                Наблюдение · {new Date(x.observed).toLocaleString("ru")} ·
+                Загрузка · {new Date(x.synced).toLocaleString("ru")}
+              </p>
+              <small>Контрольная сумма · {x.checkpoint.slice(0, 12)}</small>
+            </div>
           ))}
-        </details>
-      )}
-      {role !== "architect" && (
-        <div className="row">
-          <select value={kind} onChange={(x) => choose(x.target.value)}>
-            <option value="routes">Маршруты ESB</option>
-            <option value="openapi">OpenAPI JSON / YAML</option>
-          </select>
-          <FilePicker
-            key={kind}
-            aria-label="Загрузить файл"
-            accept={kind === "openapi" ? ".json,.yaml,.yml" : ".json"}
-            onChange={async (x) => {
-              const f = x.target.files?.[0];
-              if (f) {
-                const raw = await f.text();
-                await api(
-                  "sources/" + kind,
-                  /\.ya?ml$/i.test(f.name) ? { yaml: raw } : JSON.parse(raw),
-                );
+        </Sheet>
+        {!!aliases.length && (
+          <Sheet title={<> Подтверждённые имена · {aliases.length} </>}>
+            {aliases.map((x) => (
+              <Link
+                key={JSON.stringify(x)}
+                to={"/systems/" + encodeURIComponent(x.system_id)}
+              >
+                {x.alias} → {x.system_id} · {x.source} · {x.environment}
+              </Link>
+            ))}
+          </Sheet>
+        )}
+        {role !== "architect" && (
+          <Sheet title="Загрузить файл">
+            <label>
+              Тип источника
+              <select value={kind} onChange={(x) => choose(x.target.value)}>
+                <option value="routes">Маршруты ESB</option>
+                <option value="openapi">OpenAPI JSON / YAML</option>
+              </select>
+            </label>
+            <FilePicker
+              key={kind}
+              aria-label="Загрузить файл"
+              accept={kind === "openapi" ? ".json,.yaml,.yml" : ".json"}
+              onChange={async (x) => {
+                const f = x.target.files?.[0];
+                if (f) {
+                  const dialog = x.target.closest("dialog");
+                  const raw = await f.text();
+                  await api(
+                    "sources/" + kind,
+                    /\.ya?ml$/i.test(f.name) ? { yaml: raw } : JSON.parse(raw),
+                  );
+                  update();
+                  dialog?.close();
+                }
+              }}
+            />
+          </Sheet>
+        )}
+        {role !== "architect" && (
+          <Sheet primary title={<> Начать с анкеты владельца </>}>
+            <form
+              onSubmit={async (x) => {
+                x.preventDefault();
+                const node = x.currentTarget;
+                await api("sources/survey", {
+                  ...Object.fromEntries(new FormData(node)),
+                  source: "owner",
+                });
+                node.reset();
+                node.closest("dialog")?.close();
+                show("pending");
                 update();
-              }
-            }}
-          />
-        </div>
-      )}
-      {role !== "architect" && (
-        <details>
-          <summary>Начать с анкеты владельца</summary>
-          <form
-            onSubmit={async (x) => {
-              x.preventDefault();
-              const node = x.currentTarget;
-              await api("sources/survey", {
-                ...Object.fromEntries(new FormData(node)),
-                source: "owner",
-              });
-              node.reset();
-              show("pending");
-              update();
+              }}
+            >
+              {Object.entries({
+                external_id: "Код",
+                name: "Система",
+                purpose: "Назначение",
+                owner: "Группа владельца",
+                domain: "Домен",
+                peer: "Предполагаемый получатель",
+              }).map(([key, title]) => (
+                <label key={key}>
+                  {title}
+                  <input name={key} required />
+                </label>
+              ))}
+              <button>Передать анкету</button>
+            </form>
+          </Sheet>
+        )}
+        <Link to="/map?layer=observations">
+          Запросить подтверждение маршрута →
+        </Link>
+      </div>
+      <div className="queueFilters">
+        {Object.entries({
+          pending: "К проверке",
+          sent: "На согласовании",
+          draft: "Проекты",
+          reject: "Отклонены",
+          published: "Опубликованы",
+          matched: "Сопоставлены",
+        }).map(([v, t]) => (
+          <button
+            key={v}
+            className={filter === v ? "chosen" : ""}
+            onClick={() => {
+              show(v);
+              select(0);
             }}
           >
-            {Object.entries({
-              external_id: "Код",
-              name: "Система",
-              purpose: "Назначение",
-              owner: "Группа владельца",
-              domain: "Домен",
-              peer: "Предполагаемый получатель",
-            }).map(([key, title]) => (
-              <label key={key}>
-                {title}
-                <input name={key} required />
-              </label>
-            ))}
-            <button>Передать анкету</button>
-          </form>
-        </details>
-      )}
-      {Object.entries({
-        pending: "К проверке",
-        sent: "На согласовании",
-        draft: "Проекты",
-        reject: "Отклонены",
-        published: "Опубликованы",
-        matched: "Сопоставлены",
-      }).map(([v, t]) => (
-        <button
-          key={v}
-          className={filter === v ? "chosen" : ""}
-          onClick={() => {
-            show(v);
-            select(0);
-          }}
-        >
-          {t} · {rows.filter((x) => x.status === v).length}
-        </button>
-      ))}
-      {r ? (
-        <div className="split">
+            {t} · {rows.filter((x) => x.status === v).length}
+          </button>
+        ))}
+      </div>
+      {busy ? (
+        <Feedback text="Загрузка очереди…" kind="loading" />
+      ) : r ? (
+        <div className="split queue">
           <div>
             {list.map((x, i) => (
               <button
                 key={x.id}
                 onClick={() => select(i)}
+                aria-pressed={i === index}
                 className={i === index ? "chosen" : ""}
               >
                 <p>{x.evidence.kind}</p>
@@ -180,7 +194,7 @@ export default function Review() {
               </button>
             ))}
           </div>
-          <div>
+          <div className="comparison">
             <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
             <p>
               {e.fact} · {r.source} ·{" "}
@@ -196,7 +210,7 @@ export default function Review() {
               </Link>
             )}
             {e.new && (
-              <div className="tabs">
+              <div className="diffColumns">
                 <div>
                   <b>Опубликовано при сверке</b>
                   {e.before?.map((f) => (
@@ -214,10 +228,14 @@ export default function Review() {
                 </div>
               </div>
             )}
-            <details>
-              <summary>Свидетельство</summary>
-              <pre>{JSON.stringify(e, null, 2)}</pre>
-            </details>
+            <div className="evidenceLine">
+              <span>
+                Источник · {r.source}　{r.environment}
+              </span>
+              <Sheet title="Свидетельство" trigger="Исходные данные">
+                <pre>{JSON.stringify(e, null, 2)}</pre>
+              </Sheet>
+            </div>
             {role === "architect" &&
               ["pending", "sent"].includes(filter) &&
               e.route?.flow &&
@@ -328,7 +346,7 @@ export default function Review() {
           </div>
         </div>
       ) : (
-        <p>Нет предложений в этой очереди</p>
+        <Feedback text="Нет предложений в этой очереди" />
       )}
     </>
   );

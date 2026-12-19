@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Job = { id: number; status: string; attempt: number; created: string };
@@ -43,8 +44,7 @@ export default function JobHistory({
   }, [current, tick]);
   if (!rows.length) return null;
   return (
-    <details>
-      <summary>Журнал загрузок</summary>
+    <Sheet wide title={<> Журнал загрузок </>}>
       <table>
         <thead>
           <tr>
@@ -98,6 +98,6 @@ export default function JobHistory({
             .join(" → ")}
         </p>
       )}
-    </details>
+    </Sheet>
   );
 }

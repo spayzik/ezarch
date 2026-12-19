@@ -9,7 +9,7 @@ page.setDefaultTimeout(15000);
 const click = (text) => page.getByText(text, { exact: true }).click();
 try {
   await page.goto(base + "data/FLD-31");
-  await click("Обсуждение");
+  await page.getByRole("heading", { name: "Обсуждение" }).waitFor();
   await page.selectOption("[name=mention]", { label: "Илья Волков · bus" });
   await page.fill("textarea", "Проверить цену после смены формата");
   const pending = page.waitForRequest(

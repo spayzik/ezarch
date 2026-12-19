@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import Discussion from "./Discussion";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -26,7 +27,7 @@ export default function Versions({
   revision?: string;
 }) {
   const [rows, set] = useState<Snapshot[]>([]);
-  const [open, expand] = useState(Boolean(revision));
+
   const [number, select] = useState(0);
   useEffect(() => {
     let mounted = true;
@@ -41,7 +42,7 @@ export default function Versions({
     };
   }, [flow, revision]);
   const selected = rows.find((x) => x.revision === number) || rows[0];
-  if (!selected) return null;
+  if (!selected) return <p>Нет доступных снимков контракта</p>;
   const previous = rows[rows.indexOf(selected) + 1];
   const names = new Set(
     [...selected.fields, ...(previous?.fields || [])].map((f) => f.external_id),
@@ -59,13 +60,8 @@ export default function Versions({
     location.assign("/changes/" + project.id);
   }
   return (
-    <details
-      className="versions"
-      open={open}
-      onToggle={(e) => expand(e.currentTarget.open)}
-    >
-      <summary>История контракта · v{rows[0].version}</summary>
-      {open && (
+    <section className="versions">
+      {
         <>
           <p>Выберите ревизию для сравнения с предыдущей</p>
           {rows.map((x) => (
@@ -136,12 +132,16 @@ export default function Versions({
               })}
             </tbody>
           </table>
-          <Discussion
-            key={selected.revision}
-            kind="contracts"
-            target={flow}
-            revision={selected.revision}
-          />
+          {selected.change_id && (
+            <Sheet title="Обсуждение ревизии">
+              <Discussion
+                key={selected.revision}
+                kind="contracts"
+                target={flow}
+                revision={selected.revision}
+              />
+            </Sheet>
+          )}
           <h3>Правила на момент публикации</h3>
           {selected.mappings.map((m) => (
             <p key={m.rule.external_id}>
@@ -159,7 +159,7 @@ export default function Versions({
             </>
           )}
         </>
-      )}{" "}
-    </details>
+      }{" "}
+    </section>
   );
 }

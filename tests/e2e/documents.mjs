@@ -10,6 +10,7 @@ const click = (text) => page.getByText(text, { exact: true }).click();
 try {
   await page.goto(base + "systems/ERP");
   await click("Документы системы");
+  await click("Добавить документ");
   await page.fill("[name=title]", "Порядок проверки цены");
   await page.fill("[name=source]", "DOC-DEMO");
   await page.fill(

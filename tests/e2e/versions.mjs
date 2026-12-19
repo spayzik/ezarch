@@ -36,7 +36,7 @@ try {
   await click("Создать проект версии");
   await approve();
   await page.goto(base + "integrations/INT-142?flow=F-A4");
-  await click("История контракта · v2.2");
+  await click("Версии");
   await page.getByRole("cell", { name: "validUntil" }).waitFor();
   assert.equal(await page.locator(".versions tbody tr").count(), 4);
   await page.screenshot({ path: "docs/versions.png", fullPage: true });
@@ -45,7 +45,7 @@ try {
   await page.getByRole("alert").waitFor();
   await approve();
   await page.goto(base + "integrations/INT-142?flow=F-A4");
-  await click("История контракта · v2.1");
+  await click("Версии");
   await page.getByText("Удалено", { exact: true }).waitFor();
   await page.goto(base + "review");
   await click("CRM продаж");

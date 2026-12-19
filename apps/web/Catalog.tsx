@@ -1,5 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  Download,
+  X,
+} from "lucide-react";
+import { EntityIcon, Feedback } from "./Workspace";
 import { api } from "./main";
 import { headers } from "./auth";
 type Row = Record<string, string>;
@@ -19,10 +28,88 @@ export default function Catalog({
   const [data, set] = useState<Page>();
   const [picked, pick] = useState<string[]>([]);
   const [error, warn] = useState("");
-  const key = params.toString();
+  const panel = useRef<HTMLElement>(null);
+  const selected = params.get("row");
+  const sort = params.get("sort") || "";
+  const desc = params.get("dir") === "desc";
+  const query = new URLSearchParams(params);
+  for (const name of ["row", "sort", "dir"]) query.delete(name);
+  const key = query.toString();
+  const columns =
+    kind === "systems"
+      ? {
+          name: "Система",
+          external_id: "Код",
+          domain: "Домен",
+          owner_group: "Владелец",
+          lifecycle: "Статус",
+        }
+      : kind === "flows"
+        ? {
+            local_code: "Поток",
+            interaction_name: "Взаимодействие",
+            sender: "Откуда",
+            receiver: "Куда",
+            environment: "Среда",
+            transport: "Протокол",
+            owner_group: "Команда",
+          }
+        : {
+            path: "Атрибут",
+            flow_id: "Поток",
+            type: "Тип",
+            master_id: "Мастер",
+            contract_version: "Версия",
+          };
+  const labels = Object.entries(columns);
+  const value = (r: Row, k: string) =>
+    k === "lifecycle"
+      ? r[k] === "archived"
+        ? "Архив"
+        : "В эксплуатации"
+      : r[k] || "—";
+  const rows = [...(data?.rows || [])];
+  if (sort)
+    rows.sort(
+      (a, b) =>
+        value(a, sort).localeCompare(value(b, sort), "ru", { numeric: true }) *
+        (desc ? -1 : 1),
+    );
+  const item = rows.find((x) => x.external_id === selected);
+  useEffect(() => {
+    if (item && matchMedia("(max-width:1100px)").matches)
+      panel.current?.focus();
+  }, [item]);
+  const href = (r: Row) =>
+    kind === "systems"
+      ? "/systems/" + encodeURIComponent(r.external_id)
+      : kind === "flows"
+        ? "/integrations/" +
+          encodeURIComponent(r.interaction_id) +
+          "?flow=" +
+          encodeURIComponent(r.external_id)
+        : "/data/" + encodeURIComponent(r.external_id);
+  const back = (r: Row) => {
+    const p = new URLSearchParams(params);
+    p.set("row", r.external_id);
+    return location.pathname + "?" + p;
+  };
+  const select = (id?: string) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("row", id);
+    else {
+      next.delete("row");
+      document
+        .querySelector<HTMLButtonElement>(".rowSelect[aria-pressed=true]")
+        ?.focus();
+    }
+    change(next, { replace: true, preventScrollReset: true });
+  };
+
   useEffect(() => {
     let active = true;
     set(undefined);
+    warn("");
     api("catalog/" + kind + "?" + key)
       .then((p) => {
         if (active) set(p);
@@ -36,6 +123,7 @@ export default function Catalog({
   }, [kind, key]);
   function turn(direction: string, id: string) {
     const next = new URLSearchParams(params);
+    next.delete("row");
     next.delete("before");
     next.delete("after");
     next.set(direction, id);
@@ -67,6 +155,10 @@ export default function Catalog({
           const values = new URLSearchParams();
           for (const [k, v] of new FormData(e.currentTarget))
             if (String(v).trim()) values.set(k, String(v).trim());
+          if (sort) {
+            values.set("sort", sort);
+            values.set("dir", desc ? "desc" : "asc");
+          }
           change(values);
         }}
       >
@@ -121,98 +213,233 @@ export default function Catalog({
             ))}
           </>
         )}
-        <button type="submit">Применить</button>
+        <button className="primary" type="submit">
+          Применить
+        </button>
         <button type="reset" onClick={() => change({})}>
           Сбросить
         </button>
       </form>
-      {kind === "systems" && (
-        <>
-          <button disabled={!picked.length} onClick={download}>
-            Экспорт CSV · {picked.length}
-          </button>
-          {!!picked.length && (
-            <button onClick={() => pick([])}>Снять выбор</button>
-          )}
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {data && (
-        <>
-          <p>
+      <div className="catalogMeta">
+        {data && (
+          <span>
             {kind === "flows"
               ? "Взаимодействий · " + data.interactions + " / Потоков · "
               : "Найдено · "}
             {data.total}
-          </p>
-          {data.rows.map((r) => (
-            <div key={r.external_id} className="row">
-              {kind === "systems" ? (
-                <>
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(r.external_id)}
-                    aria-label={"Выбрать " + r.name}
-                    onChange={(x) =>
-                      pick(
-                        x.target.checked
-                          ? [...picked, r.external_id]
-                          : picked.filter((k) => k !== r.external_id),
-                      )
-                    }
-                  />
-                  <Link
-                    state={{ back: "/systems?" + key }}
-                    to={"/systems/" + encodeURIComponent(r.external_id)}
+          </span>
+        )}
+        {sort && <span>Сортировка на странице</span>}
+        <div className="spacer" />
+        {kind === "systems" && (
+          <>
+            <button disabled={!picked.length} onClick={download}>
+              <Download />
+              Экспорт CSV · {picked.length}
+            </button>
+            {!!picked.length && (
+              <button onClick={() => pick([])}>Снять выбор</button>
+            )}
+          </>
+        )}
+      </div>
+      {error && (
+        <Feedback text={error} kind="error" retry={() => location.reload()} />
+      )}
+      {!data && !error && <Feedback text="Загрузка записей…" kind="loading" />}
+      {data && !rows.length && (
+        <Feedback text="Нет доступных записей по указанным условиям" />
+      )}
+      {!!data && !!rows.length && (
+        <div
+          className="catalogSplit"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") select();
+          }}
+        >
+          <div className="tableFrame">
+            <table className="registry">
+              <thead>
+                <tr>
+                  {kind === "systems" && (
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="Выбрать страницу"
+                        checked={rows.every((r) =>
+                          picked.includes(r.external_id),
+                        )}
+                        onChange={(e) =>
+                          pick(
+                            e.target.checked
+                              ? [
+                                  ...new Set([
+                                    ...picked,
+                                    ...rows.map((r) => r.external_id),
+                                  ]),
+                                ]
+                              : picked.filter(
+                                  (i) => !rows.some((r) => r.external_id === i),
+                                ),
+                          )
+                        }
+                      />
+                    </th>
+                  )}
+                  {labels.map(([k, label]) => (
+                    <th
+                      key={k}
+                      aria-sort={
+                        sort !== k ? "none" : desc ? "descending" : "ascending"
+                      }
+                    >
+                      <button
+                        onClick={() => {
+                          const next = new URLSearchParams(params);
+                          next.set("sort", k);
+                          next.set("dir", sort === k && !desc ? "desc" : "asc");
+                          change(next, { replace: true });
+                        }}
+                      >
+                        {label}
+                        {k !== sort ? (
+                          <ArrowUpDown />
+                        ) : desc ? (
+                          <ArrowDown />
+                        ) : (
+                          <ArrowUp />
+                        )}
+                      </button>
+                    </th>
+                  ))}
+                  <th>Карточка</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr
+                    className="row"
+                    key={r.external_id}
+                    aria-selected={item === r}
+                    onClick={() => select(r.external_id)}
                   >
-                    {r.name}
-                  </Link>
-                  {r.domain} · {r.purpose} · {r.owner_group}{" "}
-                  {r.lifecycle === "archived" && <b>Архив</b>}
-                </>
-              ) : kind === "flows" ? (
-                <>
-                  <Link
-                    to={
-                      "/integrations/" +
-                      encodeURIComponent(r.interaction_id) +
-                      "?flow=" +
-                      encodeURIComponent(r.external_id)
-                    }
-                  >
-                    {r.local_code} · {r.sender} → {r.receiver}
-                  </Link>
-                  {r.interaction_name} · {r.environment} · {r.transport}
-                </>
-              ) : (
-                <>
-                  <Link to={"/data/" + encodeURIComponent(r.external_id)}>
-                    {r.path}
-                  </Link>
-                  {r.flow_id} · {r.type} · v{r.contract_version}
-                </>
-              )}
-            </div>
-          ))}
-          {!!data.rows.length && (
-            <div className="row">
-              {data.has_previous && (
+                    {kind === "systems" && (
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={picked.includes(r.external_id)}
+                          aria-label={"Выбрать " + r.name}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(x) =>
+                            pick(
+                              x.target.checked
+                                ? [...picked, r.external_id]
+                                : picked.filter((i) => i !== r.external_id),
+                            )
+                          }
+                        />
+                      </td>
+                    )}
+                    {labels.map(([k], i) => (
+                      <td key={k} title={value(r, k)}>
+                        {i === 0 ? (
+                          <button
+                            className="rowSelect"
+                            aria-label={"Сведения · " + value(r, k)}
+                            aria-pressed={item === r}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              select(r.external_id);
+                            }}
+                          >
+                            {kind === "systems" && (
+                              <EntityIcon code={r.external_id} />
+                            )}
+                            {value(r, k)}
+                          </button>
+                        ) : k === "lifecycle" || k === "environment" ? (
+                          <span
+                            className={
+                              k === "lifecycle" && r[k] !== "archived"
+                                ? "good"
+                                : "env"
+                            }
+                          >
+                            {value(r, k)}
+                          </span>
+                        ) : (
+                          value(r, k)
+                        )}
+                      </td>
+                    ))}
+                    <td>
+                      <Link
+                        state={{ back: back(r) }}
+                        onClick={(e) => e.stopPropagation()}
+                        to={href(r)}
+                        aria-label={"Открыть " + value(r, labels[0][0])}
+                      >
+                        Открыть <ArrowUpRight />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {item && (
+            <section
+              tabIndex={-1}
+              ref={panel}
+              aria-label="Сведения о записи"
+              className="rowInspector"
+            >
+              <div className="eyebrow">
+                {item.external_id}
                 <button
-                  onClick={() => turn("before", data.rows[0].external_id)}
+                  className="iconButton"
+                  aria-label="Закрыть сведения"
+                  onClick={() => select()}
                 >
-                  Предыдущие
+                  <X />
                 </button>
-              )}
-              {data.has_next && (
-                <button
-                  onClick={() => turn("after", data.rows.at(-1)!.external_id)}
-                >
-                  Следующие
-                </button>
-              )}
-            </div>
+              </div>
+              <h2>{item.name || item.interaction_name || item.path}</h2>
+              <p>{item.purpose || item.label || item.type}</p>
+              <dl>
+                {labels.map(([k, label]) => (
+                  <div key={k}>
+                    <dt>{label}</dt>
+                    <dd>{value(item, k)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link
+                className="primary"
+                to={href(item)}
+                state={{ back: back(item) }}
+              >
+                Открыть карточку <ArrowUpRight />
+              </Link>
+            </section>
           )}
-        </>
+        </div>
+      )}
+      {data && rows.length > 0 && (
+        <div className="pagination">
+          {data.has_previous && (
+            <button onClick={() => turn("before", data.rows[0].external_id)}>
+              Предыдущие
+            </button>
+          )}
+          {data.has_next && (
+            <button
+              onClick={() => turn("after", data.rows.at(-1)!.external_id)}
+            >
+              Следующие
+            </button>
+          )}
+        </div>
       )}
     </>
   );

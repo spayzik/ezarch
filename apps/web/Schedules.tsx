@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { role } from "./auth";
@@ -47,11 +48,16 @@ export default function Schedules() {
     }
   }
   return (
-    <details className="versions">
-      <summary>
-        Сроки сверки · требуют внимания{" "}
-        {report.rows.filter((x) => x.overdue).length}
-      </summary>
+    <Sheet
+      wide
+      title={
+        <>
+          {" "}
+          Сроки сверки · требуют внимания{" "}
+          {report.rows.filter((x) => x.overdue).length}{" "}
+        </>
+      }
+    >
       <p>
         {report.expected
           ? "Актуальные источники · " + report.fresh + " из " + report.expected
@@ -177,6 +183,6 @@ export default function Schedules() {
           </tbody>
         </table>
       )}
-    </details>
+    </Sheet>
   );
 }

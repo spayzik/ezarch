@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { Feedback } from "./Workspace";
+import { useEffect, useState, useRef } from "react";
+import { session } from "./auth";
 import { api } from "./main";
 import { Link } from "react-router-dom";
 const names: Record<string, string> = {
@@ -21,7 +23,16 @@ type Result = {
   tool?: string;
   error?: string;
 };
-export default function Assistant() {
+export default function Assistant({
+  context = "",
+  tool = "",
+  embedded = false,
+}: {
+  context?: string;
+  tool?: string;
+  embedded?: boolean;
+}) {
+  const form = useRef<HTMLFormElement>(null);
   const [config, set] = useState<{
       tools: string[];
       configured: boolean;
@@ -34,7 +45,9 @@ export default function Assistant() {
   }, []);
   return (
     <>
-      <h1>AI-архитектор</h1>
+      {!embedded && <h1>AI-архитектор</h1>}
+      {context && <p className="context">Контекст · {context}</p>}
+      {!config && <Feedback kind="loading" text="Загрузка инструментов…" />}
       {config && (
         <>
           <p>
@@ -43,15 +56,22 @@ export default function Assistant() {
               : "Модель не настроена · прямой вызов инструментов"}
           </p>
           <form
+            ref={form}
+            className="ask"
             onSubmit={async (e) => {
               e.preventDefault();
+              const body = Object.fromEntries(new FormData(e.currentTarget));
+              if (
+                body.tool === "propose_change" &&
+                !window.confirm(
+                  "Передать предложение на сверку?\n" + body.query,
+                )
+              )
+                return;
               wait(true);
               show(undefined);
               try {
-                const j = await api(
-                  "assistant",
-                  Object.fromEntries(new FormData(e.currentTarget)),
-                );
+                const j = await api("assistant", body);
                 for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
                   const d = await api("jobs/" + j.id);
@@ -66,7 +86,11 @@ export default function Assistant() {
               }
             }}
           >
-            <select name="tool">
+            <select
+              aria-label="Инструмент"
+              name="tool"
+              defaultValue={config.tools.includes(tool) ? tool : undefined}
+            >
               {config.configured && <option value="">Выбор моделью</option>}
               {config.tools.map((k) => (
                 <option key={k} value={k}>
@@ -78,6 +102,7 @@ export default function Assistant() {
               Система, шаг, поле или вопрос
               <input
                 name="query"
+                defaultValue={context}
                 placeholder="ERP, A2, Price, PROD…"
                 maxLength={160}
                 required
@@ -87,16 +112,47 @@ export default function Assistant() {
               {busy ? "Проверяю…" : "Выполнить"}
             </button>
           </form>
+          {session.demo && !embedded && (
+            <div className="toolbar suggestions">
+              {[
+                ["trace_field", "Price"],
+                ["describe_flow", "A4"],
+                ["search_catalog", "ERP"],
+                ["incident_timeline", "PROD"],
+              ]
+                .filter(([key]) => config.tools.includes(key))
+                .map(([key, q]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const fields = form.current!.elements;
+                      (fields.namedItem("tool") as HTMLSelectElement).value =
+                        key;
+                      const input = fields.namedItem(
+                        "query",
+                      ) as HTMLInputElement;
+                      input.value = q;
+                      input.focus();
+                    }}
+                  >
+                    {names[key]} · {q}
+                  </button>
+                ))}
+            </div>
+          )}
         </>
       )}
       {answer &&
         (answer.error ? (
-          <p>{answer.error}</p>
+          <Feedback kind="error" text={answer.error} />
         ) : (
-          <section>
+          <section className="answer">
             <h2>
               {names[answer.tool || ""]} · Ревизия {answer.revision}
             </h2>
+            {!!answer.facts.length && <h3>Источники</h3>}
             {answer.facts.map(([fact, url], i) => (
               <Link to={url} key={i}>
                 {fact} ↗

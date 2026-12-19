@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Row = Record<string, string>;
@@ -64,8 +65,7 @@ export function Evidence({
     items.map(([kind, r]) => [kind + ":" + r.external_id, r]),
   );
   return (
-    <details className="versions">
-      <summary>Источники и различия · {rows.length}</summary>
+    <Sheet wide title={<> Источники и различия · {rows.length} </>}>
       {rows.map((x) => (
         <section key={x.kind + x.external_id}>
           <b>
@@ -78,13 +78,12 @@ export function Evidence({
             current={records.get(x.kind + ":" + x.external_id) || {}}
             previous={x.previous}
           />
-          <details>
-            <summary>SHA-256 нормализованной записи</summary>
+          <Sheet title={<> SHA-256 нормализованной записи </>}>
             <pre>{x.checksum}</pre>
-          </details>
+          </Sheet>
         </section>
       ))}
-    </details>
+    </Sheet>
   );
 }
 export function Issues({ summary: s }: { summary: Summary }) {
@@ -95,8 +94,8 @@ export function Issues({ summary: s }: { summary: Summary }) {
         <p>Пропущенные колонки · {s.ignored.join(", ")}</p>
       )}
       {!!s.errors?.length && (
-        <details className="versions" open>
-          <summary>Исключено строк · {s.errors.length}</summary>
+        <section className="issues">
+          <h3>Исключено строк · {s.errors.length}</h3>
           <p>
             Исправьте эти строки в исходном файле и проверьте его повторно.
             Независимые записи можно принять отдельно.
@@ -119,7 +118,7 @@ export function Issues({ summary: s }: { summary: Summary }) {
               ))}
             </tbody>
           </table>
-        </details>
+        </section>
       )}
     </>
   );

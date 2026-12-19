@@ -1,6 +1,7 @@
+import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
 import { Link } from "react-router-dom";
-import { session } from "./auth";
+
 import { role } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
@@ -75,51 +76,56 @@ export default function Portfolio() {
       active = false;
     };
   }, [year, kind, min, domain, tick]);
-  if (!data) return <p>Загрузка…</p>;
+  if (!data) return <Feedback kind="loading" text="Загрузка портфеля…" />;
   const { total, rows, estimate: e, terms: t } = data;
   const full = rows.filter((r) => r.amount !== null).length;
   return (
     <>
       <h1>ИТ-портфель</h1>
-      <p>₽ без НДС　 {session.demo && "/　 Демо"}</p>
-      <select
-        aria-label="Домен"
-        value={domain}
-        onChange={(e) => {
-          open("");
-          scope(e.target.value);
-        }}
-      >
-        <option value="">Все домены</option>
-        {data.domains.map((d) => (
-          <option key={d}>{d}</option>
-        ))}
-      </select>
-      <select onChange={(x) => period(x.target.value)}>
-        <option>2026</option>
-        <option>2027</option>
-      </select>
-      <select onChange={(x) => mode(x.target.value)}>
-        <option value="plan">План</option>
-        <option value="actual">Факт</option>
-      </select>
-      {role === "finance" && !domain && (
-        <FinanceImport
-          key={"file" + year + kind}
-          year={year}
-          kind={kind}
-          refresh={() => refresh(tick + 1)}
-        />
-      )}
-      {role === "finance" && !domain && (
-        <CostEntry
-          key={year + kind}
-          year={year}
-          kind={kind}
-          systems={rows}
-          onSaved={() => refresh(tick + 1)}
-        />
-      )}
+      <div className="toolbar portfolioTools">
+        <span>₽ без НДС</span>
+        <select
+          aria-label="Домен"
+          value={domain}
+          onChange={(e) => {
+            open("");
+            scope(e.target.value);
+          }}
+        >
+          <option value="">Все домены</option>
+          {data.domains.map((d) => (
+            <option key={d}>{d}</option>
+          ))}
+        </select>
+        <select aria-label="Год" onChange={(x) => period(x.target.value)}>
+          <option>2026</option>
+          <option>2027</option>
+        </select>
+        <select
+          aria-label="Вид расходов"
+          onChange={(x) => mode(x.target.value)}
+        >
+          <option value="plan">План</option>
+          <option value="actual">Факт</option>
+        </select>
+        {role === "finance" && !domain && (
+          <FinanceImport
+            key={"file" + year + kind}
+            year={year}
+            kind={kind}
+            refresh={() => refresh(tick + 1)}
+          />
+        )}
+        {role === "finance" && !domain && (
+          <CostEntry
+            key={year + kind}
+            year={year}
+            kind={kind}
+            systems={rows}
+            onSaved={() => refresh(tick + 1)}
+          />
+        )}
+      </div>
       {Number(data.remaining) > 0 && (
         <p>Включено в общий итог без распределения · {money(data.remaining)}</p>
       )}
@@ -135,10 +141,11 @@ export default function Portfolio() {
           </h2>
         </div>
         <div>
-          К проверке<h2 style={{ color: "#1464da" }}>{money(e?.potential)}</h2>
+          Потенциальная экономия
+          <h2 style={{ color: "#1464da" }}>{money(e?.potential)}</h2>
         </div>
         <div>
-          Подтверждено
+          Подтверждённая экономия
           <h2>
             <Link to={"/costs?period=" + year}>{money(data.confirmed)}</Link>
           </h2>
@@ -147,6 +154,7 @@ export default function Portfolio() {
       <div className="money">
         <div>
           <h2>Расходы по системам</h2>
+          {!rows.length && <Empty>Нет систем по выбранным условиям</Empty>}
           {rows.map((r) => (
             <button className="bar" key={r.id} onClick={() => open(r.id)}>
               {r.name}
@@ -268,12 +276,18 @@ export default function Portfolio() {
         />
       )}
       {data.plans.map((r) => (
-        <details key={r.id} className="versions">
-          <summary>
-            Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} · ревизия{" "}
-            {r.base}{" "}
-            {r.base !== data.revision ? "· Нужна повторная сверка" : ""}
-          </summary>
+        <Sheet
+          key={r.id}
+          wide
+          title={
+            <>
+              {" "}
+              Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} ·
+              ревизия {r.base}{" "}
+              {r.base !== data.revision ? "· Нужна повторная сверка" : ""}{" "}
+            </>
+          }
+        >
           <Scenario
             system={r.plan.system}
             replacement={r.plan.replacement}
@@ -281,10 +295,15 @@ export default function Portfolio() {
             year={year}
             saved={r.plan}
           />
-          <button onClick={() => preview([r.plan.system, r.plan.replacement])}>
+          <button
+            onClick={(e) => {
+              e.currentTarget.closest("dialog")?.close();
+              preview([r.plan.system, r.plan.replacement]);
+            }}
+          >
             Пересчитать на текущих данных
           </button>
-        </details>
+        </Sheet>
       ))}
     </>
   );

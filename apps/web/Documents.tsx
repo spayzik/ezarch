@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -35,10 +36,9 @@ export function DocumentPage({ id }: { id: string }) {
           {doc.body}
         </div>
       </section>
-      <details>
-        <summary>Контрольная сумма SHA-256</summary>
+      <Sheet title={<> Контрольная сумма SHA-256 </>}>
         <pre>{doc.checksum}</pre>
-      </details>
+      </Sheet>
     </>
   );
 }
@@ -62,8 +62,7 @@ export function Documents({ code }: { code: string }) {
     };
   }, [q, code]);
   return (
-    <details className="versions">
-      <summary>Документы системы</summary>
+    <section className="versions documents">
       <input
         type="search"
         aria-label="Поиск по документам"
@@ -81,36 +80,38 @@ export function Documents({ code }: { code: string }) {
         </div>
       ))}
       {role === "analyst" && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const saved = await api("documents", {
-              system_id: code,
-              ...Object.fromEntries(new FormData(e.currentTarget)),
-            });
-            location.assign("/documents/" + saved.id);
-          }}
-        >
-          <h3>Добавить текст источника</h3>
-          <label>
-            Название документа
-            <input name="title" required maxLength={150} />
-          </label>
-          <label>
-            Номер источника
-            <input name="source" required maxLength={150} />
-          </label>
-          <label>
-            Содержание
-            <textarea rows={7} name="body" maxLength={50000} required />
-          </label>
-          <p>
-            Материал видят аналитики, согласующие обеих сторон и архитекторы.
-            Сохранённая копия остаётся в истории.
-          </p>
-          <button>Сохранить документ</button>
-        </form>
+        <Sheet primary title="Добавить документ">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const saved = await api("documents", {
+                system_id: code,
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+              });
+              location.assign("/documents/" + saved.id);
+            }}
+          >
+            <h3>Добавить текст источника</h3>
+            <label>
+              Название документа
+              <input name="title" required maxLength={150} />
+            </label>
+            <label>
+              Номер источника
+              <input name="source" required maxLength={150} />
+            </label>
+            <label>
+              Содержание
+              <textarea rows={7} name="body" maxLength={50000} required />
+            </label>
+            <p>
+              Материал видят аналитики, согласующие обеих сторон и архитекторы.
+              Сохранённая копия остаётся в истории.
+            </p>
+            <button>Сохранить документ</button>
+          </form>
+        </Sheet>
       )}
-    </details>
+    </section>
   );
 }

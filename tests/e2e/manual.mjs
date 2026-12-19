@@ -9,7 +9,13 @@ const base = process.env.TEST_BASE || "http://127.0.0.1:8766/";
 const click = (text) => page.getByText(text, { exact: true }).click();
 const fill = async (data) => {
   for (const [name, value] of Object.entries(data))
-    await page.fill("[name=" + name + "]", value);
+    await page.fill(
+      ((await page.locator("dialog").count()) ? "dialog " : "") +
+        "[name=" +
+        name +
+        "]",
+      value,
+    );
 };
 async function approve() {
   await click("Сохранить проект");
@@ -41,7 +47,7 @@ try {
   await click("Создать вручную");
   for (const code of ["X", "Y"]) {
     await page.goto(base + "systems");
-    await click("+ Создать");
+    await click("Создать систему");
     await fill({
       external_id: code,
       name: "Система " + code,
@@ -51,7 +57,7 @@ try {
     await approve();
   }
   await page.goto(base + "integrations");
-  await click("+ Создать");
+  await click("Создать обмен");
   await fill({
     external_id: "test-flow",
     interaction_id: "TEST-1",
@@ -60,7 +66,7 @@ try {
     label: "Передать статус",
     owner_group: "test",
   });
-  await page.selectOption("[name=receiver]", "Y");
+  await page.selectOption("dialog select[name=receiver]", "Y");
   await approve();
   await page.goto(base + "integrations/TEST-1");
   await page.getByText("Статус", { exact: true }).waitFor();

@@ -28,7 +28,7 @@ try {
     await page.fill("[name=" + name + "]", value);
   await page.getByText("Учесть расходы").click();
   await page.getByText("Статьи расходов").waitFor();
-  await page.getByText("Добавить статью расходов").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await page
     .getByText(/9\s000 ₽/)
     .first()

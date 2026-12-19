@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -68,6 +69,7 @@ export default function Licenses() {
     try {
       await api(endpoint, contract ? { ...input, contract } : input);
       form.reset();
+      form.closest("dialog")?.close();
       warn("");
       refresh(tick + 1);
       if (input.as_of) period(String(input.as_of).slice(0, 4));
@@ -88,8 +90,7 @@ export default function Licenses() {
         </select>
       </label>
       {role === "finance" && (
-        <details className="versions">
-          <summary>Зарегистрировать договор</summary>
+        <Sheet primary title={<> Зарегистрировать договор </>}>
           <form onSubmit={(e) => send(e, "licenses")}>
             <label>
               Код системы
@@ -199,9 +200,10 @@ export default function Licenses() {
             </p>
             <button className="primary">Зарегистрировать</button>
           </form>
-        </details>
+          {error && <p role="alert">{error}</p>}
+        </Sheet>
       )}
-      {error && <p role="alert">{error}</p>}
+
       {!rows.length && <p>Нет договоров на выбранный год</p>}
       {rows
         .filter((x) => !filter || x.terms.contract === filter)
@@ -257,8 +259,7 @@ export default function Licenses() {
               </div>
             ) : (
               role === "finance" && (
-                <details>
-                  <summary>Подтвердить изменение затрат</summary>
+                <Sheet title={<> Подтвердить изменение затрат </>}>
                   <form onSubmit={(e) => send(e, "savings", t.contract)}>
                     <label>
                       Номер документа
@@ -284,7 +285,8 @@ export default function Licenses() {
                     </p>
                     <button>Зафиксировать расчёт</button>
                   </form>
-                </details>
+                  {error && <p role="alert">{error}</p>}
+                </Sheet>
               )
             )}
           </section>
