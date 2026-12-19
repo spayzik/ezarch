@@ -53,7 +53,10 @@ def timeline(c, environment):
 
 def observe(instance, endpoint):
     if not endpoint:
-        return {"status": "Источник не настроен"}
+        return {
+            "status": "Источник не настроен",
+            "availability": "Нет актуальных данных",
+        }
     names = [
         "up",
         "cpu_ratio",
@@ -83,7 +86,16 @@ def observe(instance, endpoint):
             trust_env=False,
         )
         r.raise_for_status()
-        rows = r.json()["data"]["result"]
+        payload = r.json()
+        if (
+            not isinstance(payload, dict)
+            or payload.get("status", "success") != "success"
+            or payload.get("error")
+        ):
+            raise ValueError("Ошибка запроса к источнику")
+        rows = payload["data"]["result"]
+        if not isinstance(rows, list):
+            raise TypeError("Некорректный ответ источника")
         values = []
         for row in rows:
             labels = row["metric"]
@@ -99,9 +111,14 @@ def observe(instance, endpoint):
                 stamp, raw = max(row["values"], key=lambda pair: float(pair[0]))
             else:
                 stamp, raw = row["value"]
-            age = int(time.time() - float(stamp))
+            elapsed = time.time() - float(stamp)
+            if not math.isfinite(elapsed) or elapsed < 0:
+                continue
+            age = math.ceil(elapsed)
             value = float(raw)
-            if not math.isfinite(value) or age < 0:
+            if not math.isfinite(value) or (
+                labels["__name__"] == "up" and value not in (0, 1)
+            ):
                 continue
             status = "Норма"
             if age > instance["ttl"]:
@@ -123,12 +140,31 @@ def observe(instance, endpoint):
                     "status": status,
                 }
             )
+        live = {
+            v["value"]
+            for v in values
+            if v["name"] == "up" and v["age"] <= instance["ttl"]
+        }
+        availability = {
+            frozenset({1}): "Доступен",
+            frozenset({0}): "Отказ",
+            frozenset(): "Нет актуальных данных",
+        }.get(frozenset(live), "Противоречивые показатели")
         return {
+            "availability": availability,
             "status": "Получены показатели" if values else "Нет наблюдений",
             "values": values,
         }
-    except (httpx.HTTPError, ValueError, TypeError, KeyError, OverflowError):
-        return {"status": "Ошибка источника"}
+    except (
+        httpx.HTTPError,
+        ValueError,
+        TypeError,
+        KeyError,
+        OverflowError,
+        IndexError,
+        OSError,
+    ):
+        return {"status": "Ошибка источника", "availability": "Нет актуальных данных"}
 
 
 class Instance(BaseModel):

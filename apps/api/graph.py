@@ -16,7 +16,7 @@ def register(api, User, DB):
         c=DB,
     ):
         rows = c.execute(
-            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code',id limit 151 offset %s",
+            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code' collate catalog_numeric,id limit 151 offset %s",
             (interaction, environment, offset),
         ).fetchall()
         return {"steps": [r["data"] for r in rows[:150]], "truncated": len(rows) > 150}

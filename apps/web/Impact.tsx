@@ -1,11 +1,18 @@
 import { Sheet } from "./Workspace";
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { PathPages, useMapData } from "./MapContext";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "./main";
 import { role } from "./auth";
 type Relation = {
   id: number;
   path: string[];
+  steps: {
+    provider: string;
+    consumer: string;
+    service: string;
+    evidence: string;
+    process: string;
+  }[];
   ids: number[];
   service: string;
   team: string;
@@ -36,7 +43,13 @@ export type Incident = {
   classification: string;
   fact: string;
 };
-type Graph = { paths: Relation[]; truncated: boolean; depth: number };
+type Graph = {
+  paths: Relation[];
+  truncated: boolean;
+  depth: number;
+  more: boolean;
+  deeper: boolean;
+};
 export function DependencyForm({
   environment,
   instances,
@@ -139,18 +152,19 @@ export function Impact({
   effects: Effect[];
   refresh: () => void;
 }) {
-  const [report, set] = useState<Graph>();
-  useEffect(() => {
-    let mounted = true;
-    const q = new URLSearchParams({ environment, instance });
-    if (incident) q.set("at", incident.occurred);
-    api("operations/impact?" + q).then((data) => {
-      if (mounted) set(data);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [environment, instance, incident]);
+  const [params, change] = useSearchParams();
+  const offset = Number(params.get("impactPage") || 0);
+  const depth = Number(params.get("impactDepth") || 6);
+  const q = new URLSearchParams({
+    environment,
+    instance,
+    offset: String(offset),
+    depth: String(depth),
+  });
+  if (incident) q.set("at", incident.occurred);
+  const { data: report, feedback } = useMapData<Graph>(
+    "operations/impact?" + q,
+  );
   return (
     <section id="impact">
       <h2>Влияние · {instance}</h2>
@@ -161,6 +175,7 @@ export function Impact({
             new Date(incident.occurred).toLocaleString("ru")
           : "Текущие зависимости без оценки фактического сбоя"}
       </p>
+      {feedback}
       {report?.paths.length === 0 && <p>Зависимости не зарегистрированы</p>}
       {report?.paths.map((r) => {
         const proof = effects.find(
@@ -175,6 +190,16 @@ export function Impact({
             <p>
               {r.path.join(" → ")} · {r.service} · команда {r.team}
             </p>
+            {r.steps.length > 1 && (
+              <ol className="pathHops">
+                {r.steps.map((step, n) => (
+                  <li key={n}>
+                    {step.provider} → {step.consumer} · {step.service} ·{" "}
+                    {step.process} · {step.evidence}
+                  </li>
+                ))}
+              </ol>
+            )}
             <p>{r.fallback}</p>
             {proof && <p>{proof.proof}</p>}
             <p>
@@ -233,10 +258,23 @@ export function Impact({
           </section>
         );
       })}
-      {report?.truncated && (
-        <p>
-          Показана часть путей. Ограничение · {report.depth} шагов и 100 путей.
-        </p>
+      {report && (
+        <PathPages
+          offset={offset}
+          depth={report.depth}
+          maximum={16}
+          more={report.more}
+          deeper={report.deeper}
+          onChange={(page, limit) => {
+            const next = new URLSearchParams(params);
+            next.set("impactPage", String(page));
+            next.set("impactDepth", String(limit));
+            change(next, { preventScrollReset: true });
+            document
+              .getElementById("impact")
+              ?.scrollIntoView({ block: "start" });
+          }}
+        />
       )}
     </section>
   );

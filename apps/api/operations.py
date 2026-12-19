@@ -66,7 +66,7 @@ def seed(c):
       where l.actor='demo' and l.flow='F-A2' and i.fact='Ошибки расчёта цены' on conflict do nothing""")
 
 
-def impact(c, instance, environment, at=None, depth=6):
+def impact(c, instance, environment, at=None, depth=6, offset=0):
     c.execute("set local statement_timeout='2s'")
     rows = c.execute(
         """
@@ -78,17 +78,26 @@ def impact(c, instance, environment, at=None, depth=6):
       union all
       select l.consumer,ch.path||l.consumer,ch.ids||l.id from chain ch join active l on l.provider=ch.node
       where not l.consumer=any(ch.path) and cardinality(ch.ids)<=%s
-    ), limited as (select * from chain where cardinality(ids)>0 limit 101)
-    select ch.path,ch.ids,l.*,s.data->>'owner_group' team,f.data->>'interaction_id' interaction
+    ), limited as (
+        select * from chain where cardinality(ids)>0
+        order by cardinality(ids), ids limit 101 offset %s
+    )
+    select ch.path,ch.ids,l.*,s.data->>'owner_group' team,f.data->>'interaction_id' interaction,
+        (select jsonb_agg(jsonb_build_object('provider',step.provider,'consumer',step.consumer,
+            'service',step.service,'evidence',step.evidence,'process',step.process) order by hop.num)
+          from unnest(ch.ids) with ordinality as hop(id,num)
+          join active step on step.id=hop.id) steps
       from limited ch join active l on l.id=ch.ids[cardinality(ch.ids)]
       join instances i on i.id=l.consumer and i.environment=l.environment
       join systems s on s.id=i.system left join flows f on f.id=l.flow and f.data->>'environment'=l.environment order by cardinality(ch.ids),ch.ids""",
-        (environment, at, at, instance, instance, depth),
+        (environment, at, at, instance, instance, depth, offset),
     ).fetchall()
     return {
         "paths": [x for x in rows[:100] if len(x["ids"]) <= depth],
         "truncated": len(rows) > 100 or any(len(x["ids"]) > depth for x in rows),
         "depth": depth,
+        "more": len(rows) > 100 and len(rows[100]["ids"]) <= depth,
+        "deeper": any(len(x["ids"]) > depth for x in rows),
     }
 
 
@@ -98,7 +107,8 @@ def register(api, User, DB):
         instance: str,
         environment: Env,
         at: datetime | None = None,
-        depth: int = Query(default=6, ge=1, le=8),
+        depth: int = Query(default=6, ge=1, le=16),
+        offset: int = Query(0, ge=0),
         user=User,
         c=DB,
     ):
@@ -112,7 +122,7 @@ def register(api, User, DB):
             "Экземпляр не найден",
             404,
         )
-        return impact(c, instance, environment, at, depth)
+        return impact(c, instance, environment, at, depth, offset)
 
     @api.post("/operations/dependencies")
     def add(data: Dependency, user=User, c=DB):

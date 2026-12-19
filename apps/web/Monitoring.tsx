@@ -12,6 +12,7 @@ type Health = {
     id: string;
     ttl: number;
     status: string;
+    availability: string;
     system: string;
     metric_label: string;
     grafana?: string;
@@ -37,6 +38,12 @@ type Health = {
 export default function Monitoring() {
   const [params, update] = useSearchParams();
   const env = params.get("env") || "PROD";
+  const [error, warn] = useState("");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [snapshot, set] = useState<{ env: string; data: Health }>(),
     [tick, refresh] = useState(0);
   const data = snapshot?.env === env ? snapshot.data : undefined;
@@ -55,9 +62,14 @@ export default function Monitoring() {
   useEffect(() => {
     let active = true;
     set(undefined);
-    api("health/instances?environment=" + encodeURIComponent(env)).then((d) => {
-      if (active) set({ env, data: d });
-    });
+    warn("");
+    api("health/instances?environment=" + encodeURIComponent(env))
+      .then((d) => {
+        if (active) set({ env, data: d });
+      })
+      .catch((e) => {
+        if (active) warn(e.message || "Нет актуальных данных");
+      });
     return () => {
       active = false;
     };
@@ -81,7 +93,8 @@ export default function Monitoring() {
         ))}
         <button onClick={() => refresh(tick + 1)}>Обновить</button>
       </div>
-      {!data && (
+      {error && <Feedback kind="error" text={error} retry={reload} />}
+      {!data && !error && (
         <Feedback kind="loading" text="Получаем состояние экземпляров…" />
       )}
       <div className="toolbar instances">
@@ -157,8 +170,19 @@ export default function Monitoring() {
               {i.system} / {i.id}
             </b>
             <p>
-              {i.metric_label} · <span className="health">{i.status}</span> ·
-              порог свежести {i.ttl} с
+              {i.metric_label} ·{" "}
+              <span className="health">
+                {i.values?.some(
+                  (v) =>
+                    v.name === "up" &&
+                    now - Date.parse(v.observed) <= i.ttl * 1000 &&
+                    v.status !== "Устарело",
+                )
+                  ? i.availability
+                  : "Нет актуальных данных"}
+                {!i.values?.length && " · " + i.status}
+              </span>{" "}
+              · порог свежести {i.ttl} с
             </p>
             <button onClick={() => update({ env, instance: i.id })}>
               Зависимости {i.id}
@@ -192,15 +216,21 @@ export default function Monitoring() {
               Показать интервал в Grafana <ArrowUpRight aria-hidden="true" />
             </a>
           )}
-          {i.values?.map((v) => (
-            <div key={v.name} className="row">
-              {v.name} · {v.value} · {new Date(v.observed).toLocaleString("ru")}{" "}
-              · возраст при проверке {v.age} с ·{" "}
-              {v.status === "Устарело"
-                ? "Нет актуальных данных · устарело"
-                : v.status}
-            </div>
-          ))}
+          {i.values?.map((v) => {
+            const age = Math.max(
+              v.age,
+              Math.floor((now - Date.parse(v.observed)) / 1000),
+            );
+            return (
+              <div key={v.name} className="row">
+                {v.name} · {v.value} ·{" "}
+                {new Date(v.observed).toLocaleString("ru")} · возраст {age} с ·{" "}
+                {v.status === "Устарело" || age > i.ttl
+                  ? "Нет актуальных данных · устарело"
+                  : v.status}
+              </div>
+            );
+          })}
         </section>
       ))}
       {data && eventId && !incident && <p>Нет события в выбранном окружении</p>}
@@ -234,7 +264,10 @@ export default function Monitoring() {
             <Link
               key={instance + f.external_id}
               to={
-                "/integrations/" + f.interaction_id + "?flow=" + f.external_id
+                "/integrations/" +
+                encodeURIComponent(f.interaction_id) +
+                "?flow=" +
+                encodeURIComponent(f.external_id)
               }
             >
               {instance} · {evidence} · {f.local_code} · {f.sender} →{" "}

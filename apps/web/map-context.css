@@ -1,0 +1,82 @@
+.mapContinuation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-block: 12px;
+}
+.mapContinuation p {
+  margin: 0;
+  color: var(--muted);
+}
+.mapRoutePage a {
+  display: block;
+  overflow-wrap: anywhere;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.mapRoutePage a[aria-current="step"] {
+  font-weight: 600;
+}
+.groups .group {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+  min-height: 60px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.groups,
+.lineageStep,
+#impact {
+  overflow-wrap: anywhere;
+}
+.groups .toolbar {
+  margin-block: 12px;
+  flex-wrap: wrap;
+}
+.groups select {
+  max-width: 100%;
+}
+.canvas.groupList .groups {
+  flex: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  border: 0;
+}
+.groupChart .react-flow__node {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.lineageStep {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.lineageStep a,
+.lineageStep small {
+  display: block;
+  margin-block: 4px;
+}
+#impact .pathHops li {
+  margin-block: 6px;
+}
+@media (max-width: 640px) {
+  .route-map .groupHeader select {
+    min-width: 0;
+    max-width: 37vw;
+  }
+  .route-map .groupHeader {
+    gap: 4px;
+  }
+  .route-map .groupHeader button {
+    margin: 0;
+  }
+  .canvas.groupList .groups {
+    width: 100%;
+  }
+}
+#impact,
+#impact > h2 {
+  scroll-margin-top: 68px;
+}
