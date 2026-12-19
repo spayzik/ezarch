@@ -1,3 +1,4 @@
+import { Diff, Evidence, Issues, type Summary } from "./Evidence";
 import { project, mapLink } from "./projection";
 import MapFilters from "./MapFilters";
 import Assignments from "./Assignments";
@@ -777,6 +778,7 @@ function App() {
                   )[r.status]
                 }
               </h2>
+              {id && <Evidence id={r.id} items={r.body} />}
               <p>{r.votes.map((v) => roles[v]).join(" · ")}</p>
               {!!r.removed_fields?.length && (
                 <p role="alert">
@@ -1118,7 +1120,24 @@ function App() {
     </div>
   );
 }
+type ImportProfile = {
+  name: string;
+  settings: {
+    namespace: string;
+    delimiter: string;
+    profile: Record<string, Row>;
+  };
+};
 function Import() {
+  const [summary, describe] = useState<Summary>();
+  const [namespace, source] = useState("demo-register"),
+    [delimiter, separate] = useState(","),
+    [profiles, list] = useState<ImportProfile[]>([]),
+    [title, name] = useState("");
+  const loadProfiles = () => api("import-profiles").then(list);
+  useEffect(() => {
+    loadProfiles();
+  }, []);
   const [profile, configure] = useState<Record<string, Row>>(() =>
     JSON.parse(localStorage[identity + ":columnProfile"] || "{}"),
   );
@@ -1147,6 +1166,7 @@ function Import() {
     let active = true,
       timer: number | undefined;
     set([]);
+    describe(undefined);
     msg(current ? "Обработка…" : "");
     async function poll() {
       const { result } = await api("jobs/" + current);
@@ -1159,6 +1179,7 @@ function Import() {
         msg(result.error || "Нет данных загрузки");
         return;
       }
+      describe(result);
       save({ id: current, base: result.base });
       set(result.items);
       msg("Изменений · " + result.items.length);
@@ -1187,9 +1208,48 @@ function Import() {
       <details>
         <summary>Сопоставить колонки и скачать CSV</summary>
         <p>
-          Введите заголовок из своего файла напротив нужного поля. Профиль
-          хранится в этом браузере.
+          Задайте заголовки исходного файла. Сохранённые профили доступны под
+          вашей учётной записью.
         </p>
+        <label>
+          Имя профиля
+          <input
+            value={title}
+            onChange={(e) => name(e.target.value)}
+            maxLength={60}
+          />
+        </label>
+        <button
+          disabled={!title.trim() || title.includes("/")}
+          onClick={async () => {
+            await api(
+              "import-profiles/" + encodeURIComponent(title.trim()),
+              { namespace, profile, delimiter },
+              "",
+              undefined,
+              "PUT",
+            );
+            await loadProfiles();
+          }}
+        >
+          Сохранить профиль
+        </button>
+        {profiles.map((x) => (
+          <button
+            key={x.name}
+            onClick={() => {
+              name(x.name);
+              configure(x.settings.profile);
+              source(x.settings.namespace);
+              separate(x.settings.delimiter);
+              localStorage[identity + ":columnProfile"] = JSON.stringify(
+                x.settings.profile,
+              );
+            }}
+          >
+            {x.name}
+          </button>
+        ))}
         {Object.entries(columns).map(([k, v]) => (
           <details key={k}>
             <summary>{k}</summary>
@@ -1238,7 +1298,11 @@ function Import() {
           const decoder = new TextDecoder(String(options.get("encoding")), {
             fatal: true,
           });
-          const uploads = [...e.currentTarget.querySelector("input")!.files!];
+          const uploads = [
+            ...e.currentTarget.querySelector<HTMLInputElement>(
+              "input[type=file]",
+            )!.files!,
+          ];
           for (const file of uploads) {
             if (file.size > 1000000) throw Error("Слишком большой файл");
             const bytes = new Uint8Array(await file.arrayBuffer());
@@ -1250,11 +1314,13 @@ function Import() {
             } else files[file.name] = decoder.decode(bytes);
           }
           set([]);
+          describe(undefined);
           msg("Обработка…");
           const { id } = await api(
             "imports",
             {
               files,
+              namespace,
               profile,
               delimiter: String(options.get("delimiter")),
             } satisfies components["schemas"]["Files"],
@@ -1264,6 +1330,15 @@ function Import() {
         }}
       >
         <label>
+          Код источника
+          <input
+            value={namespace}
+            onChange={(e) => source(e.target.value)}
+            required
+            maxLength={80}
+          />
+        </label>
+        <label>
           Кодировка
           <select name="encoding">
             <option>UTF-8</option>
@@ -1272,7 +1347,11 @@ function Import() {
         </label>
         <label>
           Разделитель
-          <select name="delimiter">
+          <select
+            name="delimiter"
+            value={delimiter}
+            onChange={(e) => separate(e.target.value)}
+          >
             <option value=",">Запятая</option>
             <option value=";">Точка с запятой</option>
           </select>
@@ -1281,6 +1360,7 @@ function Import() {
         <button>Проверить</button>
       </form>
       <h2>{message}</h2>
+      {summary && <Issues summary={summary} />}
       {!!items.length && (
         <form
           onSubmit={async (e) => {
@@ -1299,7 +1379,19 @@ function Import() {
           {items.map(([k, d], i) => (
             <label key={i}>
               <input type="checkbox" name="selected" defaultChecked value={i} />
-              {k} · {Object.values(d).join(" / ")}
+              {summary?.evidence?.[i] ? (
+                <>
+                  <b>
+                    {summary.evidence[i].file} · строка{" "}
+                    {summary.evidence[i].line} · {d.external_id}
+                  </b>
+                  <Diff current={d} previous={summary.evidence[i].previous} />
+                </>
+              ) : (
+                <>
+                  {k} · {Object.values(d).join(" / ")}
+                </>
+              )}
             </label>
           ))}
           <button>Создать проект</button>

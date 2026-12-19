@@ -17,6 +17,7 @@ from . import (
     expenses,
     graph,
     identity,
+    imports,
     jobs,
     licenses,
     lineage,
@@ -71,9 +72,10 @@ def seed(c, dataset="north", include_routes=False):
     c.execute("lock table org in exclusive mode")
     north = dataset == "north"
     folder = Path("fixtures") if north else Path("fixtures/publication")
-    items = parse(
-        {k: (folder / (k + ".csv")).read_text(encoding="utf-8") for k in columns}
-    )
+    files = {
+        k + ".csv": (folder / (k + ".csv")).read_text(encoding="utf-8") for k in columns
+    }
+    items = parse(files)
     existing = c.execute("select * from org").fetchone()
     if existing:
         if not existing["dataset"]:
@@ -101,11 +103,37 @@ def seed(c, dataset="north", include_routes=False):
             ("Север" if north else "Публикация цен", dataset),
         )
         i = draft(c, "analyst", items, 0)["id"]
+        imports.attach(
+            c,
+            i,
+            "demo-register",
+            items,
+            [{**r, "previous": None} for r in imports.extract(files)["rows"]],
+        )
         for user, action in zip(
             ["analyst", "sender", "receiver", "architect"],
             ["submit", "review", "review", "publish"],
         ):
             advance(c, user, i, action)
+    if existing:
+        initial = c.execute("select id,body from changes where rev=1").fetchone()
+        if (
+            initial
+            and not c.execute(
+                "select 1 from import_evidence where change_id=%s", (initial["id"],)
+            ).fetchone()
+        ):
+            parsed = imports.extract(files)
+            original = {(k, d["external_id"]): d for k, d in initial["body"]}
+            if all(original.get((k, d["external_id"])) == d for k, d in items):
+                imports.attach(
+                    c,
+                    initial["id"],
+                    "demo-register",
+                    items,
+                    [{**r, "previous": None} for r in parsed["rows"]],
+                )
+                imports.publish(c, initial["id"], 1)
     if north:
         assignments.seed(c)
         portfolio.seed(c)
@@ -210,18 +238,20 @@ def templates(user=User):
     )
 
 
-class Files(BaseModel):
-    profile: dict[str, dict[str, str]] = Field(default_factory=dict)
-    files: dict[str, str]
-    delimiter: str = ","
-
-
 @api.post("/imports")
 def upload(
-    body: Files, idempotency_key: str | None = Header(default=None), user=User, c=DB
+    body: imports.Files,
+    idempotency_key: str | None = Header(default=None),
+    user=User,
+    c=DB,
 ):
     require(user == "analyst")
     require(sum(map(len, body.files.values())) <= 1000000, "Слишком большой файл", 413)
+    require(
+        not any("\x00" in raw for raw in body.files.values()),
+        "Недопустимый символ в файле",
+        422,
+    )
     return jobs.enqueue(c, user, "import", body.model_dump(), idempotency_key)
 
 
@@ -261,7 +291,22 @@ def apply(
         "Проверьте выбор",
         422,
     )
-    answer = draft(c, user, [result["items"][i] for i in selected], base)
+    require(
+        len(selected) == len(set(selected)) and selected and idempotency_key.strip(),
+        "Выберите неповторяющиеся строки и укажите ключ",
+        422,
+    )
+    items = [result["items"][i] for i in selected]
+    answer = draft(c, user, items, base)
+    if answer.get("id") and result.get("evidence"):
+        imports.attach(
+            c,
+            answer["id"],
+            result["namespace"],
+            items,
+            [result["evidence"][i] for i in selected],
+            id,
+        )
     c.execute(
         "insert into applied values(%s,%s,%s,%s)",
         (who(user), idempotency_key, Jsonb(body), Jsonb(answer)),
@@ -289,6 +334,7 @@ views.register(api, User, DB)
 registry.register(api, User, DB)
 assignments.register(api, User, DB)
 operations.register(api, User, DB)
+imports.register(api, User, DB)
 app.include_router(api)
 
 

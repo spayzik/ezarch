@@ -1,5 +1,3 @@
-import csv
-import io
 from contextlib import contextmanager
 
 from fastapi import HTTPException
@@ -87,39 +85,16 @@ def catalog(c, user):
 
 
 def parse(files, delimiter=",", profile=None):
-    from .sheets import spreadsheet
+    from .imports import extract
 
-    require(delimiter in (",", ";", "\t"), "Неизвестный разделитель", 422)
-    expanded = {}
-    for path, raw in files.items():
-        for name, value in (
-            spreadsheet(raw, columns, delimiter)
-            if path.lower().endswith(".xlsx")
-            else [(path, raw)]
-        ):
-            require(name not in expanded, "Два источника для " + name, 422)
-            expanded[name] = value
     result = []
-    for name, content in expanded.items():
-        k = name.removesuffix(".csv")
+    for row in extract(files, delimiter, profile)["rows"]:
         require(
-            k in columns and len(delimiter) == 1,
-            "Проверьте имя файла и разделитель",
+            not row["error"],
+            f"{row['file']}, строка {row['line']} · {row['error']}",
             422,
         )
-        for n, row in enumerate(
-            csv.DictReader(io.StringIO(content.lstrip("\ufeff")), delimiter=delimiter),
-            2,
-        ):
-            aliases = (profile or {}).get(k, {})
-            data = {
-                a: (row.get(aliases.get(a, a)) or "").strip()
-                for a in columns[k].split()
-            }
-            require(len(result) < 5000, "Не более 5000 строк", 422)
-            missing = [a for a, v in data.items() if not v and a != "reply_to"]
-            require(not missing, f"{name}, строка {n} · {', '.join(missing)}", 422)
-            result.append([k, data])
+        result.append([row["kind"], row["data"]])
     return result
 
 
@@ -297,6 +272,9 @@ def advance(c, user, id, action):
         c.execute(
             "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
         )
+        from .imports import publish
+
+        publish(c, id, rev["rev"])
         from .attestation import complete
 
         complete(c, id, rev["rev"])

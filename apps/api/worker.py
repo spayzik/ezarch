@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from psycopg import OperationalError
 from sqlalchemy.exc import OperationalError as ConnectionFailure
 
-from .core import Jsonb, parse, tx, validate
+from .core import Jsonb, tx
 
 MAX_ATTEMPTS = 3
 log = logging.getLogger(__name__)
@@ -51,13 +51,12 @@ def process(j):
         from .identity import worker_actor
 
         return run(worker_actor(j["actor"]), j["payload"]["assistant"])
-    items = parse(**j["payload"])
+    from .imports import extract, preview
+
+    parsed = extract(**j["payload"])
     with tx() as c:
         c.execute("set local statement_timeout='5s'")
-        org = c.execute("select rev from org for share").fetchone()
-        if not org:
-            raise ValueError("Нет организации")
-        return {"items": validate(c, items), "base": org["rev"]}
+        return preview(c, parsed)
 
 
 def finish(j, status, result):

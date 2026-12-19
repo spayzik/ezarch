@@ -545,6 +545,12 @@
             "title": "Files",
             "type": "object"
           },
+          "namespace": {
+            "default": "demo-register",
+            "pattern": "^[a-zA-Z0-9._-]{1,80}$",
+            "title": "Namespace",
+            "type": "string"
+          },
           "profile": {
             "additionalProperties": {
               "additionalProperties": {
@@ -902,6 +908,33 @@
           "hidden"
         ],
         "title": "Scope",
+        "type": "object"
+      },
+      "Settings": {
+        "properties": {
+          "delimiter": {
+            "default": ",",
+            "title": "Delimiter",
+            "type": "string"
+          },
+          "namespace": {
+            "default": "demo-register",
+            "pattern": "^[a-zA-Z0-9._-]{1,80}$",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "profile": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Profile",
+            "type": "object"
+          }
+        },
+        "title": "Settings",
         "type": "object"
       },
       "Setup": {
@@ -1654,6 +1687,43 @@
           }
         },
         "summary": "Change"
+      }
+    },
+    "/api/v1/changes/{id}/evidence": {
+      "get": {
+        "operationId": "evidence_api_v1_changes__id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evidence"
       }
     },
     "/api/v1/changes/{id}/{action}": {
@@ -2595,6 +2665,69 @@
           }
         },
         "summary": "Impact"
+      }
+    },
+    "/api/v1/import-profiles": {
+      "get": {
+        "operationId": "profiles_api_v1_import_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Profiles"
+      }
+    },
+    "/api/v1/import-profiles/{name}": {
+      "put": {
+        "operationId": "save_api_v1_import_profiles__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save"
       }
     },
     "/api/v1/imports": {

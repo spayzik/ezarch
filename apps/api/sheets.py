@@ -49,6 +49,7 @@ def spreadsheet(encoded, columns, delimiter):
                     raise ValueError
                 for n, row in enumerate(sheet.iter_rows(max_row=5002, max_col=65), 1):
                     if not any(x.value is not None for x in row):
+                        writer.writerow([])
                         continue
                     if (
                         n > 5001
