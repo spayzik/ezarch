@@ -30,7 +30,7 @@ jobs:
       - run: docker compose --profile local up --no-build -d
       - run: docker compose exec -T db createdb -U postgres ezarch_test
       - run: docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
-      - run: docker compose exec -T api ruff check --isolated apps/api
+      - run: docker compose exec -T api ruff check --no-cache --isolated apps/api
       - run: docker compose cp tests api:/tmp/tests
       - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
