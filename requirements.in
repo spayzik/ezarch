@@ -7,3 +7,7 @@ httpx
 pytest
 ruff
 pyyaml
+openpyxl
+defusedxml
+authlib
+itsdangerous

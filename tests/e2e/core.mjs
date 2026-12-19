@@ -6,19 +6,23 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1536, height: 960 } });
 page.setDefaultTimeout(15000);
 page.on("pageerror", console.error);
-const open = (route) => page.goto("http://127.0.0.1:8766/" + route);
+const open = (route) =>
+  page.goto((process.env.TEST_BASE || "http://127.0.0.1:8766/") + route);
 const click = (text) => page.getByText(text, { exact: true }).first().click();
 async function switchRole(role) {
-  const ready = page.waitForResponse(r => r.url().endsWith("/state") && r.request().headers()["x-demo"] === role);
-  await page.getByLabel("Роль", {exact:true}).selectOption(role);
+  const ready = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/state") && r.request().headers()["x-demo"] === role,
+  );
+  await page.getByLabel("Роль", { exact: true }).selectOption(role);
   await ready;
-  await page.getByLabel("Роль", {exact:true}).waitFor();
+  await page.getByLabel("Роль", { exact: true }).waitFor();
 }
 async function transition(text) {
-  const refreshed = page.waitForResponse(r => r.url().endsWith("/state"));
+  const refreshed = page.waitForResponse((r) => r.url().endsWith("/state"));
   await click(text);
   await refreshed;
-  await page.getByLabel("Роль", {exact:true}).waitFor();
+  await page.getByLabel("Роль", { exact: true }).waitFor();
 }
 const change = async (role, text) => {
   await switchRole(role);
@@ -34,11 +38,17 @@ async function load(count) {
       ),
     );
   await click("Проверить");
+  await page.waitForURL(/imports\?job=\d+$/);
+  const jobId = new URL(page.url()).searchParams.get("job");
+  await open("systems");
+  await open("imports");
+  await click("Журнал загрузок");
+  await click("№ " + jobId);
   await page.getByText("Изменений · " + count, { exact: true }).waitFor();
 }
 try {
   await open("setup");
-  await page.getByLabel("Роль",{exact:true}).waitFor();
+  await page.getByLabel("Роль", { exact: true }).waitFor();
   if (
     (await page.getByText("Создать вручную").count()) ||
     (await page.locator("input[name=name]").isVisible())
@@ -50,9 +60,12 @@ try {
   }
   const state = async () =>
     await (
-      await page.request.get("http://127.0.0.1:8766/api/v1/state", {
-        headers: { "X-Demo": "analyst" },
-      })
+      await page.request.get(
+        (process.env.TEST_BASE || "http://127.0.0.1:8766/") + "api/v1/state",
+        {
+          headers: { "X-Demo": "analyst" },
+        },
+      )
     ).json();
   if (!(await state()).org.rev) {
     await load(28);

@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: EzArch
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/ezarch

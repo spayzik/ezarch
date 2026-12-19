@@ -1,0 +1,7 @@
+external_id,flow_id,contract_version,path,type,required,nullable,master_id
+PUB-F1,PUB-1,1.0,Price,"Decimal(18,2)",true,false,ERP
+PUB-F2,PUB-2,1.0,purchasePrice,"Decimal(18,2)",true,false,ERP
+PUB-F3,PUB-3,1.0,offerId,String,true,false,CPQ
+PUB-F4,PUB-3,1.0,offerTotal,"Decimal(18,2)",true,false,CPQ
+PUB-F5,PUB-4,1.0,offerId,String,true,false,CPQ
+PUB-F6,PUB-4,1.0,status,String,true,false,CRM

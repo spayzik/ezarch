@@ -3,6 +3,7 @@ WORKDIR /src
 COPY package*.json ./
 RUN --mount=type=secret,id=ca,target=/etc/ssl/certs/ca-certificates.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt npm ci --no-audit --no-fund
 COPY apps/web apps/web
+COPY packages/contracts/schema.ts packages/contracts/schema.ts
 RUN npm run build
 FROM python:3.12-slim
 WORKDIR /src

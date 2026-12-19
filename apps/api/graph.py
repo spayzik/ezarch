@@ -1,54 +1,60 @@
-from .core import columns, require, roles
+import re
+
+from .core import columns, field_roles, require, roles, visible
+from .operations import service_evidence
 
 
 def register(api, User, DB):
-    @api.get("/graph/neighbors")
-    def neighbors(system: str, environment: str = "PROD", user=User, c=DB):
-        rows = c.execute(
-            """
-    with edges as (
-     select sender=%s outbound,case when sender=%s then receiver else sender end neighbor
-     from flows where (sender=%s or receiver=%s) and data->>'environment'=%s)
-    select neighbor,count(*) filter(where outbound) outgoing,count(*) filter(where not outbound) incoming
-    from edges group by neighbor order by count(*) desc,neighbor limit 80""",
-            (system, system, system, system, environment),
-        ).fetchall()
-        return {"neighbors": rows[:79], "truncated": len(rows) > 79}
-
     @api.get("/graph/path")
     def path(interaction: str, environment: str = "PROD", user=User, c=DB):
         rows = c.execute(
-            "select data from flows where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code' limit 151",
+            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code' limit 151",
             (interaction, environment),
         ).fetchall()
         return {"steps": [r["data"] for r in rows[:150]], "truncated": len(rows) > 150}
 
-    @api.get("/lineage")
-    def lineage(fieldId: str, user=User, c=DB):
-        require(user in roles[1:5])
-        return c.execute(
-            """select a.data as source,m.data as rule,b.data as target
-  from mapping m join fields a on a.id=m.src join fields b on b.id=m.dst
-  where src=%s or dst=%s limit 150""",
-            (fieldId, fieldId),
-        ).fetchall()
-
     @api.get("/search")
     def search(q: str, user=User, c=DB):
-        result = []
+        usage = re.fullmatch(
+            r"где\s+используется\s+(.+?)\s*[?]?", q.strip(), re.IGNORECASE
+        )
+        if usage:
+            require(user in field_roles)
+            return c.execute(
+                f"""with matched as (
+              select id from {visible(user, "fields")} where lower(data->>'path')=lower(%s)
+            ), linked as (
+              select id from matched union select dst from {visible(user, "mapping")} where src in (select id from matched)
+            ) select 'fields' as kind,data from {visible(user, "fields")} where id in (select id from linked)
+               order by id limit 25""",
+                (usage[1].strip(" «»"),),
+            ).fetchall()
+        service = re.fullmatch(
+            r"что\s+зависит\s+от\s+(.+?)\s*[?]?", q.strip(), re.IGNORECASE
+        )
+        if service:
+            require(user in ("architect", "ops"))
+            return [
+                {"kind": "impact", "data": x}
+                for x in service_evidence(c, service[1].strip(" «»"))
+            ]
+        result = c.execute(
+            f"""select distinct 'systems' as kind,s.data from {visible(user, "systems")} s
+            join aliases a on s.id=a.system_id where strpos(lower(a.alias),lower(%s))>0 limit 25""",
+            (q,),
+        ).fetchall()
         for k in columns:
-            if k in ("fields", "mapping") and user not in roles[1:5]:
+            if k in ("fields", "mapping") and user not in field_roles:
                 continue
             result.extend(
                 c.execute(
-                    f"select %s::text as kind,data from {k} where strpos(lower(data::text),lower(%s))>0 order by id limit 25",
+                    f"select %s::text as kind,data from {visible(user, k)} where strpos(lower(data::text),lower(%s))>0 order by id limit 25",
                     (k, q),
                 ).fetchall()
             )
-        return result
+        return list({(r["kind"], r["data"]["external_id"]): r for r in result}.values())
 
     @api.get("/audit")
-    @api.get("/revisions")
     def history(user=User, c=DB):
         require(user in roles[1:5])
         return c.execute("select * from events order by id desc limit 100").fetchall()
@@ -56,11 +62,12 @@ def register(api, User, DB):
     def collection(k):
         def read(cursor: str = "", user=User, c=DB):
             if k in ("fields", "mapping"):
-                require(user in roles[1:5])
+                require(user in field_roles)
             return [
                 r["data"]
                 for r in c.execute(
-                    f"select data from {k} where id>%s order by id limit 100", (cursor,)
+                    f"select data from {visible(user, k)} where id>%s order by id limit 100",
+                    (cursor,),
                 )
             ]
 

@@ -11,12 +11,24 @@ anyio==4.16.0
     #   fastapi
     #   httpx
     #   starlette
+authlib==1.9.12
+    # via -r requirements.in
 certifi==2026.11.20
     # via
     #   httpcore
     #   httpx
+cffi==2.1.1
+    # via cryptography
 click==8.5.1
     # via uvicorn
+cryptography==51.0.1
+    # via
+    #   authlib
+    #   joserfc
+defusedxml==0.7.1
+    # via -r requirements.in
+et-xmlfile==2.0.0
+    # via openpyxl
 fastapi==0.168.3
     # via -r requirements.in
 h11==0.16.0
@@ -33,10 +45,16 @@ idna==3.22
     #   httpx
 iniconfig==2.3.1
     # via pytest
+itsdangerous==2.2.0
+    # via -r requirements.in
+joserfc==1.8.0
+    # via authlib
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
     # via mako
+openpyxl==3.1.5
+    # via -r requirements.in
 opentelemetry-api==1.46.2
     # via fastapi
 packaging==26.4
@@ -47,6 +65,8 @@ psycopg==3.3.10
     # via -r requirements.in
 psycopg-binary==3.3.10
     # via psycopg
+pycparser==3.12
+    # via cffi
 pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5

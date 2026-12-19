@@ -1,0 +1,3 @@
+external_id,source_field,target_field,rule
+PUB-M1,PUB-F1,PUB-F2,Без округления
+PUB-M2,PUB-F3,PUB-F5,Прямое

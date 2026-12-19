@@ -1,0 +1,9 @@
+services:
+  api:
+    environment: &llm
+      LLM_URL: http://model:8080/v1
+      LLM_MODEL: ezarch-demo
+      LLM_TIMEOUT_SECONDS: "45"
+      LLM_FORMAT: json
+  worker:
+    environment: *llm

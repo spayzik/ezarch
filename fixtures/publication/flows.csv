@@ -1,0 +1,5 @@
+external_id,interaction_id,interaction_name,local_code,sender,receiver,role,reply_to,format,label,environment,transport,owner_group
+PUB-1,INT-201,Публикация цен,P1,ERP,ESB,event,,XML,Выгрузка цен,PROD,HTTP,erp
+PUB-2,INT-201,Публикация цен,P2,ESB,CPQ,event,,JSON,Загрузка цен,PROD,HTTP,bus
+PUB-3,INT-202,Передача КП,P3,CPQ,CRM,event,,JSON,Коммерческое предложение,PROD,HTTP,cpq
+PUB-4,INT-203,Статус предложения,P4,CRM,PORTAL,event,,JSON,Обновление статуса,PROD,HTTP,sales

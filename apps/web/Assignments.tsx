@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import { api } from "./main";
+import { role } from "./auth";
+type Person = { id: string; display_name: string; team: string };
+type Member = Person & {
+  duty: string;
+  valid_from: string;
+  valid_until?: string;
+};
+type Team = { active: Member[]; available: Person[]; history: Member[] };
+const duty = (v: string) => (v === "lead" ? "Ответственный" : "Заместитель");
+export default function Assignments({
+  interaction,
+  compact = false,
+}: {
+  interaction: string;
+  compact?: boolean;
+}) {
+  const [team, set] = useState<Team>(),
+    [tick, refresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api("assignments?" + new URLSearchParams({ interaction })).then((x) => {
+      if (active) set(x);
+    });
+    return () => {
+      active = false;
+    };
+  }, [interaction, tick]);
+  if (!team) return null;
+  return (
+    <>
+      {team.active.map((r) => (
+        <p key={r.id}>
+          {duty(r.duty)} · {r.display_name} / {r.team}
+        </p>
+      ))}
+      {!team.active.length && <p>Ответственный не назначен</p>}
+      {!compact && (
+        <details className="versions">
+          <summary>Участники и история назначений</summary>
+          <p>
+            Публикацию согласуют обе стороны обмена. Назначение ответственного
+            не даёт права подписи.
+          </p>
+          {role === "architect" && team.available.length > 0 && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api("assignments", {
+                  interaction,
+                  ...Object.fromEntries(new FormData(e.currentTarget)),
+                });
+                refresh(tick + 1);
+              }}
+            >
+              <label>
+                Функция
+                <select name="duty">
+                  <option value="lead">Ответственный</option>
+                  <option value="deputy">Заместитель</option>
+                </select>
+              </label>
+              <label>
+                Сотрудник
+                <select name="person">
+                  {team.available.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.display_name} · {x.team}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button>Назначить</button>
+            </form>
+          )}
+          {team.history.map((r, i) => (
+            <p key={i}>
+              {duty(r.duty)} · {r.display_name} · с{" "}
+              {new Date(r.valid_from).toLocaleString("ru")}
+              {r.valid_until
+                ? " до " + new Date(r.valid_until).toLocaleString("ru")
+                : ""}
+            </p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}

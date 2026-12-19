@@ -1,0 +1,216 @@
+import { useState } from "react";
+import { api } from "./main";
+type Inputs = Record<string, string>;
+export type Plan = {
+  system: string;
+  replacement: string;
+  affected: {
+    local_code: string;
+    external_id: string;
+    owner_group: string;
+    sender: string;
+    receiver: string;
+    internal: boolean;
+    next_sender: string;
+    next_receiver: string;
+    fields: number;
+    interaction_name: string;
+  }[];
+  total: number;
+  owners: Record<string, string>;
+  before: string | null;
+  after: string | null;
+  delta: string | null;
+  unresolved: string[];
+  unique: string[];
+  shared: string[];
+  inputs?: Inputs;
+  fingerprint: string;
+};
+const rub = (n: string | null) =>
+  n === null ? "Нет расчёта" : Number(n).toLocaleString("ru") + " ₽";
+const decisions: Inputs = {
+  study: "Проверить",
+  hold: "Отложить",
+  reject: "Отклонить",
+};
+function Comparison({ plan }: { plan: Plan }) {
+  if (!plan.inputs) return <p>Сохранён ранний вариант без расчёта затрат</p>;
+  return (
+    <>
+      <p>
+        Ответственные ·{" "}
+        {Object.entries(plan.owners)
+          .map(([system, owner]) => system + " — " + owner)
+          .join(" / ")}
+      </p>
+      <p>Общие функции · {plan.shared.join(", ") || "Не определены"}</p>
+      <p>
+        Уникальные функции исходной системы ·{" "}
+        {plan.unique.join(", ") || "Не выявлены в реестре"}
+      </p>
+      <div className="metrics">
+        <div>
+          План двух систем<h2>{rub(plan.before)}</h2>
+        </div>
+        <div>
+          После замены<h2>{rub(plan.after)}</h2>
+        </div>
+        <div>
+          Разница за первый год<h2>{rub(plan.delta)}</h2>
+        </div>
+        <div>
+          Связанные потоки<h2>{plan.total}</h2>
+        </div>
+      </div>
+      <p>
+        План за {plan.inputs.period} год. Сценарий предполагает полное
+        прекращение затрат на {plan.system}. Разница не входит в подтверждённую
+        экономию.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Обмен</th>
+            <th>Сейчас</th>
+            <th>Предложение</th>
+            <th>Поля</th>
+            <th>Команда</th>
+          </tr>
+        </thead>
+        <tbody>
+          {plan.affected.map((f) => (
+            <tr key={f.external_id}>
+              <td>
+                {f.local_code} · {f.interaction_name}
+              </td>
+              <td style={{ textDecoration: "underline dashed" }}>
+                {f.sender} → {f.receiver}
+              </td>
+              <td>
+                {f.internal
+                  ? "Проверить внутреннюю операцию"
+                  : " + " + f.next_sender + " → " + f.next_receiver}
+              </td>
+              <td>{f.fields || "Не описаны"}</td>
+              <td>{f.owner_group}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {plan.total > plan.affected.length && (
+        <p>Показаны первые {plan.affected.length} потоков</p>
+      )}
+      <h3>До переключения</h3>
+      <ul>
+        {plan.unresolved.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+export default function Scenario({
+  system,
+  replacement,
+  revision,
+  year,
+  saved,
+  onSave,
+}: {
+  system: string;
+  replacement: string;
+  revision: number;
+  year: string;
+  saved?: Plan;
+  onSave?: () => void;
+}) {
+  const [plan, set] = useState<Plan | undefined>(saved);
+  const [error, warn] = useState("");
+  const [busy, wait] = useState(false);
+  const url =
+    "impact/preview?" +
+    new URLSearchParams({ system, replacement, revision: String(revision) });
+  if (saved)
+    return (
+      <>
+        <Comparison plan={saved} />
+        {saved.inputs && (
+          <p>
+            {decisions[saved.inputs.decision]} · {saved.inputs.rationale}
+          </p>
+        )}
+      </>
+    );
+  return (
+    <section>
+      <h2>
+        {system} → {replacement}
+      </h2>
+      <form
+        onChange={() => set(undefined)}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const form = e.currentTarget;
+          const input = Object.fromEntries(new FormData(form));
+          const save =
+            (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+            "save";
+          warn("");
+          wait(true);
+          try {
+            const result = await api(url + "&save=" + save, {
+              ...input,
+              period: Number(year),
+              expected: save ? plan?.fingerprint : undefined,
+            });
+            if (save) onSave?.();
+            else set(result);
+          } catch (e) {
+            warn((e as Error).message);
+            set(undefined);
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <fieldset disabled={busy} style={{ border: 0 }}>
+          {Object.entries({
+            migration: "Перенос данных и пользователей",
+            retirement: "Вывод из эксплуатации",
+            extra_annual: "Дополнительные годовые расходы преемника",
+          }).map(([name, label]) => (
+            <label key={name}>
+              {label}, ₽ без НДС
+              <input type="number" step=".01" min="0" name={name} required />
+            </label>
+          ))}
+          <label>
+            Решение
+            <select name="decision">
+              {Object.entries(decisions).map(([v, t]) => (
+                <option key={v} value={v}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Основание
+            <input name="rationale" maxLength={1000} required />
+          </label>
+          <button value="calculate">Рассчитать вариант</button>
+        </fieldset>
+        {plan && (
+          <>
+            <Comparison plan={plan} />
+            <button className="primary" value="save" disabled={busy}>
+              Сохранить вариант
+            </button>
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </section>
+  );
+}

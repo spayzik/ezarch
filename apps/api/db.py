@@ -12,5 +12,6 @@ engine = create_engine(
         port=int(os.getenv("DB_PORT", "55432")),
         database=os.getenv("DB_NAME", "ezarch"),
     ),
+    connect_args={"options": "-c jit=off"},
     poolclass=NullPool,
 )

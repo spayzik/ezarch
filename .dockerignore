@@ -11,3 +11,6 @@ apps/web/dist
 !migrations/**
 !fixtures
 !fixtures/**
+!packages
+!packages/contracts
+!packages/contracts/schema.ts

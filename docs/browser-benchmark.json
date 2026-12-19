@@ -1,0 +1,29 @@
+{
+  "browser": "156.0.8078.79",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "results": [
+    {
+      "elapsed": 887.3999999985099,
+      "nodes": 9,
+      "edges": 8
+    },
+    {
+      "elapsed": 490.3999999985099,
+      "nodes": 9,
+      "edges": 8
+    },
+    {
+      "elapsed": 422.2999999988824,
+      "nodes": 9,
+      "edges": 8
+    },
+    {
+      "elapsed": 391.59999999962747,
+      "nodes": 9,
+      "edges": 8
+    }
+  ]
+}

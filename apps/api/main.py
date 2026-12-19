@@ -1,36 +1,59 @@
-import os
+import json
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import discovery, graph, monitoring, portfolio
+from . import (
+    access,
+    assignments,
+    assistant,
+    attestation,
+    comments,
+    contracts,
+    discovery,
+    documents,
+    edits,
+    errors,
+    expenses,
+    finance_import,
+    graph,
+    identity,
+    imports,
+    jobs,
+    licenses,
+    lineage,
+    monitoring,
+    operations,
+    peer,
+    portfolio,
+    scenarios,
+    systems,
+    topology,
+    views,
+)
+from . import catalog as registry
 from .core import (
     Jsonb,
     advance,
     catalog,
     columns,
     draft,
-    event,
     parse,
     require,
     roles,
     tx,
+    visible,
+    who,
 )
 
-if os.getenv("EZ_DEMO") != "1":
-    raise RuntimeError("Нужен локальный профиль EZ_DEMO=1. Production OIDC не настроен")
 app = FastAPI(title="EzArch")
-api = APIRouter(prefix="/api/v1")
-
-
-def role(x_demo: str = Header()):
-    require(x_demo in roles)
-    return x_demo
-
-
-User = Depends(role)
+identity.register(app)
+errors.register(app)
+api = APIRouter(prefix="/api/v1", responses=errors.responses)
+User = Depends(identity.role)
 
 
 def db():
@@ -48,25 +71,91 @@ def ready(c=DB):
     ).fetchone()
 
 
-def seed(c):
-    c.execute(
-        "insert into org(id,name,domain) values(1,'Север','Продажи') on conflict do nothing"
-    )
-    items = parse({k: Path("fixtures", k + ".csv").read_text() for k in columns})
-    if c.execute("select rev from org").fetchone()["rev"]:
-        return
-    i = draft(c, "analyst", items, 0)["id"]
-    for user, action in zip(
-        ["analyst", "sender", "receiver", "architect"],
-        ["submit", "review", "review", "publish"],
-    ):
-        advance(c, user, i, action)
+def seed(c, dataset="north", include_routes=False):
+    require(identity.DEMO, "В защищённом режиме демоданные запрещены")
+    require(dataset in ("north", "publication"), "Неизвестный набор", 422)
+    c.execute("lock table org in exclusive mode")
+    north = dataset == "north"
+    folder = Path("fixtures") if north else Path("fixtures/publication")
+    files = {
+        k + ".csv": (folder / (k + ".csv")).read_text(encoding="utf-8") for k in columns
+    }
+    items = parse(files)
+    existing = c.execute("select * from org").fetchone()
+    if existing:
+        if not existing["dataset"]:
+            # Allow the original four-file onboarding scenario, but never mix datasets.
+            first = c.execute("select body from changes where rev=1").fetchone()
+            expected = sorted(items, key=lambda pair: (pair[0], pair[1]["external_id"]))
+            original = (
+                sorted(
+                    first["body"], key=lambda pair: (pair[0], pair[1]["external_id"])
+                )
+                if first
+                else []
+            )
+            require(original == expected, "Нужна отдельная чистая база для демо", 409)
+            c.execute("update org set dataset=%s", (dataset,))
+        else:
+            require(
+                existing["dataset"] == dataset,
+                "Смена набора требует отдельной базы",
+                409,
+            )
+    else:
+        c.execute(
+            "insert into org(id,name,domain,dataset) values(1,%s,'Продажи',%s)",
+            ("Север" if north else "Публикация цен", dataset),
+        )
+        i = draft(c, "analyst", items, 0)["id"]
+        imports.attach(
+            c,
+            i,
+            "demo-register",
+            items,
+            [{**r, "previous": None} for r in imports.extract(files)["rows"]],
+        )
+        for user, action in zip(
+            ["analyst", "sender", "receiver", "architect"],
+            ["submit", "review", "review", "publish"],
+        ):
+            advance(c, user, i, action)
+    if existing:
+        initial = c.execute("select id,body from changes where rev=1").fetchone()
+        if (
+            initial
+            and not c.execute(
+                "select 1 from import_evidence where change_id=%s", (initial["id"],)
+            ).fetchone()
+        ):
+            parsed = imports.extract(files)
+            original = {(k, d["external_id"]): d for k, d in initial["body"]}
+            if all(original.get((k, d["external_id"])) == d for k, d in items):
+                imports.attach(
+                    c,
+                    initial["id"],
+                    "demo-register",
+                    items,
+                    [{**r, "previous": None} for r in parsed["rows"]],
+                )
+                imports.publish(c, initial["id"], 1)
+    if north:
+        assignments.seed(c)
+        portfolio.seed(c)
+        monitoring.seed(c)
+        operations.seed(c)
+        if include_routes:
+            discovery.sync(
+                c, "routes", json.loads(Path("fixtures/routes.json").read_text())
+            )
 
 
 class Setup(BaseModel):
     name: str = Field(min_length=1)
     domain: str = Field(min_length=1)
     demo: bool = False
+    include_routes: bool = False
+    dataset: Literal["north", "publication"] = "north"
 
 
 @api.post("/setup")
@@ -75,11 +164,8 @@ def setup(body: Setup, user=User, c=DB):
     c.execute("lock table org in exclusive mode")
     require(not c.execute("select 1 from org").fetchone(), "Уже настроено", 409)
     if body.demo:
-        seed(c)
-        from . import portfolio
-
-        portfolio.seed(c)
-        monitoring.seed(c)
+        require(identity.DEMO)
+        seed(c, body.dataset, body.include_routes)
     else:
         c.execute(
             "insert into org(id,name,domain) values(1,%s,%s)", (body.name, body.domain)
@@ -89,12 +175,25 @@ def setup(body: Setup, user=User, c=DB):
 
 @api.get("/state")
 def state(user=User, c=DB):
-    data = catalog(c)
+    if user == "auditor":
+        c.execute("select version from audit_scope for share")
+    data = catalog(c, user)
+    large = len(data["systems"]) > 80 or len(data["flows"]) >= 150
+    if large:
+        hub = c.execute(
+            f"""select id from (select sender id from {visible(user, "flows")} union all select receiver from {visible(user, "flows")}) t group by id order by count(*) desc,id limit 1"""
+        ).fetchone()
+        data["hub"] = hub["id"] if hub else data["systems"][0]["external_id"]
     admin = user in roles[1:5]
-    if not admin:
+    if not admin and user != "auditor":
         data.update(fields=[], mapping=[])
     return dict(
         **data,
+        access_version=c.execute("select version from audit_scope").fetchone()[
+            "version"
+        ]
+        if user == "auditor"
+        else None,
         org=c.execute("select * from org").fetchone(),
         changes=c.execute("select * from changes order by id desc limit 50").fetchall()
         if admin
@@ -116,41 +215,47 @@ def create(kind: str, base: int, record: dict[str, str], user=User, c=DB):
 
 
 @api.post("/changes/{id}/{action}")
-def step(id: int, action: str, user=User, c=DB):
-    return advance(c, user, id, action)
+def step(
+    id: int, action: str, if_match: str | None = Header(default=None), user=User, c=DB
+):
+    return advance(c, user, id, action, if_match)
 
 
-@api.post("/comments")
-def comment(field: str, text: str, user=User, c=DB):
-    require(
-        user in roles[1:5]
-        and 0 < len(text) <= 500
-        and c.execute("select 1 from fields where id=%s", (field,)).fetchone()
+@api.get("/templates")
+def templates(user=User):
+    from fastapi.responses import Response
+
+    from .sheets import template
+
+    require(user == "analyst")
+    return Response(
+        template(columns),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    event(c, user, "comment", {"field": field, "text": text})
-    return True
-
-
-class Files(BaseModel):
-    files: dict[str, str]
-    delimiter: str = ","
 
 
 @api.post("/imports")
-def upload(body: Files, user=User, c=DB):
+def upload(
+    body: imports.Files,
+    idempotency_key: str | None = Header(default=None),
+    user=User,
+    c=DB,
+):
     require(user == "analyst")
     require(sum(map(len, body.files.values())) <= 1000000, "Слишком большой файл", 413)
-    return c.execute(
-        "insert into jobs(actor,payload) values(%s,%s) returning id",
-        (user, Jsonb(body.model_dump())),
-    ).fetchone()
+    require(
+        not any("\x00" in raw for raw in body.files.values()),
+        "Недопустимый символ в файле",
+        422,
+    )
+    return jobs.enqueue(c, user, "import", body.model_dump(), idempotency_key)
 
 
 @api.get("/jobs/{id}")
 @api.post("/imports/{id}/preview")
 def job(id: int, user=User, c=DB):
     row = c.execute(
-        "select id,status,result from jobs where id=%s and actor=%s", (id, user)
+        "select id,status,result from jobs where id=%s and actor=%s", (id, who(user))
     ).fetchone()
     require(row, "Загрузка не найдена", 404)
     return row
@@ -165,10 +270,11 @@ def apply(
     user=User,
     c=DB,
 ):
+    require(user == "analyst")
     c.execute("select rev from org for update")
     body = [id, base, selected]
     saved = c.execute(
-        "select * from applied where actor=%s and key=%s", (user, idempotency_key)
+        "select * from applied where actor=%s and key=%s", (who(user), idempotency_key)
     ).fetchone()
     if saved:
         require(body == saved["body"], "Ключ использован", 409)
@@ -181,18 +287,54 @@ def apply(
         "Проверьте выбор",
         422,
     )
-    answer = draft(c, user, [result["items"][i] for i in selected], base)
+    require(
+        len(selected) == len(set(selected)) and selected and idempotency_key.strip(),
+        "Выберите неповторяющиеся строки и укажите ключ",
+        422,
+    )
+    items = [result["items"][i] for i in selected]
+    answer = draft(c, user, items, base)
+    if answer.get("id") and result.get("evidence"):
+        imports.attach(
+            c,
+            answer["id"],
+            result["namespace"],
+            items,
+            [result["evidence"][i] for i in selected],
+            id,
+        )
     c.execute(
         "insert into applied values(%s,%s,%s,%s)",
-        (user, idempotency_key, Jsonb(body), Jsonb(answer)),
+        (who(user), idempotency_key, Jsonb(body), Jsonb(answer)),
     )
     return answer
 
 
+topology.register(api, User, DB)
+lineage.register(api, User, DB)
 graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)
 monitoring.register(api, User, DB)
+assistant.register(api, User, DB)
+contracts.register(api, User, DB)
+jobs.register(api, User, DB)
+expenses.register(api, User, DB)
+systems.register(api, User, DB)
+access.register(api, User, DB)
+attestation.register(api, User, DB)
+licenses.register(api, User, DB)
+scenarios.register(api, User, DB)
+documents.register(api, User, DB)
+views.register(api, User, DB)
+registry.register(api, User, DB)
+assignments.register(api, User, DB)
+operations.register(api, User, DB)
+imports.register(api, User, DB)
+edits.register(api, User, DB)
+comments.register(api, User, DB)
+finance_import.register(api, User, DB)
+peer.register(api, User, DB)
 app.include_router(api)
 
 

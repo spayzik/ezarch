@@ -1,5 +1,3 @@
-import csv
-import io
 from contextlib import contextmanager
 
 from fastapi import HTTPException
@@ -14,6 +12,7 @@ columns = {
     "fields": "external_id flow_id contract_version path type required nullable master_id",
     "mapping": "external_id source_field target_field rule",
 }
+tables = {**columns, "aliases": "external_id system_id source environment alias"}
 roles = [
     "reader",
     "analyst",
@@ -23,6 +22,9 @@ roles = [
     "finance",
     "director",
     "ops",
+    "sales_reader",
+    "auditor",
+    "security",
 ]
 
 
@@ -35,10 +37,14 @@ def tx():
         yield cur
 
 
+def who(user):
+    return getattr(user, "actor", user)
+
+
 def event(c, user, action, detail):
     c.execute(
         "insert into events(actor,action,detail) values(%s,%s,%s)",
-        (user, action, Jsonb(detail)),
+        (who(user), action, Jsonb(detail)),
     )
 
 
@@ -47,40 +53,57 @@ def require(ok, msg="Недостаточно прав", status=403):
         raise HTTPException(status, msg)
 
 
-def catalog(c):
+field_roles = roles[1:5] + ["auditor"]
+
+
+def visible(user, k):
+    require(user in roles and k in columns)
+    if k in ("fields", "mapping"):
+        require(user in field_roles)
+    if user == "auditor":
+        return "scoped_" + k
+    if user != "sales_reader":
+        return k
+    sales = "select * from systems where data->>'domain'='Продажи'"
+    if k == "systems":
+        return f"({sales})"
+    return f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
+    join ({sales}) b on b.id=f.receiver)"""
+
+
+def catalog(c, user):
     return {
-        k: [r["data"] for r in c.execute(f"select data from {k} order by id limit 150")]
+        k: [
+            r["data"]
+            for r in c.execute(
+                f"select data from {visible(user, k)} order by id limit 150"
+            )
+        ]
         for k in columns
+        if k not in ("fields", "mapping") or user in field_roles
     }
 
 
-def parse(files, delimiter=","):
+def parse(files, delimiter=",", profile=None):
+    from .imports import extract
+
     result = []
-    for name, content in files.items():
-        k = name.removesuffix(".csv")
+    for row in extract(files, delimiter, profile)["rows"]:
         require(
-            k in columns and len(delimiter) == 1,
-            "Проверьте имя файла и разделитель",
+            not row["error"],
+            f"{row['file']}, строка {row['line']} · {row['error']}",
             422,
         )
-        for n, row in enumerate(
-            csv.DictReader(io.StringIO(content.lstrip("\ufeff")), delimiter=delimiter),
-            2,
-        ):
-            data = {a: (row.get(a) or "").strip() for a in columns[k].split()}
-            missing = [a for a, v in data.items() if not v and a != "reply_to"]
-            require(not missing, f"{name}, строка {n} · {', '.join(missing)}", 422)
-            result.append([k, data])
+        result.append([row["kind"], row["data"]])
     return result
 
 
 def validate(c, items):
-    ids = {k: set() for k in columns}
+    ids = {k: set() for k in tables}
     diff = []
     for k, d in items:
         require(
-            k in columns
-            and all(d.get(a) for a in columns[k].split() if a != "reply_to"),
+            k in tables and all(d.get(a) for a in tables[k].split() if a != "reply_to"),
             "Заполните обязательные поля",
             422,
         )
@@ -88,10 +111,44 @@ def validate(c, items):
         require(i not in ids[k], "Повтор кода " + i, 422)
         ids[k].add(i)
         old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
+        if k == "aliases":
+            require(
+                not old or old["data"] == d,
+                "Алиас уже закреплён за другой системой",
+                409,
+            )
+            require(
+                not c.execute(
+                    "select 1 from systems where id=%s and id<>%s",
+                    (d["alias"], d["system_id"]),
+                ).fetchone(),
+                "Совпадает с кодом другой системы",
+                409,
+            )
+        if k == "systems" and not old:
+            require(
+                not c.execute("select 1 from aliases where alias=%s", (i,)).fetchone(),
+                "Код уже используется как алиас",
+                409,
+            )
+        if old and k == "systems":
+            # Imports own only their declared columns, never lifecycle or manual metadata.
+            for key, value in old["data"].items():
+                d.setdefault(key, value)
+        if k == "flows" and not old:
+            require(
+                not c.execute(
+                    "select 1 from systems where id=any(%s) and data->>'lifecycle'='archived'",
+                    ([d["sender"], d["receiver"]],),
+                ).fetchone(),
+                "Нельзя создавать потоки с архивной системой",
+                409,
+            )
         if not old or old["data"] != d:
             diff.append([k, d])
     for k, d in items:
         for key, table in {
+            "system_id": "systems",
             "sender": "systems",
             "receiver": "systems",
             "master_id": "systems",
@@ -118,59 +175,128 @@ def draft(c, user, items, base):
         "Версия изменилась",
         412,
     )
+    from .contracts import validate_versions
+
     diff = validate(c, items)
+    validate_versions(c, diff)
     if not diff:
         return {"count": 0}
+    from .edits import snapshot
+
     id = c.execute(
-        "insert into changes(base,author,body) values(%s,%s,%s) returning id",
-        (base, user, Jsonb(diff)),
+        "insert into changes(base,author,body,baseline) values(%s,%s,%s,%s) returning id",
+        (base, who(user), Jsonb(diff), Jsonb(snapshot(c, diff))),
     ).fetchone()["id"]
     event(c, user, "draft", id)
     return {"id": id, "count": len(diff)}
 
 
-def advance(c, user, id, action):
+def advance(c, user, id, action, match=None):
     row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
     require(row, "Нет проекта", 404)
+    from .contracts import capture, signature, touched, validate_versions
+
+    digest = signature(row)
+    if match is not None:
+        require(match == f'"{row["edit_no"]}"', "Состав проекта изменился", 412)
     status = row["status"]
     votes = row["votes"]
     if action == "submit":
-        require(user == row["author"] and status == "draft")
+        require(user == "analyst" and who(user) == row["author"] and status == "draft")
+        c.execute("update changes set signed_digest=%s where id=%s", (digest, id))
         status = "in_review"
     elif action in ("review", "reject", "return"):
         require(
             user in ("sender", "receiver")
-            and user != row["author"]
+            and who(user) != row["author"]
             and user not in votes
             and status == "in_review"
         )
-        votes.append(user)
+        require(row["signed_digest"] == digest, "Состав изменился", 409)
+        if action == "review":
+            signed = c.execute(
+                "insert into signatures values(%s,%s,%s,%s) on conflict do nothing returning role",
+                (id, str(user), who(user), digest),
+            ).fetchone()
+            require(signed, "Нужен другой согласующий", 409)
+        else:
+            c.execute("delete from signatures where change_id=%s", (id,))
+        votes.append(str(user))
         if action != "review":
             status, votes = ("draft" if action == "return" else "rejected"), []
         elif len(votes) == 2:
             status = "approved"
     elif action == "publish":
-        require(user == "architect" and user != row["author"])
+        require(user == "architect" and who(user) != row["author"])
         require(
             status == "approved" and set(votes) == {"sender", "receiver"},
             "Нет согласований",
             409,
         )
+        require(row["signed_digest"] == digest, "Состав изменился", 409)
+        if hasattr(user, "actor"):
+            reviewers = c.execute(
+                """select s.role from signatures s join principals p on s.signer=p.id::text
+               where s.change_id=%s and s.digest=%s and p.enabled and p.role=s.role and s.signer<>%s
+               and p.issuer=(select issuer from principals where id::text=%s) for share of p""",
+                (id, digest, who(user), who(user)),
+            ).fetchall()
+            require(
+                {r["role"] for r in reviewers} == {"sender", "receiver"},
+                "Требуется повторное согласование",
+                409,
+            )
         rev = c.execute(
             "update org set rev=rev+1 where rev=%s returning rev", (row["base"],)
         ).fetchone()
         require(rev, "Нужна повторная сверка", 409)
-        for k in columns:
+        versions = validate_versions(c, row["body"])
+        affected = touched(c, row["body"])
+        if row["removed_fields"]:
+            affected.update(
+                r["flow"]
+                for r in c.execute(
+                    "delete from fields where id=any(%s) returning flow",
+                    (row["removed_fields"],),
+                ).fetchall()
+            )
+        for k in tables:
             for t, d in row["body"]:
                 if k == t:
+                    if k == "systems":
+                        d = {
+                            key: value
+                            for key, value in d.items()
+                            if key != "attestation_request"
+                        }
                     c.execute(
                         f"insert into {k}(id,data) values(%s,%s) on conflict(id) do update set data=excluded.data",
                         (d["external_id"], Jsonb(d)),
                     )
-        c.execute("update changes set rev=%s where id=%s", (rev["rev"], id))
+        c.execute(
+            "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
+        )
+        from .imports import publish
+
+        publish(c, id, rev["rev"])
+        from .attestation import complete
+
+        complete(c, id, rev["rev"])
+        capture(c, versions, affected | touched(c, row["body"]), rev["rev"])
+        from .access import invalidate
+
+        invalidate(c)
         status = "published"
     else:
         raise HTTPException(404)
-    c.execute("update changes set status=%s,votes=%s where id=%s", (status, votes, id))
+    c.execute(
+        "update changes set status=%s,votes=%s,edit_no=edit_no+1 where id=%s",
+        (status, votes, id),
+    )
+    if status in ("published", "rejected"):
+        c.execute(
+            "update proposals set status=%s where change_id=%s",
+            ("published" if status == "published" else "reject", id),
+        )
     event(c, user, action, id)
     return {"status": status}

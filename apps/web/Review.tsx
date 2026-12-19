@@ -1,26 +1,54 @@
+import FilePicker from "./FilePicker";
+import Schedules from "./Schedules";
+import { role } from "./auth";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "./main";
 type Proposal = {
   id: number;
   status: string;
   source: string;
   observed: string;
+  environment?: string;
+  note?: string;
+  change_id?: number;
   evidence: {
     kind: string;
     title: string;
     fact: string;
+    alias?: { candidate: string; possible_system: string };
+    route?: {
+      receiver_alias?: string;
+      flow?: string;
+      response?: { schema: unknown[] };
+    };
+    confirmed_receiver?: string;
+    survey?: Record<string, string>;
     before?: string[];
     new?: { name: string; type: string; required: boolean };
   };
 };
 export default function Review() {
   const [rows, set] = useState<Proposal[]>([]),
+    [aliases, bindings] = useState<
+      {
+        alias: string;
+        environment: string;
+        source: string;
+        system_id: string;
+      }[]
+    >([]),
+    [sources, loaded] = useState<
+      { name: string; observed: string; synced: string; checkpoint: string }[]
+    >([]),
     [index, select] = useState(0),
     [filter, show] = useState("pending"),
     [kind, choose] = useState("routes");
   function update() {
     api("review").then((data) => {
       set(data.rows);
+      bindings(data.aliases);
+      loaded(data.sources);
       select(0);
     });
   }
@@ -31,32 +59,100 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
-      {localStorage.role !== "architect" && (
+      <Link to="/map?layer=observations">
+        Запросить подтверждение маршрута →
+      </Link>
+      <Schedules />
+      <details className="versions">
+        <summary>Журнал источников · {sources.length}</summary>
+        {sources.map((x) => (
+          <div key={x.name}>
+            <b>{x.name}</b>
+            <p>
+              Наблюдение · {new Date(x.observed).toLocaleString("ru")} ·
+              Загрузка · {new Date(x.synced).toLocaleString("ru")}
+            </p>
+            <small>Контрольная сумма · {x.checkpoint.slice(0, 12)}</small>
+          </div>
+        ))}
+      </details>
+      {!!aliases.length && (
+        <details className="versions">
+          <summary>Подтверждённые имена · {aliases.length}</summary>
+          {aliases.map((x) => (
+            <Link
+              key={JSON.stringify(x)}
+              to={"/systems/" + encodeURIComponent(x.system_id)}
+            >
+              {x.alias} → {x.system_id} · {x.source} · {x.environment}
+            </Link>
+          ))}
+        </details>
+      )}
+      {role !== "architect" && (
         <div className="row">
           <select value={kind} onChange={(x) => choose(x.target.value)}>
             <option value="routes">Маршруты ESB</option>
-            <option value="directory">Каталог AD</option>
-            <option value="openapi">OpenAPI JSON</option>
+            <option value="openapi">OpenAPI JSON / YAML</option>
           </select>
-          <input
+          <FilePicker
+            key={kind}
             aria-label="Загрузить файл"
-            type="file"
-            accept=".json"
+            accept={kind === "openapi" ? ".json,.yaml,.yml" : ".json"}
             onChange={async (x) => {
               const f = x.target.files?.[0];
               if (f) {
-                await api("sources/" + kind, JSON.parse(await f.text()));
+                const raw = await f.text();
+                await api(
+                  "sources/" + kind,
+                  /\.ya?ml$/i.test(f.name) ? { yaml: raw } : JSON.parse(raw),
+                );
                 update();
               }
             }}
           />
         </div>
       )}
+      {role !== "architect" && (
+        <details>
+          <summary>Начать с анкеты владельца</summary>
+          <form
+            onSubmit={async (x) => {
+              x.preventDefault();
+              const node = x.currentTarget;
+              await api("sources/survey", {
+                ...Object.fromEntries(new FormData(node)),
+                source: "owner",
+              });
+              node.reset();
+              show("pending");
+              update();
+            }}
+          >
+            {Object.entries({
+              external_id: "Код",
+              name: "Система",
+              purpose: "Назначение",
+              owner: "Группа владельца",
+              domain: "Домен",
+              peer: "Предполагаемый получатель",
+            }).map(([key, title]) => (
+              <label key={key}>
+                {title}
+                <input name={key} required />
+              </label>
+            ))}
+            <button>Передать анкету</button>
+          </form>
+        </details>
+      )}
       {Object.entries({
         pending: "К проверке",
         sent: "На согласовании",
         draft: "Проекты",
         reject: "Отклонены",
+        published: "Опубликованы",
+        matched: "Сопоставлены",
       }).map(([v, t]) => (
         <button
           key={v}
@@ -87,8 +183,18 @@ export default function Review() {
           <div>
             <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
             <p>
-              {e.fact} · {r.source} · {r.observed}
+              {e.fact} · {r.source} ·{" "}
+              {new Date(r.observed).toLocaleString("ru")}
             </p>
+            {r.note && <p>Комментарий · {r.note}</p>}
+            {r.change_id && (
+              <Link to={"/changes/" + r.change_id}>Проект № {r.change_id}</Link>
+            )}
+            {e.confirmed_receiver && (
+              <Link to={"/systems/" + encodeURIComponent(e.confirmed_receiver)}>
+                Подтверждённый получатель · {e.confirmed_receiver}
+              </Link>
+            )}
             {e.new && (
               <div className="tabs">
                 <div>
@@ -112,53 +218,113 @@ export default function Review() {
               <summary>Свидетельство</summary>
               <pre>{JSON.stringify(e, null, 2)}</pre>
             </details>
-            {["pending", "sent"].includes(filter) &&
-              localStorage.role !== "architect" && (
+            {role === "architect" &&
+              ["pending", "sent"].includes(filter) &&
+              e.route?.flow &&
+              e.route?.response?.schema && (
                 <form
                   key={r.id}
                   onSubmit={async (x) => {
                     x.preventDefault();
-                    const p = new URLSearchParams(
-                      Object.fromEntries(
-                        new FormData(x.currentTarget),
-                      ) as Record<string, string>,
+                    const flow = String(
+                      new FormData(x.currentTarget).get("flow"),
                     );
-                    p.set(
-                      "action",
-                      (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
-                        "value",
-                      )!,
+                    await api(
+                      "review/" +
+                        r.id +
+                        "/match?" +
+                        new URLSearchParams({ flow }),
+                      {},
                     );
-                    const id = await api("review/" + r.id + "?" + p, {});
-                    if (id) location.assign("/changes/" + id);
-                    else update();
+                    show("matched");
+                    update();
                   }}
                 >
+                  <p>
+                    Свяжите внешний ответ {e.route.flow} с опубликованным
+                    потоком того же окружения. Отличия полей попадут на
+                    отдельную проверку.
+                  </p>
                   <label>
-                    Комментарий
-                    <input name="note" />
+                    Код подтверждённого потока
+                    <input name="flow" required placeholder="Например, F-A4" />
                   </label>
-                  {e.new && (
-                    <>
-                      <label>
-                        Подтверждённый мастер
-                        <input name="master" />
-                      </label>
-                      <label>
-                        Версия
-                        <input name="version" />
-                      </label>
-                      <button value="draft">Создать проект версии</button>
-                    </>
-                  )}
-                  <button value="reject">Отклонить</button>
-                  {filter === "pending" && (
-                    <button className="primary" value="sent">
-                      Передать на проверку
-                    </button>
-                  )}
+                  <button className="primary">Подтвердить соответствие</button>
                 </form>
               )}
+            {["pending", "sent"].includes(filter) && role !== "architect" && (
+              <form
+                key={r.id}
+                onSubmit={async (x) => {
+                  x.preventDefault();
+                  const p = new URLSearchParams(
+                    Object.fromEntries(new FormData(x.currentTarget)) as Record<
+                      string,
+                      string
+                    >,
+                  );
+                  p.set(
+                    "action",
+                    (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
+                      "value",
+                    )!,
+                  );
+                  const note = p.get("note") || "";
+                  p.delete("note");
+                  const id = await api("review/" + r.id + "?" + p, { note });
+                  if (id) location.assign("/changes/" + id);
+                  else update();
+                }}
+              >
+                <label>
+                  Комментарий
+                  <input name="note" />
+                </label>
+                {e.new && (
+                  <>
+                    <label>
+                      Подтверждённый мастер
+                      <input name="master" />
+                    </label>
+                    <label>
+                      Версия
+                      <input name="version" />
+                    </label>
+                    <button value="draft">Создать проект версии</button>
+                  </>
+                )}
+                {(e.alias || e.route?.receiver_alias) &&
+                  !e.confirmed_receiver && (
+                    <>
+                      <p>
+                        Подтвердите, какой системе соответствует имя «
+                        {e.alias?.candidate || e.route?.receiver_alias}» в{" "}
+                        {r.environment}. Проект закрепит имя, но не создаст
+                        поток.
+                      </p>
+                      <label>
+                        Код существующей системы
+                        <input
+                          name="target"
+                          placeholder={
+                            e.alias?.possible_system || "Введите код"
+                          }
+                        />
+                      </label>
+                      <button value="draft">Предложить привязку</button>
+                    </>
+                  )}
+                {e.survey && (
+                  <button value="draft">Создать проект карточки</button>
+                )}
+                <button value="reject">Отклонить</button>
+                {filter === "pending" && (
+                  <button className="primary" value="sent">
+                    Передать на проверку
+                  </button>
+                )}
+              </form>
+            )}
           </div>
         </div>
       ) : (

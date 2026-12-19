@@ -1,0 +1,160 @@
+{
+  "function_calls": [
+    {
+      "question": "Что сломается при смене формата Price?",
+      "expected": "impact_analysis",
+      "passed": true,
+      "tool": "impact_analysis",
+      "seconds": 9.29
+    },
+    {
+      "question": "Кто согласует A2?",
+      "expected": "describe_flow",
+      "passed": true,
+      "tool": "describe_flow",
+      "seconds": 2.04
+    },
+    {
+      "question": "Откуда пришёл PartNumber?",
+      "expected": "trace_field",
+      "passed": true,
+      "tool": "trace_field",
+      "seconds": 2.15
+    },
+    {
+      "question": "Почему эта сумма 1 600 000 рублей по CRM-24?",
+      "expected": "license_review",
+      "passed": true,
+      "tool": "license_review",
+      "seconds": 7.08
+    },
+    {
+      "question": "Что неизвестно об ERP?",
+      "expected": "search_catalog",
+      "passed": false,
+      "error": "KeyError",
+      "seconds": 8.93
+    }
+  ],
+  "json_unconstrained": [
+    {
+      "question": "Что сломается при смене формата Price?",
+      "expected": "impact_analysis",
+      "passed": false,
+      "tool": "impact_analysis",
+      "seconds": 4.04
+    },
+    {
+      "question": "Кто согласует A2?",
+      "expected": "describe_flow",
+      "passed": true,
+      "tool": "describe_flow",
+      "seconds": 1.85
+    },
+    {
+      "question": "Откуда пришёл PartNumber?",
+      "expected": "trace_field",
+      "passed": false,
+      "tool": "trace_field",
+      "seconds": 1.57
+    },
+    {
+      "question": "Почему эта сумма 1 600 000 рублей по CRM-24?",
+      "expected": "license_review",
+      "passed": true,
+      "tool": "license_review",
+      "seconds": 3.59
+    },
+    {
+      "question": "Что неизвестно об ERP?",
+      "expected": "search_catalog",
+      "passed": false,
+      "tool": "impact_analysis",
+      "seconds": 2.73
+    }
+  ],
+  "json_scoped": [
+    {
+      "question": "Что сломается при смене формата Price?",
+      "expected": "impact_analysis",
+      "passed": true,
+      "tool": "impact_analysis",
+      "argument": "Price",
+      "seconds": 3.39
+    },
+    {
+      "question": "Кто согласует A2?",
+      "expected": "describe_flow",
+      "passed": true,
+      "tool": "describe_flow",
+      "argument": "A2",
+      "seconds": 3.17
+    },
+    {
+      "question": "Откуда пришёл PartNumber?",
+      "expected": "trace_field",
+      "passed": true,
+      "tool": "trace_field",
+      "argument": "PartNumber",
+      "seconds": 2.65
+    },
+    {
+      "question": "Почему эта сумма 1 600 000 рублей по CRM-24?",
+      "expected": "license_review",
+      "passed": true,
+      "tool": "license_review",
+      "argument": "CRM-24",
+      "seconds": 3.03
+    },
+    {
+      "question": "Что неизвестно об ERP?",
+      "expected": "search_catalog",
+      "passed": true,
+      "tool": "search_catalog",
+      "argument": "ERP",
+      "seconds": 1.91
+    }
+  ],
+  "json_scoped_repeat": [
+    {
+      "question": "Что сломается при смене формата Price?",
+      "expected": "impact_analysis",
+      "passed": true,
+      "tool": "impact_analysis",
+      "argument": "Price",
+      "seconds": 2.59
+    },
+    {
+      "question": "Кто согласует A2?",
+      "expected": "describe_flow",
+      "passed": true,
+      "tool": "describe_flow",
+      "argument": "A2",
+      "seconds": 2.29
+    },
+    {
+      "question": "Откуда пришёл PartNumber?",
+      "expected": "trace_field",
+      "passed": true,
+      "tool": "trace_field",
+      "argument": "PartNumber",
+      "seconds": 2.76
+    },
+    {
+      "question": "Почему эта сумма 1 600 000 рублей по CRM-24?",
+      "expected": "license_review",
+      "passed": true,
+      "tool": "license_review",
+      "argument": "CRM-24",
+      "seconds": 2.25
+    },
+    {
+      "question": "Что неизвестно об ERP?",
+      "expected": "search_catalog",
+      "passed": true,
+      "tool": "search_catalog",
+      "argument": "ERP",
+      "seconds": 3.46
+    }
+  ]
+}

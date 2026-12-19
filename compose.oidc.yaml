@@ -1,0 +1,59 @@
+name: ezarch-oidc
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ezarch
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a separate DB_PASSWORD}
+    volumes: [securedata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 25
+  migrate: &runtime
+    image: ezarch-oidc-local
+    pull_policy: never
+    environment: &db
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_PASSWORD: ${DB_PASSWORD}
+      EZ_DEMO: "0"
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+    command: alembic upgrade head
+  api:
+    <<: *runtime
+    build: !reset null
+    environment:
+      <<: *db
+      EZ_ORIGIN: ${EZ_ORIGIN:?Set HTTPS origin}
+      OIDC_ISSUER: ${OIDC_ISSUER:?Set issuer}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?Set client ID}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?Set client secret}
+      SESSION_SECRET: ${SESSION_SECRET:?Set session secret}
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
+      GRAFANA_URL: ${GRAFANA_URL:-}
+      LLM_URL: ${LLM_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-12}
+      LLM_FORMAT: ${LLM_FORMAT:-tools}
+    volumes:
+      - ${TLS_DIR:?Set directory with TLS material}:/run/tls:ro
+    ports: ["127.0.0.1:8767:8767"]
+    depends_on: &migrated
+      migrate: {condition: service_completed_successfully}
+    command: uvicorn apps.api.main:app --no-proxy-headers --no-access-log --host 0.0.0.0 --port 8767 --ssl-certfile /run/tls/cert.pem --ssl-keyfile /run/tls/key.pem
+  worker:
+    <<: *runtime
+    build: !reset null
+    depends_on: *migrated
+    environment:
+      <<: *db
+      OIDC_ISSUER: ${OIDC_ISSUER}
+      LLM_URL: ${LLM_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-12}
+      LLM_FORMAT: ${LLM_FORMAT:-tools}
+    command: python -m apps.api.worker
+volumes: {securedata: {}}
