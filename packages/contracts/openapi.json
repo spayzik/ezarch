@@ -653,6 +653,24 @@
             "title": "Decision",
             "type": "string"
           },
+          "document": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Document",
+            "type": "string"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
           "expected": {
             "anyOf": [
               {
@@ -701,6 +719,12 @@
             ],
             "title": "Migration"
           },
+          "owner": {
+            "default": "",
+            "maxLength": 96,
+            "title": "Owner",
+            "type": "string"
+          },
           "parallel": {
             "anyOf": [
               {
@@ -726,6 +750,19 @@
             "maxLength": 1000,
             "title": "Rationale",
             "type": "string"
+          },
+          "retained": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Retained"
           },
           "retirement": {
             "anyOf": [

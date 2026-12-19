@@ -29,6 +29,7 @@ export default function Catalog({
   const [picked, pick] = useState<string[]>([]);
   const [error, warn] = useState("");
   const panel = useRef<HTMLElement>(null);
+  const returnTo = useRef<HTMLButtonElement | null>(null);
   const selected = params.get("row");
   const sort = params.get("sort") || "";
   const desc = params.get("dir") === "desc";
@@ -72,6 +73,12 @@ export default function Catalog({
   const rows = [...(data?.rows || [])];
   const item = rows.find((x) => x.external_id === selected);
   useEffect(() => {
+    if (!selected && returnTo.current) {
+      returnTo.current.focus();
+      returnTo.current = null;
+    }
+  }, [selected]);
+  useEffect(() => {
     if (item && matchMedia("(max-width:1100px)").matches)
       panel.current?.focus();
   }, [item]);
@@ -94,10 +101,9 @@ export default function Catalog({
     if (id) next.set("row", id);
     else {
       next.delete("row");
-      const button = document.querySelector<HTMLButtonElement>(
+      returnTo.current = document.querySelector<HTMLButtonElement>(
         ".rowSelect[aria-pressed=true]",
       );
-      requestAnimationFrame(() => button?.focus());
     }
     change(next, { replace: true, preventScrollReset: true });
   };

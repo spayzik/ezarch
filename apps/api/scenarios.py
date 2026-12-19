@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import ROUND_CEILING, Decimal
 from typing import Literal
 
@@ -12,6 +13,10 @@ from .licenses import Money
 class Inputs(BaseModel):
     period: int = Field(default=2026, ge=2000, le=2100)
     horizon: int = Field(default=3, ge=1, le=10)
+    owner: str = Field(default="", max_length=96)
+    due: date | None = None
+    document: str = Field(default="", max_length=150)
+    retained: Money = Decimal(0)
     parallel: Money = Decimal(0)
     migration: Money | None = None
     retirement: Money | None = None
@@ -59,6 +64,7 @@ def compare(c, system, replacement, revision, inputs):
             after = (
                 costs[replacement]
                 + inputs.migration
+                + inputs.retained
                 + inputs.parallel
                 + inputs.retirement
                 + inputs.extra_annual
@@ -98,6 +104,10 @@ def compare(c, system, replacement, revision, inputs):
         "Проверить срок прекращения договоров",
         "Согласовать откат и контрольный запуск",
     ]
+    if inputs.retained:
+        unresolved.append(
+            "Определить сохраняемые потоки и подтвердить остаточные расходы"
+        )
     if not all(capabilities.values()):
         unresolved.append("Попросить владельцев привязать процессы и функции")
     if any(not f["fields"] for f in affected):

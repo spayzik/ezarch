@@ -1577,6 +1577,13 @@ export interface components {
              * @enum {string}
              */
             decision: "study" | "hold" | "reject";
+            /**
+             * Document
+             * @default
+             */
+            document: string;
+            /** Due */
+            due?: string | null;
             /** Expected */
             expected?: string | null;
             /** Extra Annual */
@@ -1588,6 +1595,11 @@ export interface components {
             horizon: number;
             /** Migration */
             migration?: number | string | null;
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
             /**
              * Parallel
              * @default 0
@@ -1603,6 +1615,11 @@ export interface components {
              * @default
              */
             rationale: string;
+            /**
+             * Retained
+             * @default 0
+             */
+            retained: number | string;
             /** Retirement */
             retirement?: number | string | null;
         };

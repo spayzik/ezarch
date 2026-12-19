@@ -70,9 +70,13 @@ function Comparison({ plan }: { plan: Plan }) {
         </div>
       </div>
       <p>
-        План за {plan.inputs.period} год. Сценарий предполагает полное
-        прекращение затрат на {plan.system}. Разница не входит в подтверждённую
-        экономию.
+        План за {plan.inputs.period} год.{" "}
+        {Number(plan.inputs.retained) > 0
+          ? "Частичный перенос. Остаточные годовые расходы " +
+            rub(plan.inputs.retained) +
+            ". В таблице показаны кандидаты на перенос."
+          : "Полная замена " + plan.system + "."}{" "}
+        Разница не входит в подтверждённую экономию.
       </p>
       {plan.economics && (
         <p>
@@ -156,7 +160,10 @@ export default function Scenario({
         <Comparison plan={saved} />
         {saved.inputs && (
           <p>
-            {decisions[saved.inputs.decision]} · {saved.inputs.rationale}
+            {decisions[saved.inputs.decision]} · {saved.inputs.rationale} ·{" "}
+            {saved.inputs.owner || saved.owners[system]} ·{" "}
+            {saved.inputs.due || "Срок не назначен"} ·{" "}
+            {saved.inputs.document || "Документ не приложен"}
           </p>
         )}
       </>
@@ -180,6 +187,7 @@ export default function Scenario({
           try {
             const result = await api(url + "&save=" + save, {
               ...input,
+              due: input.due || null,
               period: Number(year),
               expected: save ? plan?.fingerprint : undefined,
             });
@@ -226,6 +234,29 @@ export default function Scenario({
               <input type="number" step=".01" min="0" name={name} required />
             </label>
           ))}
+          <label>
+            Остаточные годовые расходы при частичном переносе, ₽
+            <input
+              name="retained"
+              type="number"
+              step=".01"
+              min="0"
+              defaultValue="0"
+              required
+            />
+          </label>
+          <label>
+            Команда инициативы
+            <input name="owner" maxLength={96} />
+          </label>
+          <label>
+            Срок решения
+            <input name="due" type="date" />
+          </label>
+          <label>
+            Основание · номер документа
+            <input name="document" maxLength={150} />
+          </label>
           <label>
             Решение
             <select name="decision">

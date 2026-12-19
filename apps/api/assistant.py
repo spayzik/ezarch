@@ -42,10 +42,10 @@ def timeout_seconds():
 descriptions = {
     "review_links": "Какие связи требуют подтверждения. query: PROD или TEST.",
     "search_catalog": "Сведения об ИС и пробелы в её карточке. query: код системы.",
-    "search_documents": "Только поиск текста в документах. query: фраза.",
+    "search_documents": "Только при явном запросе документов, регламентов или цитат. query: фраза.",
     "describe_flow": "Команда и согласующие потока. query: код шага.",
-    "trace_field": "Происхождение данных. Откуда пришло поле. query: точное имя поля.",
-    "impact_analysis": "Потребители поля, последствия смены формата. query: точное имя поля.",
+    "trace_field": "Происхождение поля и правила преобразования в обе стороны. query: точное имя поля.",
+    "impact_analysis": "Только дальнейшая передача поля, потребители, последствия смены формата. query: точное имя поля.",
     "compare_capabilities": "Пересечение функций систем.",
     "calculate_tco": "Годовой план затрат организации.",
     "license_review": "Объяснить сумму экономии или лимит лицензий по договору.",
@@ -115,6 +115,8 @@ def candidates(user, values):
             "DEV",
         }:
             matches.add("incident_timeline")
+            if user in permissions["review_links"]:
+                matches.add("review_links")
     return matches
 
 
@@ -151,7 +153,14 @@ def choose(user, text):
                 k
                 for k in allowed
                 if k in matched
-                or k == "search_documents"
+                or (
+                    k == "search_documents"
+                    and re.search(
+                        r"документ|регламент|цитат|инструкци|document",
+                        text,
+                        re.IGNORECASE,
+                    )
+                )
                 or k in ("compare_capabilities", "calculate_tco", "license_review")
             ]
         instruction += (
@@ -290,7 +299,11 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
                     + f["external_id"],
                 ]
             )
-        gap = "Для публикации нужны решения отправителя и получателя. Ответственный за обмен не заменяет их подписи."
+        gap = (
+            "Для публикации нужны решения отправителя и получателя. Ответственный за обмен не заменяет их подписи."
+            if facts
+            else "Нет доступного потока для указанного шага и окружения"
+        )
     elif tool in ("trace_field", "impact_analysis"):
         if historical:
             hits = c.execute(
@@ -315,6 +328,7 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
                 rev,
                 "downstream" if tool == "impact_analysis" else "both",
                 user,
+                environment=environment,
             )
             truncated = truncated or paths["truncated"]
             for path in paths["paths"]:

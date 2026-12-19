@@ -44,7 +44,7 @@ def register(api, User, DB):
     def cancel(id: int, user=User, c=DB):
         row = c.execute(
             """update jobs set status='cancelled',finished=now(),payload='{}',lease=null,result=%s
-           where actor=%s and id=%s and (status in ('queued','retry') or (kind='import' and status='running'))
+           where actor=%s and id=%s and (status in ('queued','retry') or (status='running' and (kind='import' or (kind='assistant' and payload->'assistant'->>'tool'<>'propose_change'))))
            returning status""",
             (Jsonb({"error": "Задание отменено"}), who(user), id),
         ).fetchone()

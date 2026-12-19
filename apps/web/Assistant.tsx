@@ -40,6 +40,7 @@ export default function Assistant({
       configured: boolean;
       timeout: number;
     }>(),
+    [job, track] = useState<number>(),
     [answer, show] = useState<Result>(),
     [busy, wait] = useState(false);
   useEffect(() => {
@@ -81,6 +82,7 @@ export default function Assistant({
                   ...body,
                   confirmed: body.tool === "propose_change",
                 });
+                if (body.tool !== "propose_change") track(j.id);
                 for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
                   const d = await api("jobs/" + j.id);
@@ -98,6 +100,7 @@ export default function Assistant({
                   gap: "",
                 });
               } finally {
+                track(undefined);
                 wait(false);
               }
             }}
@@ -163,6 +166,20 @@ export default function Assistant({
             <button disabled={busy} className="primary">
               {busy ? "Проверяю…" : "Выполнить"}
             </button>
+            {job && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api("jobs/" + job + "/cancel", {});
+                  } catch {
+                    /* The result may already be available to the poller. */
+                  }
+                }}
+              >
+                Отменить запрос
+              </button>
+            )}
           </form>
           {session.demo && !embedded && (
             <div className="toolbar suggestions">

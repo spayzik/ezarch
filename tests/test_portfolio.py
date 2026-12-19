@@ -159,6 +159,14 @@ def test_scenario_costs_and_snapshot():
         plan["economics"]["months"] == 4
         and float(plan["economics"]["annual"]) == 7750000
     )
+    partial = post(
+        url,
+        "director",
+        {**form, "retained": "7750000", "parallel": "500000", "due": "2027-01-01"},
+    ).json()
+    assert (
+        partial["economics"]["months"] is None and float(partial["delta"]) == -2500000
+    )
     assert plan["affected"][0]["internal"] is True
     assert plan["affected"][0]["fields"] == 0
     assert post(
