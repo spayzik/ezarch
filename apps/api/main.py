@@ -1,4 +1,3 @@
-from . import graph
 import os
 from pathlib import Path
 
@@ -6,6 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import graph
 from .core import (
     Jsonb,
     advance,

@@ -1,4 +1,4 @@
-from .core import columns, roles, require
+from .core import columns, require, roles
 
 
 def register(api, User, DB):
