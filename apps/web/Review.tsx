@@ -53,7 +53,18 @@ export default function Review() {
       wait(false);
       bindings(data.aliases);
       loaded(data.sources);
-      select(0);
+      const requested = Number(
+        new URLSearchParams(location.search).get("proposal"),
+      );
+      const target = data.rows.find((x: Proposal) => x.id === requested);
+      if (target) {
+        show(target.status);
+        select(
+          data.rows
+            .filter((x: Proposal) => x.status === target.status)
+            .indexOf(target),
+        );
+      } else select(0);
     });
   }
   useEffect(update, []);

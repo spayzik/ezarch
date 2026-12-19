@@ -61,7 +61,10 @@ export default function Portfolio() {
   const [data, set] = useState<Data>(),
     [domain, scope] = useState(""),
     [tick, refresh] = useState(0),
-    [year, period] = useState("2026"),
+    [year, period] = useState(() => {
+      const value = new URLSearchParams(location.search).get("period");
+      return value && /^20[0-9]{2}$/.test(value) ? value : "2026";
+    }),
     [kind, mode] = useState("plan"),
     [min, limit] = useState(""),
     [detail, open] = useState(""),
@@ -109,6 +112,7 @@ export default function Portfolio() {
           aria-label="Год"
           onChange={(x) => period(x.target.value)}
         >
+          {!["2025", "2026", "2027"].includes(year) && <option>{year}</option>}
           <option>2025</option>
           <option>2026</option>
           <option>2027</option>

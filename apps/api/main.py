@@ -18,12 +18,12 @@ from . import (
     edits,
     errors,
     expenses,
+    feeds,
     finance_import,
     graph,
     identity,
     imports,
     jobs,
-    feeds,
     licenses,
     lineage,
     monitoring,
@@ -256,9 +256,15 @@ def upload(
 @api.post("/imports/{id}/preview")
 def job(id: int, user=User, c=DB):
     row = c.execute(
-        "select id,status,result from jobs where id=%s and actor=%s", (id, who(user))
+        "select id,status,result,kind from jobs where id=%s and actor=%s",
+        (id, who(user)),
     ).fetchone()
     require(row, "Загрузка не найдена", 404)
+    kind = row.pop("kind")
+    if kind == "assistant" and row["status"] == "done":
+        require(row["result"].get("tool") in assistant.tools(user))
+    if kind == "import":
+        require(user == "analyst")
     return row
 
 

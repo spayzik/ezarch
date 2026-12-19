@@ -114,7 +114,6 @@ def work():
 
 if __name__ == "__main__":
     from .attestation import reconcile
-
     from .feeds import tick
 
     next_scan = 0.0

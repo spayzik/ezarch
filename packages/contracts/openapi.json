@@ -157,6 +157,11 @@
             "title": "As Of",
             "type": "string"
           },
+          "can_reduce": {
+            "default": true,
+            "title": "Can Reduce",
+            "type": "boolean"
+          },
           "contract": {
             "maxLength": 96,
             "minLength": 1,
@@ -674,6 +679,13 @@
             ],
             "title": "Extra Annual"
           },
+          "horizon": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Horizon",
+            "type": "integer"
+          },
           "migration": {
             "anyOf": [
               {
@@ -688,6 +700,19 @@
               }
             ],
             "title": "Migration"
+          },
+          "parallel": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "default": "0",
+            "title": "Parallel"
           },
           "period": {
             "default": 2026,
@@ -1000,14 +1025,54 @@
         "title": "Position",
         "type": "object"
       },
-      "Question": {
+      "RequestContext": {
         "additionalProperties": false,
         "properties": {
+          "confirmed": {
+            "default": false,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PROD",
+                  "TEST",
+                  "DEV"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "period": {
+            "default": 2026,
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Period",
+            "type": "integer"
+          },
           "query": {
             "maxLength": 160,
             "minLength": 1,
             "title": "Query",
             "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "tool": {
             "default": "",
@@ -1018,7 +1083,7 @@
         "required": [
           "query"
         ],
-        "title": "Question",
+        "title": "RequestContext",
         "type": "object"
       },
       "Revision": {
@@ -1674,7 +1739,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Question"
+                "$ref": "#/components/schemas/RequestContext"
               }
             }
           },
@@ -1849,6 +1914,30 @@
                 "active"
               ],
               "title": "Lifecycle",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Dir",
               "type": "string"
             }
           },
@@ -2878,6 +2967,89 @@
         "summary": "Details"
       }
     },
+    "/api/v1/feeds": {
+      "get": {
+        "operationId": "history_api_v1_feeds_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "History"
+      }
+    },
+    "/api/v1/feeds/{name}": {
+      "post": {
+        "operationId": "poll_api_v1_feeds__name__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Poll"
+      }
+    },
     "/api/v1/fields": {
       "get": {
         "operationId": "fields_api_v1_fields_get",
@@ -3075,6 +3247,21 @@
             "schema": {
               "default": "",
               "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "default": "both",
+              "enum": [
+                "both",
+                "in",
+                "out"
+              ],
+              "title": "Direction",
               "type": "string"
             }
           }
@@ -4194,6 +4381,17 @@
               "title": "Direction",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -5197,6 +5395,71 @@
           }
         },
         "summary": "Revisions"
+      }
+    },
+    "/api/v1/samples": {
+      "get": {
+        "operationId": "samples_api_v1_samples_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "title": "Environment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_id",
+            "required": true,
+            "schema": {
+              "title": "External Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Samples"
       }
     },
     "/api/v1/savings": {

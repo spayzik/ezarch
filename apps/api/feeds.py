@@ -16,7 +16,7 @@ from pydantic import (
     model_validator,
 )
 
-from .core import require, tx, event
+from .core import event, require, tx
 from .discovery import sync
 from .jobs import enqueue
 

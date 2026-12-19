@@ -6,7 +6,6 @@ from fastapi import Query, Response
 
 from .core import columns, field_roles, require, roles, visible
 
-
 SORT_KEYS = {
     "systems": {"name", "external_id", "domain", "owner_group", "lifecycle"},
     "flows": {

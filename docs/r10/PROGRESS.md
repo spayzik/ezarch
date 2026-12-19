@@ -19,3 +19,5 @@ R7 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.
 R8 · DB_NAME=ezarch_test python -m pytest -q tests/test_feeds.py tests/test_discovery.py 7 PASS. HTTP 503 → retry → 200, повтор, изменение счётчика, неполное чтение. Время следующей попытки в тесте ускорено SQL. Два образца, одна заявка, количество опубликованных потоков не менялось. Далее условия договора и сценарий.
 
 R9 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_portfolio.py tests/test_finance_import.py 6 PASS. Потенциал 1 600 000 ₽ при разрешённом сокращении, 0 при запрете. Старые записи без флага сохраняют расчёт R6. Далее инструменты и проверки AI.
+
+R10 · npm run build, npm run lint, npm test (4), ruff check --isolated apps/api после исправления порядка импортов, DB_NAME=ezarch_test python -m pytest -q tests (57) PASS. Матрица tests/test_ai_matrix.py 31 запрос и 6 отказов. OpenAPI и schema.ts получены из локального Compose по CI. Далее пересъёмка интерфейса и завершение e2e.
