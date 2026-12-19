@@ -1,3 +1,4 @@
+import Catalog from "./Catalog";
 import MapViews from "./MapViews";
 import { DocumentPage } from "./Documents";
 import Licenses from "./Licenses";
@@ -160,7 +161,7 @@ function Line(p: EdgeProps) {
 const edgeTypes = { line: Line };
 function App() {
   const [hits, results] = useState<{ kind: string; data: Row }[]>([]);
-  const [picked, pick] = useState<string[]>([]);
+
   const [positions, move] = useState<Record<string, { x: number; y: number }>>(
     {},
   );
@@ -190,24 +191,78 @@ function App() {
     };
   }, [search]);
   const selected = new URLSearchParams(params).get("flow");
+  const [specific, setSpecific] = useState<{
+    key: string;
+    field?: Row;
+    flow?: Row;
+    master?: Row;
+    comments?: State["events"];
+    change?: State["changes"][number];
+  }>();
+  useEffect(() => {
+    let live = true;
+    const [, area, code] = pathname.split("/");
+    if (code && ["data", "changes"].includes(area)) {
+      const isField = area === "data";
+      api((isField ? "fields/" : "changes/") + code)
+        .then((data) => {
+          if (live)
+            setSpecific({
+              key: pathname,
+              ...(isField ? data : { change: data }),
+            });
+        })
+        .catch((e) => {
+          if (live) fail(e.message);
+        });
+    }
+    return () => {
+      live = false;
+    };
+  }, [pathname]);
+  const detail = specific?.key === pathname ? specific : undefined;
   const [route, showRoute] = useState<{
     key: string;
     systems: Row[];
     flows: Row[];
+    fields: Row[];
+    mapping: Row[];
     truncated: boolean;
+    more_fields: boolean;
+    error?: string;
   }>();
+  const routeKey = pathname + params;
+  const onIntegration = pathname.startsWith("/integrations/");
+  const requestRoute =
+    !!s?.hub && (onIntegration || (pathname === "/map" && !!selected));
   useEffect(() => {
     let live = true;
-    if (s?.hub && selected)
-      api("graph/route?" + new URLSearchParams({ flow: selected })).then(
-        (x) => {
-          if (live) showRoute({ ...x, key: selected });
-        },
+    async function fetchRoute() {
+      const code =
+        selected || (await api("interactions/" + pathname.split("/")[2])).id;
+      const data = await api(
+        "graph/route?" + new URLSearchParams({ flow: code }),
       );
+      if (live) showRoute({ ...data, key: routeKey });
+    }
+    if (requestRoute)
+      fetchRoute().catch((e) => {
+        if (live)
+          showRoute({
+            key: routeKey,
+            systems: [],
+            flows: [],
+            fields: [],
+            mapping: [],
+            truncated: false,
+            more_fields: false,
+            error: e.message,
+          });
+      });
     return () => {
       live = false;
     };
-  }, [selected, s?.hub]);
+  }, [requestRoute, routeKey, selected, pathname]);
   useEffect(() => {
     window.onunhandledrejection = (e) => fail(e.reason.message);
     api("state").then(set);
@@ -321,7 +376,8 @@ function App() {
         )}
       </article>
     );
-  const [, section, id] = pathname.split("/"),
+  const [, section, rawId] = pathname.split("/"),
+    id = rawId ? decodeURIComponent(rawId) : "",
     page = section || (role === "director" ? "portfolio" : "map");
   const links: [string, string, typeof Server][] = [
     ["map", "Карта систем", Network],
@@ -342,9 +398,8 @@ function App() {
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Activity]);
   links.push(["assistant", "AI-архитектор", Sparkles]);
-  const { fields, mapping } = s;
-  const { systems, flows } =
-    s.hub && selected && route?.key === selected ? route : s;
+  const { systems, flows, fields, mapping } =
+    requestRoute && route?.key === routeKey ? route : s;
   const cameraKey = identity + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
@@ -447,7 +502,7 @@ function App() {
     </details>
   );
   const record = find(systems, id),
-    field = find(fields, id);
+    field = detail?.field || find(fields, id);
   const pages: Record<string, React.ReactNode> = {
     contracts: technical && selected && (
       <>
@@ -481,7 +536,7 @@ function App() {
         <p>Нет доступа</p>
       ),
     systems: id ? (
-      <SystemCard key={id} code={decodeURIComponent(id)} author={author} />
+      <SystemCard key={id} code={id} author={author} />
     ) : (
       <>
         <h1>{record?.name || "Системы"}</h1>
@@ -493,61 +548,7 @@ function App() {
             purpose: "Назначение",
             owner_group: "Владелец",
           })}
-        {!id && (
-          <button
-            disabled={!picked.length}
-            onClick={() => {
-              const values = (r: Row) =>
-                ["external_id", "name", "domain", "purpose", "owner_group"]
-                  .map((k) => {
-                    let v = r[k];
-                    if (/^[\s]*[=@+\-]/.test(v)) v = "'" + v;
-                    return '"' + v.replaceAll('"', '""') + '"';
-                  })
-                  .join(",");
-              const csv =
-                "\uFEFFexternal_id,name,domain,purpose,owner_group\r\n" +
-                systems
-                  .filter((r) => picked.includes(r.external_id))
-                  .map(values)
-                  .join("\r\n");
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(
-                new Blob([csv], { type: "text/csv" }),
-              );
-              a.download = "systems.csv";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-            }}
-          >
-            Экспорт CSV · {picked.length}
-          </button>
-        )}
-        {systems
-          .filter((r) => !id || r === record)
-          .map((r) => (
-            <div className="row" key={r.external_id}>
-              {!id && (
-                <input
-                  type="checkbox"
-                  aria-label={"Выбрать " + r.name}
-                  checked={picked.includes(r.external_id)}
-                  onChange={(x) =>
-                    pick(
-                      x.target.checked
-                        ? [...picked, r.external_id]
-                        : picked.filter((i) => i !== r.external_id),
-                    )
-                  }
-                />
-              )}
-              <Link to={"/systems/" + r.external_id}>{r.name}</Link>
-              {r.domain} · {r.purpose} · {r.owner_group}{" "}
-              {r.lifecycle === "archived" && <b>Архив</b>}
-            </div>
-          ))}
-        {id &&
-          flows.filter((f) => [f.sender, f.receiver].includes(id)).map(info)}
+        <Catalog kind="systems" />
       </>
     ),
     integrations: (
@@ -571,18 +572,7 @@ function App() {
             owner_group: "Команда",
           })}
         {!id ? (
-          <>
-            <p>
-              {new Set(flows.map((f) => f.interaction_id)).size} взаимодействия
-              · {flows.length} потоков
-            </p>
-            {flows.map((f) => (
-              <div className="row" key={f.external_id}>
-                {info(f)}
-                {f.interaction_name}
-              </div>
-            ))}
-          </>
+          <Catalog kind="flows" />
         ) : (
           focus && (
             <>
@@ -612,6 +602,9 @@ function App() {
                 />
               )}
               <h2>Соответствие полей</h2>
+              {requestRoute && route?.more_fields && (
+                <Link to="/data">Показана часть полей. Открыть реестр →</Link>
+              )}
               {technical ? table(focus.external_id) : "Нет доступа"}
               <h2>Поля</h2>
               {author && (
@@ -687,19 +680,27 @@ function App() {
         {field && (
           <>
             <p>
-              Мастер · {name(field.master_id)} / {field.type} / v
-              {field.contract_version}
+              Мастер · {detail?.master?.name || name(field.master_id)} /{" "}
+              {field.type} / v{field.contract_version}
             </p>
-            {flows.filter((f) => f.external_id === field.flow_id).map(info)}
+            {detail?.flow
+              ? info(detail.flow)
+              : flows.filter((f) => f.external_id === field.flow_id).map(info)}
             <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
           </>
         )}
-        {field ? <Lineage key={id} field={id} /> : table()}
+        {field ? (
+          <Lineage key={id} field={id} />
+        ) : !id && technical ? (
+          <Catalog kind="fields" />
+        ) : (
+          <p>Поле недоступно</p>
+        )}
         <p>Передача за пределы указанных правил не подтверждена</p>
         {field && role !== "auditor" && (
           <>
             <h2>Обсуждение</h2>
-            {s.events
+            {(detail?.comments || s.events)
               .filter((e) => e.action === "comment" && e.detail.field === id)
               .map((e) => (
                 <p key={e.created}>
@@ -726,7 +727,7 @@ function App() {
     changes: (
       <>
         <h1>Проекты изменений</h1>
-        {s.changes
+        {(detail?.change ? [detail.change] : s.changes)
           .filter((r) => !id || r.id === Number(id))
           .map((r) => (
             <section key={r.id}>
@@ -845,8 +846,10 @@ function App() {
         )}
         {page === "map" && s.hub && !selected ? (
           <Neighborhood hub={s.hub} />
-        ) : s.hub && selected && route?.key !== selected ? (
+        ) : requestRoute && route?.key !== routeKey ? (
           <article>Загрузка маршрута…</article>
+        ) : requestRoute && route?.error ? (
+          <article>{route.error}</article>
         ) : page === "map" && active ? (
           <>
             <header>

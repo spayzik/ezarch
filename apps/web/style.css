@@ -487,3 +487,20 @@ textarea {
 .viewPanel button {
   overflow-wrap: anywhere;
 }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin: 20px 0;
+}
+.filters input,
+.filters select {
+  max-width: 176px;
+}
+@media (max-width: 600px) {
+  .filters input,
+  .filters select {
+    max-width: 100%;
+    width: 100%;
+  }
+}

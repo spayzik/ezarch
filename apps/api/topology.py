@@ -2,6 +2,7 @@ from typing import Literal
 
 from fastapi import Query
 
+from .catalog import related
 from .core import require, visible
 
 
@@ -83,6 +84,7 @@ def register(api, User, DB):
             (list(ids),),
         ).fetchall()
         return {
+            **related(c, user, [f["external_id"] for f in flows]),
             "flows": sorted(flows, key=lambda x: x["local_code"]),
             "systems": [s["data"] for s in systems],
             "truncated": len(flows) < len(rows),

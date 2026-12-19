@@ -24,6 +24,7 @@ from . import (
     topology,
     views,
 )
+from . import catalog as registry
 from .core import (
     Jsonb,
     advance,
@@ -246,6 +247,7 @@ licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
 documents.register(api, User, DB)
 views.register(api, User, DB)
+registry.register(api, User, DB)
 app.include_router(api)
 
 

@@ -1,7 +1,7 @@
 import { Documents } from "./Documents";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api } from "./main";
 type Row = Record<string, string>;
 type Card = {
@@ -33,6 +33,7 @@ export default function SystemCard({
   const [card, set] = useState<Card>(),
     [message, notify] = useState(""),
     [copy, mode] = useState(false);
+  const back = useLocation().state?.back;
   const path = "systems/" + encodeURIComponent(code);
   useEffect(() => {
     api(path)
@@ -57,7 +58,7 @@ export default function SystemCard({
   }
   return (
     <>
-      <Link to="/systems">← Реестр</Link>
+      <Link to={back || "/systems"}>← Реестр</Link>
       <h1>{card.data.name}</h1>
       <p>
         {code} · {archived ? "В архиве" : "В эксплуатации"} · {card.uid}
