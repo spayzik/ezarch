@@ -1,0 +1,11 @@
+﻿external_id,flow_id,contract_version,path,type,required,nullable,master_id
+FLD-11,F-A1,2.1,partNumber,String,true,false,CPQ
+FLD-12,F-A1,2.1,quantity,Integer,true,false,CPQ
+FLD-21,F-A2,2.1,PartNumber,String,true,false,CPQ
+FLD-22,F-A2,2.1,Quantity,Integer,true,false,CPQ
+FLD-31,F-A3,2.1,Price,"Decimal(18,2)",true,false,ERP
+FLD-32,F-A3,2.1,Currency,String(3),true,false,ERP
+FLD-33,F-A3,2.1,PriceDate,Date,true,false,ERP
+FLD-41,F-A4,2.1,purchasePrice,"Decimal(18,2)",true,false,ERP
+FLD-42,F-A4,2.1,currencyCode,String(3),true,false,ERP
+FLD-43,F-A4,2.1,effectiveDate,Date,true,false,ERP

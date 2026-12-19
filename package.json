@@ -1,0 +1,10 @@
+{
+  "name": "ezarch",
+  "private": true,
+  "scripts": {
+    "preflight": "bash scripts/preflight.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

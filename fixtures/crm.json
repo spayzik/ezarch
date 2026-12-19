@@ -1,0 +1,15 @@
+{
+  "system": "CRM",
+  "contract": "CRM-24",
+  "annual_unit_price_rub": 16000,
+  "paid_seats": 500,
+  "min_seats": 400,
+  "reserved_seats": 0,
+  "active_unique_90d": 310,
+  "as_of": "2026-12-19",
+  "review_by": "2027-01-15",
+  "coverage": "complete",
+  "vat": "excluded",
+  "included_in_plan": true,
+  "confirmed_savings_rub": 0
+}
