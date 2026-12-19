@@ -1,3 +1,4 @@
+import Lineage from "./Lineage";
 import Neighborhood from "./Neighborhood";
 import JobHistory from "./JobHistory";
 import Versions from "./Versions";
@@ -377,6 +378,25 @@ function App() {
   const record = find(systems, id),
     field = find(fields, id);
   const pages: Record<string, React.ReactNode> = {
+    contracts: technical && selected && (
+      <>
+        <h1>Контракт {selected}</h1>
+        <p>
+          Показано состояние на ревизию{" "}
+          {new URLSearchParams(params).get("revision")}
+        </p>
+        <Versions
+          key={params}
+          flow={selected}
+          base={s.org.rev}
+          author={false}
+          revision={new URLSearchParams(params).get("revision") || undefined}
+        />
+        <Link to={"/map?flow=" + encodeURIComponent(selected)}>
+          Текущая карта →
+        </Link>
+      </>
+    ),
     assistant: <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
@@ -592,7 +612,7 @@ function App() {
             <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
           </>
         )}
-        {table(field?.flow_id)}
+        {field ? <Lineage key={id} field={id} /> : table()}
         <p>Передача за пределы указанных правил не подтверждена</p>
         {field && (
           <>

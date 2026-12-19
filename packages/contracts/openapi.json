@@ -652,6 +652,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "default": 2147483647,
+              "title": "Revision",
+              "type": "integer"
+            }
+          },
+          {
             "in": "header",
             "name": "x-demo",
             "required": true,
@@ -1801,6 +1811,37 @@
             "required": true,
             "schema": {
               "title": "Fieldid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "default": "both",
+              "enum": [
+                "both",
+                "upstream",
+                "downstream"
+              ],
+              "title": "Direction",
               "type": "string"
             }
           },

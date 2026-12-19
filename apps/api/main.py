@@ -12,6 +12,7 @@ from . import (
     expenses,
     graph,
     jobs,
+    lineage,
     monitoring,
     portfolio,
     topology,
@@ -220,6 +221,7 @@ def apply(
 
 
 topology.register(api, User, DB)
+lineage.register(api, User, DB)
 graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)

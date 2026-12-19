@@ -91,3 +91,23 @@ def test_approval_is_bound_to_content():
         c.execute("update changes set body='[]' where id=%s", (i,))
     assert post(f"changes/{i}/publish", "architect").status_code == 409
     assert len(history().json()) == 1
+
+
+def test_historical_lineage():
+    from apps.api.assistant import execute
+
+    setup_catalog()
+    with tx() as c:
+        _, url = execute(c, "analyst", "impact_analysis", "Price")["facts"][0]
+    assert url == "/contracts?flow=F-A4&revision=1"
+    assert publish(propose("validUntil")) == 200
+
+    def get(path):
+        return client.get("/api/v1/" + path, headers={"X-Demo": "analyst"}).json()
+
+    assert len(get(url[1:])[0]["fields"]) == 3
+    for rev, expected in [(1, "2.1"), (2, "2.2")]:
+        result = get(f"lineage?fieldId=FLD-31&revision={rev}&direction=downstream")
+        assert result["paths"][0]["steps"][0]["target"]["contract_version"] == expected
+    assert not get("lineage?fieldId=FLD-31&direction=upstream")["paths"]
+    assert not get("lineage?fieldId=F-A4.validUntil")["paths"]

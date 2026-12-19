@@ -81,13 +81,13 @@ def capture(c, versions, affected, revision):
 
 def register(api, User, DB):
     @api.get("/contracts")
-    def versions(flow: str, user=User, c=DB):
+    def versions(flow: str, revision: int = 2147483647, user=User, c=DB):
         require(user in roles[1:5])
         return c.execute(
             """select v.*,c.id as change_id,c.author,c.votes,c.signed_digest,c.published_at
            from contract_versions v join changes c on c.rev=v.revision
-           where v.flow=%s order by v.revision desc limit 100""",
-            (flow,),
+           where v.flow=%s and v.revision<=%s order by v.revision desc limit 100""",
+            (flow, revision),
         ).fetchall()
 
     @api.post("/contracts/restore")

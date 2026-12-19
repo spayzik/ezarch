@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import Header
@@ -6,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .core import event, require, roles, tx, visible
 from .jobs import enqueue
+from .lineage import walk
 from .monitoring import timeline
 from .portfolio import report
 
@@ -109,18 +111,37 @@ def execute(c, user, tool, q):
             )
         gap = "Персональный согласующий не установлен"
     elif tool in ("trace_field", "impact_analysis"):
-        for r in c.execute(
-            """select a.data a,b.data b,m.data m from mapping m join fields a on m.src=a.id join fields b on m.dst=b.id where lower(a.data->>'path')=lower(%s) or lower(b.data->>'path')=lower(%s) limit 20""",
-            (q, q),
-        ):
-            a, b = r["a"], r["b"]
-            facts.append(
-                [
-                    f"{a['flow_id']} · {a['path']} → {b['flow_id']} · {b['path']} · {r['m']['rule']} · v{b['contract_version']}",
-                    "/data/" + b["external_id"],
-                ]
+        hits = c.execute(
+            "select id from fields where lower(data->>'path')=lower(%s) order by id limit 11",
+            (q,),
+        ).fetchall()
+        seen = set()
+        truncated = len(hits) > 10
+        for hit in hits[:10]:
+            paths = walk(
+                c, hit["id"], rev, "downstream" if tool == "impact_analysis" else "both"
             )
+            truncated = truncated or paths["truncated"]
+            for path in paths["paths"]:
+                step = path["steps"][-1]
+                key = step["rule"]["external_id"]
+                if key in seen:
+                    continue
+                seen.add(key)
+                a, b = step["source"], step["target"]
+                link = "/contracts?" + urlencode(
+                    {"flow": b["flow_id"], "revision": rev}
+                )
+                facts.append(
+                    [
+                        f"{a['flow_id']} · {a['path']} → {b['flow_id']} · {b['path']} · {step['rule']['rule']} · v{b['contract_version']}",
+                        link,
+                    ]
+                )
         gap = "Дальнейшая передача и последствия изменения формата не подтверждены"
+        if truncated or len(facts) > 20:
+            gap = "Показана часть пути. " + gap
+        facts = facts[:20]
     elif tool in ("calculate_tco", "compare_capabilities", "license_review"):
         d = report(c)
         if tool == "calculate_tco":

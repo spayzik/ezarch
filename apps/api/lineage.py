@@ -1,0 +1,61 @@
+from typing import Literal
+
+from .core import require, roles
+
+
+def walk(c, field_id, revision, direction):
+    # Traverse only field mappings captured in the same registry revision.
+    c.execute("set local statement_timeout='2s'")
+    rows = c.execute(
+        """
+    with recursive versions as (
+      select distinct on (flow) flow,mappings from contract_versions
+      where revision<=%s order by flow,revision desc
+    ), edges as (
+      select m->'source'->>'external_id' src,m->'target'->>'external_id' dst,m
+      from versions cross join lateral jsonb_array_elements(mappings) m
+      where m->>'origin'=flow
+    ), walk(node,dir,visited,steps) as (
+      select %s::text,dir,array[%s::text],array[]::jsonb[] from unnest(%s::text[]) dir
+      union all
+      select e.next_id,w.dir,w.visited||e.next_id,w.steps||array[e.m]
+      from walk w
+      cross join lateral (
+        select case when w.dir='upstream' then src else dst end next_id,m
+        from edges where case when w.dir='upstream' then dst else src end=w.node
+      ) e
+      where not e.next_id=any(w.visited) and cardinality(w.steps)<9
+    )
+    select dir,visited,steps from walk where cardinality(steps)>0 limit 101
+    """,
+        (
+            revision,
+            field_id,
+            field_id,
+            ["upstream", "downstream"] if direction == "both" else [direction],
+        ),
+    ).fetchall()
+    return {
+        "revision": revision,
+        "truncated": len(rows) > 100 or any(len(x["steps"]) > 8 for x in rows),
+        "paths": [r for r in rows[:100] if len(r["steps"]) <= 8],
+    }
+
+
+def register(api, User, DB):
+    @api.get("/lineage")
+    def lineage(
+        fieldId: str,
+        revision: int | None = None,
+        direction: Literal["both", "upstream", "downstream"] = "both",
+        user=User,
+        c=DB,
+    ):
+        require(user in roles[1:5])
+        org = c.execute("select rev from org").fetchone()
+        require(
+            org and (revision is None or 0 < revision <= org["rev"]),
+            "Неизвестная ревизия",
+            404,
+        )
+        return walk(c, fieldId, revision or org["rev"], direction)

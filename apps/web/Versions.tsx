@@ -17,23 +17,28 @@ export default function Versions({
   flow,
   base,
   author,
+  revision,
 }: {
   flow: string;
   base: number;
   author: boolean;
+  revision?: string;
 }) {
   const [rows, set] = useState<Snapshot[]>([]);
-  const [open, expand] = useState(false);
+  const [open, expand] = useState(Boolean(revision));
   const [number, select] = useState(0);
   useEffect(() => {
     let mounted = true;
-    api("contracts?" + new URLSearchParams({ flow })).then((x) => {
+    api(
+      "contracts?" +
+        new URLSearchParams(revision ? { flow, revision } : { flow }),
+    ).then((x) => {
       if (mounted) set(x);
     });
     return () => {
       mounted = false;
     };
-  }, [flow]);
+  }, [flow, revision]);
   const selected = rows.find((x) => x.revision === number) || rows[0];
   if (!selected) return null;
   const previous = rows[rows.indexOf(selected) + 1];
@@ -55,6 +60,7 @@ export default function Versions({
   return (
     <details
       className="versions"
+      open={open}
       onToggle={(e) => expand(e.currentTarget.open)}
     >
       <summary>История контракта · v{rows[0].version}</summary>

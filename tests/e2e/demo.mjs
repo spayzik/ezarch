@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
-const base = "http://127.0.0.1:8766/";
+const base = process.env.TEST_BASE || "http://127.0.0.1:8766/";
 try {
   for (const [role, path, expected] of [
     ["analyst", "map", "Открыть интеграцию"],
@@ -46,6 +46,11 @@ try {
     await page.screenshot({
       path: "docs/" + (path.includes("/") ? "contract" : path) + ".png",
     });
+    if (path === "assistant") {
+      await page.getByText(/purchasePrice/).click();
+      await page.getByText("Правила на момент публикации").waitFor();
+      await page.screenshot({ path: "docs/assistant-source.png" });
+    }
     console.log(role, path, "OK");
     await page.close();
   }

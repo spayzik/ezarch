@@ -976,6 +976,7 @@ export interface operations {
         parameters: {
             query: {
                 flow: string;
+                revision?: number;
             };
             header: {
                 "x-demo": string;
@@ -1667,6 +1668,8 @@ export interface operations {
         parameters: {
             query: {
                 fieldId: string;
+                revision?: number | null;
+                direction?: "both" | "upstream" | "downstream";
             };
             header: {
                 "x-demo": string;

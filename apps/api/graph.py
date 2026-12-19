@@ -10,16 +10,6 @@ def register(api, User, DB):
         ).fetchall()
         return {"steps": [r["data"] for r in rows[:150]], "truncated": len(rows) > 150}
 
-    @api.get("/lineage")
-    def lineage(fieldId: str, user=User, c=DB):
-        require(user in roles[1:5])
-        return c.execute(
-            """select a.data as source,m.data as rule,b.data as target
-  from mapping m join fields a on a.id=m.src join fields b on b.id=m.dst
-  where src=%s or dst=%s limit 150""",
-            (fieldId, fieldId),
-        ).fetchall()
-
     @api.get("/search")
     def search(q: str, user=User, c=DB):
         result = []
