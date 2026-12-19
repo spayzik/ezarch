@@ -1,3 +1,4 @@
+import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
@@ -94,9 +95,9 @@ export default function Review() {
             <option value="routes">Маршруты ESB</option>
             <option value="openapi">OpenAPI JSON / YAML</option>
           </select>
-          <input
+          <FilePicker
+            key={kind}
             aria-label="Загрузить файл"
-            type="file"
             accept={kind === "openapi" ? ".json,.yaml,.yml" : ".json"}
             onChange={async (x) => {
               const f = x.target.files?.[0];
@@ -182,7 +183,8 @@ export default function Review() {
           <div>
             <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
             <p>
-              {e.fact} · {r.source} · {r.observed}
+              {e.fact} · {r.source} ·{" "}
+              {new Date(r.observed).toLocaleString("ru")}
             </p>
             {r.note && <p>Комментарий · {r.note}</p>}
             {r.change_id && (

@@ -1,3 +1,4 @@
+import FilePicker from "./FilePicker";
 import Observations from "./Observations";
 import Discussion from "./Discussion";
 import ChangeEditor from "./ChangeEditor";
@@ -39,6 +40,7 @@ import {
   GitBranch,
   Search,
   PanelLeft,
+  CircleUserRound,
   Layers,
   Sparkles,
   Inbox,
@@ -302,10 +304,18 @@ function App() {
             (e.key === "ArrowRight" ? 1 : -1)
         ]?.click();
       }
-      if (e.key === "Escape") q("");
+      if (e.key === "Escape") {
+        q("");
+        if (window.innerWidth <= 800) toggle(false);
+      }
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        document.querySelector("input")?.focus();
+        toggle(window.innerWidth <= 1280);
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>("aside .search input")
+            ?.focus(),
+        );
       }
     };
   }, []);
@@ -864,12 +874,33 @@ function App() {
         </label>
         <small>Архитектура</small>
         {links.map(([url, label, Icon]) => (
-          <NavLink key={url} title={label} to={"/" + url}>
+          <NavLink
+            key={url}
+            aria-label={label}
+            onClick={() => {
+              if (window.innerWidth <= 800) toggle(false);
+            }}
+            title={label}
+            to={"/" + url}
+          >
             <Icon />
             <span>{label}</span>
           </NavLink>
         ))}
-        <footer>{profile}</footer>
+        <footer title={roles[role]}>
+          {session.demo ? (
+            <CircleUserRound aria-hidden="true" />
+          ) : (
+            <button
+              className="accountMenu"
+              aria-label="Аккаунт"
+              onClick={() => toggle(window.innerWidth <= 1280)}
+            >
+              <CircleUserRound />
+            </button>
+          )}
+          {profile}
+        </footer>
       </aside>
       <main>
         <header>
@@ -880,7 +911,13 @@ function App() {
             )}
         </header>
         {search && (
-          <section className="results" onClick={() => q("")}>
+          <section
+            className="results"
+            onClick={() => {
+              q("");
+              if (window.innerWidth <= 800) toggle(false);
+            }}
+          >
             {hint && <p>{hint}</p>}
             {hits
               .filter((x) => x.kind === "impact")
@@ -1403,7 +1440,7 @@ function Import() {
             <option value=";">Точка с запятой</option>
           </select>
         </label>
-        <input type="file" multiple required accept=".csv,.xlsx" />
+        <FilePicker multiple required accept=".csv,.xlsx" />
         <button>Проверить</button>
       </form>
       <h2>{message}</h2>

@@ -1,3 +1,4 @@
+import FilePicker from "./FilePicker";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Source = {
@@ -32,7 +33,7 @@ export default function Directory() {
           form.reset();
         }}
       >
-        <input type="file" accept=".json" required />
+        <FilePicker accept=".json" required />
         <button>Загрузить каталог</button>
       </form>
       {sources.map((s) => (

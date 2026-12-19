@@ -63,6 +63,7 @@ jobs:
       - run: node tests/e2e/discussion.mjs
       - run: node tests/e2e/peer.mjs
       - run: node tests/e2e/lookup.mjs
+      - run: node tests/e2e/responsive.mjs
       - name: Restore into a separate database
         shell: bash
         run: |

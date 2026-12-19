@@ -582,3 +582,126 @@ textarea {
   line-height: 0;
   padding-bottom: 1px;
 }
+.filePicker {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.filePicker span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  background: var(--blue);
+  color: white;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 550;
+}
+.filePicker:hover span {
+  background: #1059c0;
+}
+.filePicker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.filePicker:focus-within span {
+  outline: 3px solid #152030;
+  outline-offset: 3px;
+}
+.filePicker output {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 13px;
+  color: #58687d;
+}
+@media (max-width: 600px) {
+  .canvas header,
+  .canvas p,
+  main h1,
+  .row {
+    overflow-wrap: anywhere;
+  }
+  header a {
+    margin: 0;
+    padding: 4px 0;
+  }
+  main h1 {
+    font-size: 23px;
+  }
+  .mapFilters form {
+    max-width: 95vw;
+  }
+}
+aside footer {
+  position: relative;
+}
+aside footer > svg,
+.accountMenu {
+  display: none;
+}
+@media (min-width: 1281px) {
+  .small footer {
+    min-height: 44px;
+  }
+  .small footer > svg,
+  .small .accountMenu {
+    display: block;
+    margin: auto;
+  }
+  .small footer > svg {
+    margin-top: 12px;
+  }
+  .small footer > div {
+    display: none;
+  }
+  .small footer select {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+}
+@media (max-width: 1280px) {
+  .shell:not(.small) footer {
+    min-height: 44px;
+  }
+  .shell:not(.small) footer > svg,
+  .shell:not(.small) .accountMenu {
+    display: block;
+    margin: auto;
+  }
+  .shell:not(.small) footer > svg {
+    margin-top: 12px;
+  }
+  .shell:not(.small) footer > div {
+    display: none;
+  }
+  .shell:not(.small) footer select {
+    opacity: 0;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .small aside .search {
+    display: flex;
+  }
+}
+aside footer:focus-within {
+  outline: 2px solid var(--blue);
+  border-radius: 8px;
+}

@@ -1,3 +1,4 @@
+import FilePicker from "./FilePicker";
 import { useState } from "react";
 import { api } from "./main";
 type Upload = {
@@ -59,7 +60,7 @@ export default function FinanceImport({
             <option value=";">Точка с запятой</option>
           </select>
         </label>
-        <input name="file" type="file" accept=".csv" required />
+        <FilePicker name="file" accept=".csv" required />
         <button>Сверить суммы</button>
       </form>
       {preview && (
