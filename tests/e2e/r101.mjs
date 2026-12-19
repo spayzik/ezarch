@@ -16,10 +16,11 @@ after(() => browser.close());
 // archive isn't available. Keep message bodies and response data out.
 afterEach((t) => {
   if (t.passed || !process.env.GITHUB_ACTIONS) return;
-  const stack = t.error?.stack || "";
+  const error = t.error?.cause ?? t.error;
+  const stack = error?.stack || "";
   const line = stack.match(/r101\.mjs:(\d+):/)?.[1] || "1";
   console.log(
-    `::error file=tests/e2e/r101.mjs,line=${line}::${t.name} · ${t.error?.name || "failure"}`,
+    `::error file=tests/e2e/r101.mjs,line=${line}::${t.name} · ${error?.name || "failure"} · ${error?.message?.split("\n")[0]?.split(":")[0].slice(0, 45) || "unknown"}`,
   );
 });
 
@@ -140,52 +141,85 @@ test("A4 · failed reload offers local retry and keeps the draft", async (t) => 
 
 test("Flow, contract revision and actor isolate unsent drafts", async (t) => {
   const page = await open(t);
+  let stage = "initial";
+  t.after(() => {
+    if (!t.passed && process.env.GITHUB_ACTIONS)
+      console.log(
+        "::error file=tests/e2e/r101.mjs::Draft isolation step " + stage,
+      );
+  });
   const flow = "Flow-" + randomUUID();
   const version = "Version-" + randomUUID();
-  await input(page).fill(flow);
+  const visibleInput = page.locator(
+    '[role="tabpanel"]:visible .discussion textarea',
+  );
+  const dialogInput = page.locator("dialog[open] .discussion textarea");
+  await visibleInput.fill(flow);
   for (const [code, expected] of [
     ["A3", ""],
     ["A4", flow],
   ]) {
-    await page.locator(".flowChain a").filter({ hasText: code }).click();
+    stage = "flow " + code;
+    const step = page.locator(".flowChain a").filter({ hasText: code });
+    await step.click();
+    await page.waitForURL(
+      (url) => url.searchParams.get("flow") === "F-" + code,
+    );
     await page
       .locator(".flowChain a[aria-current=step]")
       .filter({ hasText: code })
       .waitFor();
-    assert.equal(await input(page).inputValue(), expected);
+    await visibleInput.waitFor();
+    assert.equal(await visibleInput.inputValue(), expected);
   }
-  await tab(page, "Версии");
-  const discussion = page.getByRole("button", { name: "Обсуждение ревизии" });
-  await discussion.click();
-  assert.equal(await input(page).inputValue(), "");
-  await input(page).fill(version);
-  await page.keyboard.press("Escape");
-  await page.locator("dialog").waitFor({ state: "hidden" });
-  await tab(page, "Обсуждение");
-  assert.equal(await input(page).inputValue(), flow);
-  await tab(page, "Версии");
-  await discussion.click();
-  assert.equal(await input(page).inputValue(), version);
-  await page.keyboard.press("Escape");
-  await page.locator("dialog").waitFor({ state: "hidden" });
-  await tab(page, "Обсуждение");
-  assert.ok(
-    await page.evaluate(
-      (token) =>
-        ![localStorage, sessionStorage].some((s) =>
-          JSON.stringify(s).includes(token),
-        ),
-      flow,
-    ),
-  );
+  for (const [index, expected] of ["", version].entries()) {
+    stage = "revision " + index;
+    await tab(page, "Версии");
+    await page.getByRole("tab", { name: "Версии", selected: true }).waitFor();
+    const discussion = page.getByRole("button", { name: "Обсуждение ревизии" });
+    await discussion.click();
+    await dialogInput.waitFor();
+    assert.equal(await dialogInput.inputValue(), expected);
+    if (!index) await dialogInput.fill(version);
+    stage = "escape " + index;
+    await dialogInput.press("Escape");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    stage = "return to flow " + index;
+    await tab(page, "Обсуждение");
+    await page
+      .getByRole("tab", { name: "Обсуждение", selected: true })
+      .waitFor();
+    await visibleInput.waitFor();
+    assert.equal(await visibleInput.inputValue(), flow);
+  }
+  stage = "no persisted drafts";
+  for (const token of [flow, version]) {
+    assert.ok(
+      await page.evaluate(
+        (token) =>
+          ![localStorage, sessionStorage].some((s) =>
+            JSON.stringify(s).includes(token),
+          ),
+        token,
+      ),
+    );
+  }
   for (const role of ["sender", "analyst"]) {
+    stage = "switch " + role;
     const ready = page.waitForResponse(
       (r) =>
         r.url().endsWith("/state") && r.request().headers()["x-demo"] === role,
     );
-    await page.getByLabel("Роль", { exact: true }).selectOption(role);
-    await ready;
-    assert.equal(await input(page).inputValue(), "");
+    const selector = page.getByLabel("Роль", { exact: true });
+    await selector.selectOption(role);
+    assert.ok((await ready).ok());
+    stage = "fresh workspace " + role;
+    await page
+      .getByRole("tab", { name: "Обсуждение", selected: true })
+      .waitFor();
+    assert.equal(await selector.inputValue(), role);
+    await visibleInput.waitFor();
+    assert.equal(await visibleInput.inputValue(), "");
   }
 });
 
