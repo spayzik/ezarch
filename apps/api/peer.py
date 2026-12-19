@@ -32,7 +32,7 @@ def endpoint(item):
     if "participants" in item:
         return tuple(x["id"] for x in item["participants"])
     if "survey" in item:
-        return item["survey"]["external_id"], item["survey"]["peer"]
+        return item["survey"]["external_id"], item["survey"].get("peer", "")
     route = item.get("route", {})
     return route.get("sender", ""), route.get("receiver_alias", "")
 
@@ -43,7 +43,8 @@ def register(api, User, DB):
         require(user in ("analyst", "architect", "receiver"))
         sql = """select p.id,p.evidence,p.environment,p.change_id,r.requested,r.decision,r.note,r.answered
             from proposals p left join peer_reviews r on p.id=r.proposal
-            where (p.evidence ? 'participants' or p.evidence ? 'survey' or p.evidence ? 'route') and p.status<>'reject' """
+            where (p.evidence ? 'participants' or nullif(p.evidence->'survey'->>'peer','') is not null
+              or (nullif(p.evidence->'route'->>'sender','') is not null and nullif(p.evidence->'route'->>'receiver_alias','') is not null)) and p.status<>'reject' """
         args = ()
         if user == "receiver":
             sql += "and r.recipient=%s "

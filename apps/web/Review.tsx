@@ -3,7 +3,7 @@ import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
 import { role } from "./auth";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
 type Proposal = {
@@ -14,6 +14,11 @@ type Proposal = {
   environment?: string;
   note?: string;
   change_id?: number;
+  owner_conflict?: boolean;
+  conflicting_claims?: boolean;
+  claim_count?: number;
+  published?: { owner_group: string; external_id: string };
+  claims?: { source: string; owner: string; id: number }[];
   evidence: {
     kind: string;
     title: string;
@@ -25,13 +30,17 @@ type Proposal = {
       response?: { schema: unknown[] };
     };
     confirmed_receiver?: string;
+    participants?: { id: string; reason: string }[];
     survey?: Record<string, string>;
     before?: string[];
     new?: { name: string; type: string; required: boolean };
   };
 };
 export default function Review() {
+  const selected = useRef<HTMLButtonElement>(null);
   const [busy, wait] = useState(true);
+  const [error, warn] = useState("");
+  const [saving, save] = useState(false);
   const [rows, set] = useState<Proposal[]>([]),
     [aliases, bindings] = useState<
       {
@@ -48,29 +57,48 @@ export default function Review() {
     [filter, show] = useState("pending"),
     [kind, choose] = useState("routes");
   function update() {
-    api("review").then((data) => {
-      set(data.rows);
-      wait(false);
-      bindings(data.aliases);
-      loaded(data.sources);
-      const requested = Number(
-        new URLSearchParams(location.search).get("proposal"),
-      );
-      const target = data.rows.find((x: Proposal) => x.id === requested);
-      if (target) {
-        show(target.status);
-        select(
-          data.rows
-            .filter((x: Proposal) => x.status === target.status)
-            .indexOf(target),
+    warn("");
+    api("review")
+      .then((data) => {
+        set(data.rows);
+        wait(false);
+        bindings(data.aliases);
+        loaded(data.sources);
+        const requested = Number(
+          new URLSearchParams(location.search).get("proposal"),
         );
-      } else select(0);
-    });
+        const target = data.rows.find((x: Proposal) => x.id === requested);
+        if (target) {
+          show(target.status);
+          select(
+            data.rows
+              .filter((x: Proposal) => x.status === target.status)
+              .indexOf(target),
+          );
+        } else select(0);
+      })
+      .catch(() => {
+        wait(false);
+        warn("Не удалось загрузить очередь");
+      });
   }
   useEffect(update, []);
   const list = rows.filter((r) => r.status === filter),
     r = list[index],
-    e = r?.evidence;
+    e = r?.evidence,
+    unresolved =
+      e?.participants
+        ?.map((p, i) => ({ ...p, side: i ? "receiver" : "sender" }))
+        .filter((p) => p.reason === "требуется проверка") || [];
+  useEffect(() => {
+    const button = selected.current;
+    const queue = button?.parentElement;
+    if (!queue || !button) return;
+    const current = button.getBoundingClientRect();
+    const viewport = queue.getBoundingClientRect();
+    if (current.top < viewport.top || current.bottom > viewport.bottom)
+      queue.scrollTop += current.top - viewport.top;
+  }, [r?.id]);
   return (
     <>
       <h1>Сверка данных</h1>
@@ -153,11 +181,11 @@ export default function Review() {
                 purpose: "Назначение",
                 owner: "Группа владельца",
                 domain: "Домен",
-                peer: "Предполагаемый получатель",
+                peer: "Предполагаемый получатель, если известен",
               }).map(([key, title]) => (
                 <label key={key}>
                   {title}
-                  <input name={key} required />
+                  <input name={key} required={key !== "peer"} />
                 </label>
               ))}
               <button>Передать анкету</button>
@@ -182,6 +210,7 @@ export default function Review() {
             className={filter === v ? "chosen" : ""}
             onClick={() => {
               show(v);
+              warn("");
               select(0);
             }}
           >
@@ -197,17 +226,28 @@ export default function Review() {
             {list.map((x, i) => (
               <button
                 key={x.id}
-                onClick={() => select(i)}
+                ref={i === index ? selected : undefined}
+                style={{ overflowWrap: "anywhere" }}
+                onClick={() => {
+                  select(i);
+                  warn("");
+                }}
                 aria-pressed={i === index}
                 className={i === index ? "chosen" : ""}
               >
-                <p>{x.evidence.kind}</p>
+                <p>
+                  {x.evidence.kind}
+                  {x.owner_conflict && " · конфликт владельцев"}
+                </p>
                 <b>{x.evidence.title}</b>
                 <p>{x.evidence.fact}</p>
               </button>
             ))}
           </div>
-          <div className="comparison">
+          <div
+            className="comparison"
+            style={{ overflowWrap: "anywhere", minWidth: 0, maxWidth: "100%" }}
+          >
             <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
             <p>
               {e.fact} · {r.source} ·{" "}
@@ -220,6 +260,49 @@ export default function Review() {
                 environment={r.environment}
                 external_id={e.title}
               />
+            )}
+            {e.survey && (
+              <section>
+                <h3>
+                  {r.owner_conflict
+                    ? "Конфликт владельцев"
+                    : "Владелец системы"}{" "}
+                  · {e.survey.external_id}
+                </h3>
+                {r.published && (
+                  <Link
+                    to={
+                      "/systems/" + encodeURIComponent(r.published.external_id)
+                    }
+                  >
+                    Опубликовано · {r.published.owner_group}
+                  </Link>
+                )}
+                {r.claims?.map((x) => (
+                  <p key={x.id}>
+                    Анкета № {x.id} · {x.source} · {x.owner}
+                  </p>
+                ))}
+                {(r.claim_count ?? 0) > 10 && (
+                  <p>
+                    Показаны 10 из {r.claim_count} анкет. Остальные доступны в
+                    очереди.
+                  </p>
+                )}
+                {r.conflicting_claims ? (
+                  <p>
+                    Проверьте основания с владельцами. Отклоните неверные анкеты
+                    с объяснением причины перед созданием проекта.
+                  </p>
+                ) : (
+                  r.owner_conflict && (
+                    <p>
+                      Сверьте основания с владельцами. Опубликованная карточка
+                      сохранится до утверждения проекта.
+                    </p>
+                  )
+                )}
+              </section>
             )}
             {r.note && <p>Комментарий · {r.note}</p>}
             {r.change_id && (
@@ -257,6 +340,7 @@ export default function Review() {
                 <pre>{JSON.stringify(e, null, 2)}</pre>
               </Sheet>
             </div>
+            {error && <p role="alert">{error}</p>}
             {role === "architect" &&
               ["pending", "sent"].includes(filter) &&
               e.route?.flow &&
@@ -268,15 +352,19 @@ export default function Review() {
                     const flow = String(
                       new FormData(x.currentTarget).get("flow"),
                     );
-                    await api(
-                      "review/" +
-                        r.id +
-                        "/match?" +
-                        new URLSearchParams({ flow }),
-                      {},
-                    );
-                    show("matched");
-                    update();
+                    try {
+                      await api(
+                        "review/" +
+                          r.id +
+                          "/match?" +
+                          new URLSearchParams({ flow }),
+                        {},
+                      );
+                      show("matched");
+                      update();
+                    } catch (err) {
+                      warn((err as Error).message);
+                    }
                   }}
                 >
                   <p>
@@ -302,17 +390,24 @@ export default function Review() {
                       string
                     >,
                   );
-                  p.set(
-                    "action",
-                    (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
-                      "value",
-                    )!,
-                  );
+                  const action = (
+                    x.nativeEvent as SubmitEvent
+                  ).submitter?.getAttribute("value");
+                  if (!action) return;
+                  p.set("action", action);
                   const note = p.get("note") || "";
                   p.delete("note");
-                  const id = await api("review/" + r.id + "?" + p, { note });
-                  if (id) location.assign("/changes/" + id);
-                  else update();
+                  if (saving) return;
+                  save(true);
+                  try {
+                    const id = await api("review/" + r.id + "?" + p, { note });
+                    if (id) location.assign("/changes/" + id);
+                    else update();
+                  } catch (err) {
+                    warn((err as Error).message);
+                  } finally {
+                    save(false);
+                  }
                 }}
               >
                 <label>
@@ -353,9 +448,46 @@ export default function Review() {
                       <button value="draft">Предложить привязку</button>
                     </>
                   )}
-                {e.survey && (
+                {!!unresolved.length && (
+                  <>
+                    <p>
+                      Сопоставьте неизвестное имя. После публикации привязки
+                      повторите опрос для проверки направления.
+                    </p>
+                    <label>
+                      Участник вызова
+                      <select name="participant">
+                        {unresolved.map((x) => (
+                          <option key={x.side} value={x.side}>
+                            {x.side === "sender" ? "Откуда" : "Куда"} · {x.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Код существующей системы
+                      <input name="target" placeholder="Например, CPQ" />
+                    </label>
+                    <button value="draft">Предложить привязку</button>
+                  </>
+                )}
+                {e.survey && !r.published && !r.owner_conflict && (
                   <button value="draft">Создать проект карточки</button>
                 )}
+                {e.survey &&
+                  r.published &&
+                  !r.conflicting_claims &&
+                  r.published.owner_group !== e.survey.owner && (
+                    <>
+                      <p>
+                        В комментарии укажите основание смены владельца. Другие
+                        поля карточки останутся без изменений.
+                      </p>
+                      <button value="owner">
+                        Предложить владельца · {e.survey.owner}
+                      </button>
+                    </>
+                  )}
                 <button value="reject">Отклонить</button>
                 {filter === "pending" && (
                   <button className="primary" value="sent">
@@ -366,6 +498,8 @@ export default function Review() {
             )}
           </div>
         </div>
+      ) : error ? (
+        <Feedback kind="error" text={error} retry={update} />
       ) : (
         <Feedback text="Нет предложений в этой очереди" />
       )}

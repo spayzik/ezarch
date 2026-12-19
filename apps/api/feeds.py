@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from collections import Counter
 from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
@@ -12,13 +13,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    TypeAdapter,
     ValidationError,
     model_validator,
 )
 
 from .core import event, require, tx
-from .discovery import sync
+from .discovery import owner_source, sync
 from .jobs import enqueue
 
 
@@ -32,9 +32,13 @@ class Feed(BaseModel):
 
     @model_validator(mode="after")
     def endpoint(self):
+        if self.kind == "survey" and owner_source(self.name):
+            raise ValueError("Reserved source name")
         u = urlsplit(self.url)
         if (
             not u.hostname
+            or u.port == 0
+            or any(ch.isspace() or ch == chr(92) for ch in self.url)
             or u.username is not None
             or u.fragment
             or u.query
@@ -65,13 +69,27 @@ class Feed(BaseModel):
 
 
 def feeds():
+    """An invalid entry cannot suppress another source or select a duplicate name."""
     try:
-        items = TypeAdapter(list[Feed]).validate_json(os.getenv("EZ_FEEDS", "[]"))
-        if len({x.name for x in items}) == len(items):
-            return items
-    except (ValidationError, ValueError):
-        pass
-    return []
+        config = json.loads(os.getenv("EZ_FEEDS", "[]"))
+    except (ValueError, RecursionError):
+        return []
+    if not isinstance(config, list):
+        return []
+    names = Counter(
+        item["name"]
+        for item in config
+        if isinstance(item, dict) and isinstance(item.get("name"), str)
+    )
+    result = []
+    for item in config:
+        try:
+            feed = Feed.model_validate(item)
+        except (ValidationError, ValueError):
+            continue
+        if names[feed.name] == 1:
+            result.append(feed)
+    return result
 
 
 def schedule(c, feed, manual=False, check=False):
@@ -81,7 +99,9 @@ def schedule(c, feed, manual=False, check=False):
         return None
     last = c.execute(
         """select status,finished+make_interval(secs=>%s)>now() recent
-       from jobs where kind='poll' and actor=%s order by id desc limit 1""",
+       from jobs where kind='poll' and actor=%s
+       and (status in ('queued','running','retry') or coalesce(result->>'check','false')<>'true')
+       order by id desc limit 1""",
         (feed.seconds, feed.actor),
     ).fetchone()
     if last and (
@@ -113,6 +133,10 @@ def fetch(feed):
         trust_env=False,
         follow_redirects=False,
     ) as response:
+        if 300 <= response.status_code < 500 and response.status_code not in (408, 429):
+            require(
+                False, f"Источник отклонил опрос · HTTP {response.status_code}", 422
+            )
         response.raise_for_status()
         require(
             response.status_code == 200
@@ -142,38 +166,50 @@ def fetch(feed):
     return doc
 
 
-def process(job):
+def process(job, complete):
     feed = next((x for x in feeds() if x.actor == job["actor"]), None)
     require(feed, "Источник отключён", 409)
     doc = fetch(feed)
     with tx() as c:
         require(
             c.execute(
-                "select 1 from jobs where id=%s and attempt=%s and status='running' and lease>now() for update",
+                "select 1 from jobs where id=%s and attempt=%s and status='running' and lease>clock_timestamp() for update",
                 (job["id"], job["attempt"]),
             ).fetchone(),
             "Опрос завершён",
             409,
         )
+        # Commit the snapshot and success together. A lost lease aborts both.
+        c.execute("set local statement_timeout='10s'")
         if job["payload"].get("check"):
-            return {"checked": True}
-        previous = c.execute(
-            """select result->>'observed' stamp from jobs where actor=%s and kind='poll'
-          and status='done' and result ? 'observed' order by id desc limit 1""",
-            (feed.actor,),
-        ).fetchone()
-        require(
-            not previous
-            or datetime.fromisoformat(previous["stamp"])
-            <= datetime.fromisoformat(doc["observed_at"]),
-            "Снимок старше последнего успешного",
-            409,
-        )
-        if feed.kind == "actual":
-            from .finance_import import preview_actual
+            result = {"checked": True, "check": True}
+        else:
+            result = import_snapshot(c, feed, doc)
+        require(complete(c, job, "done", result), "Время опроса истекло", 409)
+        return result
 
-            return {**preview_actual(c, feed.name, doc), "observed": doc["observed_at"]}
-        return {"created": sync(c, feed.kind, doc), "observed": doc["observed_at"]}
+
+def import_snapshot(c, feed, doc):
+    previous = c.execute(
+        """select result->>'observed' stamp from jobs where actor=%s and kind='poll'
+           and status='done' and result ? 'observed' order by id desc limit 1""",
+        (feed.actor,),
+    ).fetchone()
+    require(
+        not previous
+        or datetime.fromisoformat(previous["stamp"])
+        <= datetime.fromisoformat(doc["observed_at"]),
+        "Снимок старше последнего успешного",
+        409,
+    )
+    if feed.kind == "actual":
+        from .finance_import import preview_actual
+
+        return {**preview_actual(c, feed.name, doc), "observed": doc["observed_at"]}
+    return {
+        "created": sync(c, feed.kind, doc, reject_older=True),
+        "observed": doc["observed_at"],
+    }
 
 
 def register(api, User, DB):
@@ -194,19 +230,24 @@ def register(api, User, DB):
             if not feed.allowed(user):
                 continue
             rows = c.execute(
-                """select id,status,attempt,created,finished,result from jobs
+                """select id,status,attempt,created,finished,available,result from jobs
               where kind='poll' and actor=%s order by id desc limit 10""",
                 (feed.actor,),
             ).fetchall()
             last = c.execute(
-                "select max(finished) t from jobs where kind='poll' and actor=%s and status='done' and not result ? 'checked'",
-                (feed.actor,),
+                """select finished t,result->>'observed' observed,
+                    (result->>'observed')::timestamptz+make_interval(secs=>%s)<now() stale
+                    from jobs where kind='poll' and actor=%s and status='done' and result ? 'observed'
+                    order by id desc limit 1""",
+                (feed.seconds, feed.actor),
             ).fetchone()
             result.append(
                 {
                     **feed.model_dump(exclude={"url"}),
                     "history": rows,
-                    "success": last["t"],
+                    "success": last["t"] if last else None,
+                    "observed": last["observed"] if last else None,
+                    "stale": last["stale"] if last else None,
                 }
             )
         return result

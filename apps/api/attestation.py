@@ -50,7 +50,7 @@ def register(api, User, DB):
         else:
             require(
                 rule.target.startswith(("calls/", "routes/", "openapi/")),
-                "Укажите источник routes/ или openapi/",
+                "Укажите источник calls/, routes/ или openapi/",
                 422,
             )
         c.execute(

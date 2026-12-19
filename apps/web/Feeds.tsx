@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Sheet } from "./Workspace";
 import { api } from "./main";
 import { role } from "./auth";
@@ -9,9 +9,12 @@ type Feed = {
   kind: string;
   seconds: number;
   success?: string;
+  observed?: string;
+  stale?: boolean;
   history: {
     id: number;
     created: string;
+    available: string;
     status: string;
     attempt: number;
     result?: {
@@ -35,24 +38,54 @@ const states: Record<string, string> = {
   done: "Готово",
   cancelled: "Отменено",
 };
-export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
-  const [items, set] = useState<Feed[]>([]);
-  const [error, warn] = useState("");
-  const refresh = () => {
-    api("feeds")
-      .then(set)
-      .catch(() => warn("Журнал недоступен"));
-  };
-  useEffect(refresh, []);
+type FeedProps = { onApplied?: () => void };
+export function Feeds(props: FeedProps) {
   return (
     <Sheet title="Опрос источников">
+      <FeedHistory {...props} />
+    </Sheet>
+  );
+}
+
+function pending(feed: Feed) {
+  return ["queued", "retry", "running"].includes(feed.history[0]?.status);
+}
+
+function FeedHistory({ onApplied }: FeedProps) {
+  const [items, set] = useState<Feed[]>();
+  const [error, warn] = useState("");
+  const [message, notify] = useState("");
+  const [busy, wait] = useState("");
+  const sequence = useRef(0);
+  const refresh = useCallback(() => {
+    const request = ++sequence.current;
+    api("feeds")
+      .then((data) => {
+        if (request === sequence.current) {
+          set(data);
+          warn("");
+        }
+      })
+      .catch(() => {
+        if (request === sequence.current) warn("Журнал недоступен");
+      });
+  }, []);
+  useEffect(refresh, [refresh]);
+  useEffect(() => {
+    if (!items?.some(pending)) return;
+    const timer = setTimeout(refresh, 2000);
+    return () => clearTimeout(timer);
+  }, [items, refresh]);
+  return (
+    <>
       {role === "analyst" && (
         <p>
           Для первичного наполнения загрузите реестр в разделе импорта или
           запросите анкету владельца. Связи и поля требуют сверки.
         </p>
       )}
-      {!items.length && (
+      {!items && !error && <p role="status">Загрузка журнала…</p>}
+      {items?.length === 0 && (
         <p>
           Нет настроенных адресов. Администратор задаёт разрешённые источники
           через EZ_FEEDS.
@@ -60,7 +93,8 @@ export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
       )}
       <button onClick={refresh}>Обновить журнал</button>
       {error && <p role="alert">{error}</p>}
-      {items.map((f) => (
+      {message && <p role="status">{message}</p>}
+      {items?.map((f) => (
         <section key={f.name}>
           <h3>
             {f.name} · {f.kind} · {f.environment}
@@ -69,23 +103,37 @@ export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
             Интервал {f.seconds} с · Последний успех{" "}
             {f.success ? new Date(f.success).toLocaleString("ru") : "—"}
           </p>
-          {role !== "architect" &&
-            [true, false].map((check) => (
-              <button
-                key={String(check)}
-                onClick={async () => {
-                  warn("");
-                  try {
-                    await api("feeds/" + f.name + "?check=" + check, {});
-                    refresh();
-                  } catch (e) {
-                    warn((e as Error).message);
-                  }
-                }}
-              >
-                {check ? "Проверить соединение" : "Опросить сейчас"}
-              </button>
-            ))}
+          <p>
+            Наблюдение ·{" "}
+            {f.observed
+              ? new Date(f.observed).toLocaleString("ru")
+              : "нет данных"}
+            {f.stale && <strong> · старше интервала опроса</strong>}
+          </p>
+          <div className="toolbar">
+            {role !== "architect" &&
+              [true, false].map((check) => (
+                <button
+                  key={String(check)}
+                  disabled={pending(f) || busy === f.name}
+                  onClick={async () => {
+                    warn("");
+                    notify("");
+                    wait(f.name);
+                    try {
+                      await api("feeds/" + f.name + "?check=" + check, {});
+                      refresh();
+                    } catch (e) {
+                      warn((e as Error).message);
+                    } finally {
+                      wait("");
+                    }
+                  }}
+                >
+                  {check ? "Проверить соединение" : "Опросить сейчас"}
+                </button>
+              ))}
+          </div>
           {f.history.map((j) => (
             <div key={j.id}>
               {new Date(j.created).toLocaleString("ru")} · {states[j.status]} ·
@@ -94,6 +142,9 @@ export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
                 (j.result?.created != null
                   ? " · новых предложений " + j.result.created
                   : "")}
+              {j.status === "retry" &&
+                " · следующая попытка " +
+                  new Date(j.available).toLocaleString("ru")}
               {j.result?.checked && " · Соединение проверено"}
               {j.result?.preview && (
                 <section>
@@ -117,7 +168,7 @@ export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
                               expected: j.result?.preview?.checksum,
                             });
                             onApplied?.();
-                            warn(
+                            notify(
                               "Суммы сохранены. Повторите опрос для обновления сравнения.",
                             );
                           } catch (e) {
@@ -134,7 +185,7 @@ export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
           ))}
         </section>
       ))}
-    </Sheet>
+    </>
   );
 }
 
@@ -154,14 +205,17 @@ export function Samples({
   environment: string;
   external_id: string;
 }) {
-  const [rows, set] = useState<Sample[]>([]);
+  const [rows, set] = useState<Sample[]>();
+  const [error, warn] = useState(false);
   useEffect(() => {
     let active = true;
-    api(
-      "samples?" + new URLSearchParams({ source, environment, external_id }),
-    ).then((x) => {
-      if (active) set(x);
-    });
+    api("samples?" + new URLSearchParams({ source, environment, external_id }))
+      .then((x) => {
+        if (active) set(x);
+      })
+      .catch(() => {
+        if (active) warn(true);
+      });
     return () => {
       active = false;
     };
@@ -169,7 +223,10 @@ export function Samples({
   return (
     <section>
       <h3>Последние наблюдения · {environment}</h3>
-      {rows.map((x) => (
+      {error && <p role="alert">Не удалось загрузить наблюдения</p>}
+      {!error && !rows && <p role="status">Загрузка наблюдений…</p>}
+      {rows?.length === 0 && <p>Нет наблюдений</p>}
+      {rows?.map((x) => (
         <p key={x.observed + x.fingerprint}>
           {new Date(x.observed).toLocaleString("ru")} · {x.sender} →{" "}
           {x.receiver} · вызовов {x.calls} · {x.fingerprint.slice(0, 12)}
