@@ -3,7 +3,7 @@ import os
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from .core import Jsonb, event, require, roles, tx
+from .core import Jsonb, event, require, roles, tx, visible
 from .monitoring import timeline
 from .portfolio import report
 
@@ -79,7 +79,7 @@ def execute(c, user, tool, q):
     gap = "Нет подтверждённых данных"
     if tool == "search_catalog":
         for r in c.execute(
-            "select data from systems where strpos(lower(data::text),lower(%s))>0 limit 10",
+            f"select data from {visible(user, 'systems')} where strpos(lower(data::text),lower(%s))>0 limit 10",
             (q,),
         ):
             s = r["data"]
@@ -92,7 +92,7 @@ def execute(c, user, tool, q):
         gap = "SLA и фактическую доступность из этой карточки определить нельзя"
     elif tool == "describe_flow":
         for r in c.execute(
-            "select data from flows where data->>'local_code'=%s or id=%s limit 10",
+            f"select data from {visible(user, 'flows')} where data->>'local_code'=%s or id=%s limit 10",
             (q, q),
         ):
             f = r["data"]

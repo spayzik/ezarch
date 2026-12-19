@@ -63,6 +63,7 @@ const roles: Row = {
   receiver: "Получатель",
   architect: "Архитектор",
   reader: "Читатель",
+  sales_reader: "Только продажи",
   finance: "Финансы",
   director: "ИТ-директор",
   ops: "Эксплуатация",
@@ -127,6 +128,7 @@ function Line(p: EdgeProps) {
 }
 const edgeTypes = { line: Line };
 function App() {
+  const [picked, pick] = useState<string[]>([]);
   const [positions, move] = useState<Record<string, { x: number; y: number }>>(
     {},
   );
@@ -364,10 +366,54 @@ function App() {
             purpose: "Назначение",
             owner_group: "Владелец",
           })}
+        {!id && (
+          <button
+            disabled={!picked.length}
+            onClick={() => {
+              const values = (r: Row) =>
+                ["external_id", "name", "domain", "purpose", "owner_group"]
+                  .map((k) => {
+                    let v = r[k];
+                    if (/^[\s]*[=@+\-]/.test(v)) v = "'" + v;
+                    return '"' + v.replaceAll('"', '""') + '"';
+                  })
+                  .join(",");
+              const csv =
+                "\uFEFFexternal_id,name,domain,purpose,owner_group\r\n" +
+                systems
+                  .filter((r) => picked.includes(r.external_id))
+                  .map(values)
+                  .join("\r\n");
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([csv], { type: "text/csv" }),
+              );
+              a.download = "systems.csv";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            }}
+          >
+            Экспорт CSV · {picked.length}
+          </button>
+        )}
         {systems
           .filter((r) => !id || r === record)
           .map((r) => (
             <div className="row" key={r.external_id}>
+              {!id && (
+                <input
+                  type="checkbox"
+                  aria-label={"Выбрать " + r.name}
+                  checked={picked.includes(r.external_id)}
+                  onChange={(x) =>
+                    pick(
+                      x.target.checked
+                        ? [...picked, r.external_id]
+                        : picked.filter((i) => i !== r.external_id),
+                    )
+                  }
+                />
+              )}
               <Link to={"/systems/" + r.external_id}>{r.name}</Link>
               {r.domain} · {r.purpose} · {r.owner_group}
             </div>

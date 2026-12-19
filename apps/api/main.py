@@ -89,7 +89,7 @@ def setup(body: Setup, user=User, c=DB):
 
 @api.get("/state")
 def state(user=User, c=DB):
-    data = catalog(c)
+    data = catalog(c, user)
     admin = user in roles[1:5]
     if not admin:
         data.update(fields=[], mapping=[])

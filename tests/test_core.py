@@ -100,3 +100,23 @@ def test_expired_import_is_reclaimed():
         assert row["attempt"] == 2 and row["status"] == "done"
         assert len(row["result"]["items"]) == 6
         assert c.execute("select count(*) n from changes").fetchone()["n"] == 0
+
+
+def test_domain_scope():
+    from apps.api.assistant import execute
+
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    role = "sales_reader"
+
+    def read(path):
+        return client.get("/api/v1/" + path, headers={"X-Demo": role})
+
+    assert {r["external_id"] for r in read("systems").json()} == {"CPQ", "CRM"}
+    assert "ERP" not in read("state").text
+    assert read("search?q=ERP").json() == []
+    assert read("graph/neighbors?system=ERP").json()["neighbors"] == []
+    assert read("graph/path?interaction=INT-142").json()["steps"] == []
+    assert read("lineage?fieldId=FLD-31").status_code == 403
+    with tx() as c:
+        assert not execute(c, role, "search_catalog", "ERP")["facts"]
+        assert not execute(c, role, "describe_flow", "A2")["facts"]

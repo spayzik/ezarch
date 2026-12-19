@@ -23,6 +23,7 @@ roles = [
     "finance",
     "director",
     "ops",
+    "sales_reader",
 ]
 
 
@@ -47,10 +48,29 @@ def require(ok, msg="Недостаточно прав", status=403):
         raise HTTPException(status, msg)
 
 
-def catalog(c):
+def visible(user, k):
+    require(user in roles and k in columns)
+    if k in ("fields", "mapping"):
+        require(user in roles[1:5])
+    if user != "sales_reader":
+        return k
+    sales = "select * from systems where data->>'domain'='Продажи'"
+    if k == "systems":
+        return f"({sales}) visible_systems"
+    return f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
+    join ({sales}) b on b.id=f.receiver) visible_flows"""
+
+
+def catalog(c, user):
     return {
-        k: [r["data"] for r in c.execute(f"select data from {k} order by id limit 150")]
+        k: [
+            r["data"]
+            for r in c.execute(
+                f"select data from {visible(user, k)} order by id limit 150"
+            )
+        ]
         for k in columns
+        if k not in ("fields", "mapping") or user in roles[1:5]
     }
 
 
