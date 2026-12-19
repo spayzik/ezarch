@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import discovery, graph, portfolio
+from . import discovery, graph, monitoring, portfolio
 from .core import (
     Jsonb,
     advance,
@@ -79,6 +79,7 @@ def setup(body: Setup, user=User, c=DB):
         from . import portfolio
 
         portfolio.seed(c)
+        monitoring.seed(c)
     else:
         c.execute(
             "insert into org(id,name,domain) values(1,%s,%s)", (body.name, body.domain)
@@ -191,6 +192,7 @@ def apply(
 graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)
+monitoring.register(api, User, DB)
 app.include_router(api)
 
 
