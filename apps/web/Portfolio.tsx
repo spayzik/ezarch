@@ -1,3 +1,4 @@
+import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
 import { Link } from "react-router-dom";
@@ -8,6 +9,13 @@ import { useEffect, useState } from "react";
 import { api } from "./main";
 import Scenario, { type Plan } from "./Scenario";
 type Data = {
+  comparison: {
+    year: number;
+    kind: string;
+    total: number | null;
+    covered: number;
+  }[];
+  vendors: { vendor: string; amount: number; percent: number | null }[];
   confirmed: number | null;
   total: number | null;
   rows: {
@@ -54,7 +62,10 @@ export default function Portfolio() {
   const [data, set] = useState<Data>(),
     [domain, scope] = useState(""),
     [tick, refresh] = useState(0),
-    [year, period] = useState("2026"),
+    [year, period] = useState(() => {
+      const value = new URLSearchParams(location.search).get("period");
+      return value && /^20[0-9]{2}$/.test(value) ? value : "2026";
+    }),
     [kind, mode] = useState("plan"),
     [min, limit] = useState(""),
     [detail, open] = useState(""),
@@ -97,11 +108,18 @@ export default function Portfolio() {
             <option key={d}>{d}</option>
           ))}
         </select>
-        <select aria-label="Год" onChange={(x) => period(x.target.value)}>
+        <select
+          value={year}
+          aria-label="Год"
+          onChange={(x) => period(x.target.value)}
+        >
+          {!["2025", "2026", "2027"].includes(year) && <option>{year}</option>}
+          <option>2025</option>
           <option>2026</option>
           <option>2027</option>
         </select>
         <select
+          value={kind}
           aria-label="Вид расходов"
           onChange={(x) => mode(x.target.value)}
         >
@@ -151,6 +169,55 @@ export default function Portfolio() {
           </h2>
         </div>
       </section>
+      <div className="toolbar">
+        {role === "finance" && <Feeds onApplied={() => refresh(tick + 1)} />}
+        <Sheet title="План и факт за два года">
+          <p>
+            Покрытие по системам · {rows.length} всего. Выберите сумму для
+            разбора статей.
+          </p>
+          {data.comparison.map((x) => (
+            <p key={x.year + x.kind}>
+              <button
+                disabled={x.total == null || x.year < 2025}
+                onClick={(e) => {
+                  period(String(x.year));
+                  mode(x.kind);
+                  open("*");
+                  e.currentTarget.closest("dialog")?.close();
+                }}
+              >
+                {x.year} · {x.kind === "plan" ? "План" : "Факт"} ·{" "}
+                {money(x.total)} · {x.covered}/{rows.length}
+              </button>
+            </p>
+          ))}
+        </Sheet>
+        {!domain && (
+          <Sheet title="Доли поставщиков">
+            <p>
+              Доля в известных расходах за {year} год. Базовые суммы без
+              разбивки по поставщикам входят только в знаменатель.
+            </p>
+            {!data.vendors.length && <Empty>Нет статей с поставщиками</Empty>}
+            {data.vendors.map((v) => (
+              <section key={v.vendor}>
+                <h3>
+                  {v.vendor} · {money(v.amount)} ·{" "}
+                  {v.percent == null ? "—" : v.percent + "%"}
+                </h3>
+                {data.expenses
+                  .filter((x) => x.vendor === v.vendor)
+                  .map((x) => (
+                    <p key={x.reference}>
+                      {x.reference} · {money(x.rub_net)}
+                    </p>
+                  ))}
+              </section>
+            ))}
+          </Sheet>
+        )}
+      </div>
       <div className="money">
         <div>
           <h2>Расходы по системам</h2>

@@ -6,6 +6,20 @@ from fastapi import Query, Response
 
 from .core import columns, field_roles, require, roles, visible
 
+SORT_KEYS = {
+    "systems": {"name", "external_id", "domain", "owner_group", "lifecycle"},
+    "flows": {
+        "local_code",
+        "interaction_name",
+        "sender",
+        "receiver",
+        "environment",
+        "transport",
+        "owner_group",
+    },
+    "fields": {"path", "flow_id", "type", "master_id", "contract_version"},
+}
+
 
 def related(c, user, flows):
     if user not in field_roles or not flows:
@@ -52,6 +66,8 @@ def register(api, User, DB):
         receiver: str = "",
         transport: str = "",
         lifecycle: Literal["", "archived", "active"] = "",
+        sort: str = "",
+        dir: Literal["asc", "desc"] = "asc",
         after: str = "",
         before: str = "",
         limit: int = Query(default=30, ge=1, le=100),
@@ -107,10 +123,29 @@ def register(api, User, DB):
         desc = bool(before)
         extra = "r.id<%s" if desc else "r.id>%s"
         order = "desc" if desc else "asc"
-        rows = c.execute(
-            f"select r.data from {table} r where {filters} and {extra} order by r.id {order} limit %s",
-            (*args, before or after, limit + 1),
-        ).fetchall()
+        if sort:
+            require(sort in SORT_KEYS[kind], "Неизвестный столбец", 422)
+            value = f"nullif(btrim(r.data->>'{sort}'),'')"
+            if sort == "lifecycle":
+                value = f"coalesce({value},'active')"
+            # Rank only visible IDs. Reverse traversal reverses the complete order,
+            # including null placement and the unique tie breaker.
+            sql = f"""
+                with ranked as materialized (
+                  select r.id,row_number() over (
+                    order by {value} collate catalog_numeric {dir} nulls last,r.id
+                  ) pos from {table} r where {filters}
+                ), page as (
+                  select id,pos from ranked
+                  where pos {"<" if desc else ">"} coalesce(
+                    (select pos from ranked where id=%s),0)
+                  order by pos {order} limit %s
+                )
+                select r.data from page join {table} r using(id) order by pos {order}
+            """
+        else:
+            sql = f"select r.data from {table} r where {filters} and {extra} order by r.id {order} limit %s"
+        rows = c.execute(sql, (*args, before or after, limit + 1)).fetchall()
         contents = [r["data"] for r in rows[:limit]]
         if desc:
             contents.reverse()

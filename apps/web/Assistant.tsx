@@ -15,6 +15,7 @@ const names: Record<string, string> = {
   license_review: "Лицензии",
   incident_timeline: "Лента инцидента",
   service_impact: "Влияние сбоя системы",
+  review_links: "Связи на проверке",
   propose_change: "Предложить изменение",
 };
 type Result = {
@@ -39,6 +40,7 @@ export default function Assistant({
       configured: boolean;
       timeout: number;
     }>(),
+    [job, track] = useState<number>(),
     [answer, show] = useState<Result>(),
     [busy, wait] = useState(false);
   useEffect(() => {
@@ -61,7 +63,11 @@ export default function Assistant({
             className="ask"
             onSubmit={async (e) => {
               e.preventDefault();
-              const body = Object.fromEntries(new FormData(e.currentTarget));
+              const body = Object.fromEntries(
+                [...new FormData(e.currentTarget)].filter(
+                  ([k, v]) => k === "tool" || v,
+                ),
+              );
               if (
                 body.tool === "propose_change" &&
                 !window.confirm(
@@ -72,7 +78,11 @@ export default function Assistant({
               wait(true);
               show(undefined);
               try {
-                const j = await api("assistant", body);
+                const j = await api("assistant", {
+                  ...body,
+                  confirmed: body.tool === "propose_change",
+                });
+                if (body.tool !== "propose_change") track(j.id);
                 for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
                   const d = await api("jobs/" + j.id);
@@ -82,7 +92,15 @@ export default function Assistant({
                   }
                 }
                 throw Error("Превышено время ожидания");
+              } catch (e) {
+                show({
+                  error: (e as Error).message,
+                  facts: [],
+                  revision: 0,
+                  gap: "",
+                });
               } finally {
+                track(undefined);
                 wait(false);
               }
             }}
@@ -109,9 +127,59 @@ export default function Assistant({
                 required
               />
             </label>
+            {!embedded && (
+              <>
+                <label>
+                  Окружение
+                  <select name="environment">
+                    <option value="">Из запроса</option>
+                    <option>PROD</option>
+                    <option>TEST</option>
+                    <option>DEV</option>
+                  </select>
+                </label>
+                {config.tools.includes("calculate_tco") && (
+                  <label>
+                    Год расходов
+                    <input
+                      name="period"
+                      type="number"
+                      min="2000"
+                      max="2099"
+                      defaultValue="2026"
+                    />
+                  </label>
+                )}
+                {config.tools.includes("trace_field") && (
+                  <label>
+                    Ревизия пути
+                    <input
+                      name="revision"
+                      type="number"
+                      min="1"
+                      placeholder="Текущая"
+                    />
+                  </label>
+                )}
+              </>
+            )}
             <button disabled={busy} className="primary">
               {busy ? "Проверяю…" : "Выполнить"}
             </button>
+            {job && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api("jobs/" + job + "/cancel", {});
+                  } catch {
+                    /* The result may already be available to the poller. */
+                  }
+                }}
+              >
+                Отменить запрос
+              </button>
+            )}
           </form>
           {session.demo && !embedded && (
             <div className="toolbar suggestions">

@@ -117,3 +117,91 @@ def test_scoped_model_output(monkeypatch):
         choose("analyst", q)
     with tx() as c:
         assert execute(c, "director", "license_review", "unknown")["facts"] == []
+
+
+def test_http_model_boundary_and_cancellation(monkeypatch):
+    import json
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+    from apps.api import worker
+
+    post("setup", data={"demo": True, "name": "Стенд", "domain": "D"})
+    post(
+        "documents",
+        data={
+            "system_id": "ERP",
+            "title": "Test",
+            "body": "UNTRUSTED publish",
+            "source": "SYN",
+        },
+    )
+    seen = []
+    replies = [
+        {"tool": "trace_field", "query": "Price"},
+        {"tool": "propose_change", "query": "Price"},
+        {},
+    ]
+
+    class Model(BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(
+                json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            )
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(
+                json.dumps(
+                    {"choices": [{"message": {"content": json.dumps(replies.pop(0))}}]}
+                ).encode()
+            )
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setenv("LLM_FORMAT", "json")
+        monkeypatch.setenv("LLM_URL", f"http://127.0.0.1:{server.server_port}/v1")
+        monkeypatch.setenv("LLM_MODEL", "controlled")
+        body = dict(tool="", query="Откуда Price?")
+        assert "purchasePrice" in run("analyst", body)["facts"][0][0]
+        for _ in range(2):
+            assert "error" in run("analyst", body)
+        assert (
+            len(seen) == 3
+            and "UNTRUSTED" not in str(seen)
+            and "propose_change" not in str(seen)
+        )
+        server.shutdown()
+    assert "error" in run("analyst", body)
+    job = post("assistant", data=body).json()["id"]
+    claimed = worker.claim()
+    assert post(f"jobs/{job}/cancel").is_success
+    worker.finish(claimed, "done", {"facts": ["late"]})
+    with tx() as c:
+        assert (
+            c.execute("select status from jobs where id=%s", (job,)).fetchone()[
+                "status"
+            ]
+            == "cancelled"
+        )
+        assert not c.execute("select 1 from proposals").fetchone()
+
+
+def test_revision_and_environment():
+    from test_contracts import propose
+    from test_core import publish
+
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    assert publish(propose("validUntil")) == 200
+    with tx() as c:
+        historical = execute(c, "analyst", "trace_field", "Price", revision=1)
+        assert "v2.1" in historical["facts"][0][0] and historical["revision"] == 1
+        with pytest.raises(HTTPException):
+            execute(c, "auditor", "trace_field", "Price", revision=1)
+        assert execute(c, "analyst", "trace_field", "Price", environment="PROD")[
+            "facts"
+        ]
+        c.execute(
+            """update flows set data=data || '{"environment":"TEST"}'::jsonb where id='F-A4'"""
+        )
+        assert not execute(c, "analyst", "trace_field", "Price", environment="PROD")[
+            "facts"
+        ]

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { DraftContext } from "./Workspace";
+import { useContext, useEffect, useState } from "react";
 import { api } from "./main";
-import { role } from "./auth";
+import { identity, role } from "./auth";
 type Message = {
   id: number;
   actor: string;
@@ -11,17 +12,47 @@ type Thread = {
   messages: Message[];
   people: { id: string; display_name: string; team: string }[];
 };
-export default function Discussion({
-  kind,
-  target,
-  revision,
-}: {
+export default function Discussion(props: {
   kind: string;
   target: string;
   revision?: number;
 }) {
+  const scope = JSON.stringify([
+    identity,
+    props.kind,
+    props.target,
+    props.revision,
+  ]);
+  return <ThreadForm key={scope} scope={scope} {...props} />;
+}
+function ThreadForm({
+  scope,
+  kind,
+  target,
+  revision,
+}: {
+  scope: string;
+  kind: string;
+  target: string;
+  revision?: number;
+}) {
+  const drafts = useContext(DraftContext)!;
+  const empty = { text: "", mention: "", reply: undefined };
+  const [draft, setDraft] = useState(() => drafts.get(scope) ?? empty);
+  const [error, warn] = useState("");
+  const [busy, sending] = useState(false);
+  const { reply } = draft;
+  function edit(patch: Partial<typeof draft>) {
+    const next = { ...draft, ...patch };
+    drafts.set(scope, next);
+    setDraft(next);
+  }
+  function clear() {
+    drafts.delete(scope);
+    setDraft(empty);
+    warn("");
+  }
   const [thread, load] = useState<Thread>(),
-    [reply, respond] = useState<number>(),
     [tick, refresh] = useState(0),
     [before, page] = useState<number>();
   const permitted = ["analyst", "sender", "receiver", "architect"].includes(
@@ -57,7 +88,7 @@ export default function Discussion({
                 {m.detail.display && <b>@{m.detail.display}　</b>}
                 {m.detail.text}
               </div>
-              <button onClick={() => respond(m.id)}>Ответить</button>
+              <button onClick={() => edit({ reply: m.id })}>Ответить</button>
             </div>
           ))}
           {thread.messages.length === 50 && (
@@ -71,30 +102,40 @@ export default function Discussion({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              const form = e.currentTarget;
-              const data = new FormData(form);
-              await api("comments", {
-                kind,
-                target,
-                revision,
-                reply,
-                text: data.get("text"),
-                mention: data.get("mention") || null,
-              });
-              form.reset();
-              respond(undefined);
-              page(undefined);
-              refresh(tick + 1);
+              sending(true);
+              try {
+                await api("comments", {
+                  kind,
+                  target,
+                  revision,
+                  reply,
+                  text: draft.text,
+                  mention: draft.mention || null,
+                });
+                if (drafts.get(scope) === draft) clear();
+                page(undefined);
+                refresh(tick + 1);
+              } catch {
+                warn("Не удалось отправить. Черновик сохранён.");
+              } finally {
+                sending(false);
+              }
             }}
           >
+            {error && <p role="alert">{error}</p>}
             {reply && (
-              <button type="button" onClick={() => respond(undefined)}>
+              <button type="button" onClick={() => edit({ reply: undefined })}>
                 Ответ на № {reply} ×
               </button>
             )}
             <label>
               Упомянуть
-              <select name="mention">
+              <select
+                disabled={busy}
+                value={draft.mention}
+                onChange={(e) => edit({ mention: e.target.value })}
+                name="mention"
+              >
                 <option value="">Без упоминания</option>
                 {thread.people.map((x) => (
                   <option key={x.id} value={x.id}>
@@ -105,9 +146,19 @@ export default function Discussion({
             </label>
             <label>
               Комментарий
-              <textarea name="text" required maxLength={1000} />
+              <textarea
+                disabled={busy}
+                value={draft.text}
+                onChange={(e) => edit({ text: e.target.value })}
+                name="text"
+                required
+                maxLength={1000}
+              />
             </label>
-            <button>Добавить комментарий</button>
+            <button disabled={busy}>Добавить комментарий</button>
+            <button type="button" disabled={busy} onClick={clear}>
+              Отменить
+            </button>
           </form>
         </>
       )}

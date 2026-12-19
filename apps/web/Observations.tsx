@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Sheet } from "./Workspace";
 import { api } from "./main";
 import { role } from "./auth";
 type Path = {
@@ -8,6 +9,7 @@ type Path = {
   peer: string;
   description: string;
   environment?: string;
+  matched?: boolean;
   requested?: string;
   answered?: string;
   decision?: "confirm" | "reject";
@@ -59,6 +61,58 @@ export default function Observations() {
             <p>
               {p.note} · {new Date(p.answered!).toLocaleString("ru")}
             </p>
+          )}
+          {p.decision === "confirm" && role === "analyst" && p.matched && (
+            <Sheet title="Предложить поток">
+              <p>
+                {p.sender} → {p.peer} · {p.environment}. Проверьте детали
+                сообщения у владельцев. Метрики не определяют контракт.
+              </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    const result = await api(
+                      "peer-reviews/" + p.id + "/draft",
+                      Object.fromEntries(new FormData(e.currentTarget)),
+                    );
+                    location.assign("/changes/" + result.id);
+                  } catch (err) {
+                    warn((err as Error).message);
+                  }
+                }}
+              >
+                {error && <p role="alert">{error}</p>}
+                {Object.entries({
+                  external_id: "ID потока",
+                  interaction_id: "ID обмена",
+                  interaction_name: "Название обмена",
+                  local_code: "Шаг",
+                  label: "Сообщение",
+                  format: "Формат",
+                  transport: "Транспорт",
+                  owner_group: "Владелец",
+                }).map(([name, label]) => (
+                  <label key={name}>
+                    {label}
+                    <input required maxLength={128} name={name} />
+                  </label>
+                ))}
+                <label>
+                  Тип
+                  <select name="role">
+                    <option value="event">Событие</option>
+                    <option value="request">Запрос</option>
+                    <option value="response">Ответ</option>
+                  </select>
+                </label>
+                <label>
+                  ID запроса для ответа
+                  <input name="reply_to" />
+                </label>
+                <button>Создать проект</button>
+              </form>
+            </Sheet>
           )}
           {!p.requested &&
             role === "analyst" &&

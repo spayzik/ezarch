@@ -52,3 +52,16 @@
 - **Проверено клавиатурой в Playwright.** Enter открывает инспектор узла, Escape снимает выбор. Вкладки поддерживают стрелки и Home/End. После закрытия формы фокус возвращается к вызвавшей её кнопке.
 
 [Снимки и границы проверки](docs/r6/REPORT.md)
+
+## Проверка решений R6.1–R10 · 19.12.2026
+
+Повторно изучены [столбцы Backstage](https://github.com/backstage/backstage/blob/master/plugins/catalog/src/components/CatalogTable/columns.tsx) (код owner и lifecycle), [OpenLife](https://github.com/NESHTAT/openlife/blob/a2e9f389bb3acbe0ea83b399f3a59427a282bebe/.github/assets/workspace.png) (публичный снимок списка бесед с мобильным вариантом), [вкладки](https://github.com/w3c/aria-practices/blob/main/content/patterns/tabs/examples/js/tabs-automatic.js) и [сортировка WAI](https://github.com/w3c/aria-practices/blob/main/content/patterns/table/examples/js/sortable-table.js) (код навигации и aria-sort), [React](https://github.com/reactjs/react.dev/blob/main/src/content/learn/preserving-and-resetting-state.md) (документация о состоянии снятых с экрана форм), [React Flow](https://github.com/xyflow/xyflow/blob/main/packages/react/src/container/EdgeRenderer/index.tsx) (код маркеров и выбора ребра), [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/ui/splitview/splitview.ts) (код восстановления размеров), [MDN](https://github.com/mdn/content/blob/main/files/en-us/web/api/fullscreen_api/guide/index.md) (документация выхода из полного экрана). Для Apple и Linear использованы сведения R6. Прямые страницы Apple, Linear, Kokonut и 21st вернули 403, Refero недоступен. Репозиторий API Linear сведений о вёрстке не даёт.
+
+| Задача | Сопоставление | Рекомендация |
+|---|---|---|
+| Каталог | Backstage задаёт предметные столбцы, WAI связывает кнопку и порядок, OpenLife упрощает строку телефона, VS Code сохраняет контекст при скрытии панели | При 390 px оставить направление одной строкой, открыть запись отдельно и вернуть фокус после появления списка |
+| Контракт и ответ | React поднимает состояние к родителю, WAI сохраняет клавиатурный выбор, OpenLife группирует содержимое беседы, VS Code отделяет видимость панели от её состояния | Держать ввод в памяти рабочего места с ключом обсуждения и монтировать только выбранную вкладку |
+| Большая карта | React Flow связывает маркер с ребром, MDN описывает возврат из fullscreen, VS Code сохраняет размеры, WAI даёт альтернативу указателю, OpenLife освобождает место для данных | Показывать направления отдельно и оставлять список для перехода без холста |
+| Журнал источников и сверка расходов | Backstage выделяет владельца, OpenLife показывает одну компактную очередь, VS Code разделяет рабочие области, React описывает время жизни формы, WAI сохраняет управление с клавиатуры | В существующем диалоге показывать основание, дату и результат перед подтверждением |
+
+Измерения относятся к EzArch. [Снимки и повторные проверки](docs/r10/REPORT.md). В первом прогоне на 768 обрезалась ссылка открытия, на 390 стрелка оказалась отдельно от получателя. В повторном прогоне на 390 видны обе стороны, среда и действие. Проверка Escape выявила гонку между возвратом фокуса и восстановлением строки. Фокус перенесён в эффект после изменения выбора.

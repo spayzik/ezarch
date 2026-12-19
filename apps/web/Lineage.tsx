@@ -12,24 +12,37 @@ export default function Lineage({ field }: { field: string }) {
     paths: Path[];
     revision: number;
     truncated: boolean;
+    more: boolean;
   }>();
+  const [offset, page] = useState(0);
   const [direction, choose] = useState("both");
   useEffect(() => {
     let mounted = true;
     set(undefined);
-    api("lineage?" + new URLSearchParams({ fieldId: field, direction })).then(
-      (x) => {
-        if (mounted) set(x);
-      },
-    );
+    api(
+      "lineage?" +
+        new URLSearchParams({
+          fieldId: field,
+          direction,
+          offset: String(offset),
+        }),
+    ).then((x) => {
+      if (mounted) set(x);
+    });
     return () => {
       mounted = false;
     };
-  }, [field, direction]);
+  }, [field, direction, offset]);
   return (
     <section>
       <h2>Путь поля</h2>
-      <select aria-label="Направление" onChange={(e) => choose(e.target.value)}>
+      <select
+        aria-label="Направление"
+        onChange={(e) => {
+          page(0);
+          choose(e.target.value);
+        }}
+      >
         <option value="both">Оба направления</option>
         <option value="upstream">Источники</option>
         <option value="downstream">Потребители</option>
@@ -59,6 +72,12 @@ export default function Lineage({ field }: { field: string }) {
       })}
       {result?.paths.length === 0 && (
         <p>В этом направлении нет подтверждённых преобразований</p>
+      )}
+      {offset > 0 && (
+        <button onClick={() => page(offset - 100)}>Предыдущие пути</button>
+      )}
+      {result?.more && (
+        <button onClick={() => page(offset + 100)}>Следующие пути</button>
       )}
       {result?.truncated && <p>Показана часть путей, до восьми шагов</p>}
     </section>

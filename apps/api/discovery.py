@@ -83,6 +83,60 @@ def normalize(c, kind, d, source):
                         "fact": "Клиент не установлен",
                         "schema": methods[method],
                     }
+    elif kind == "calls":
+        seen = set()
+        for call in d["calls"]:
+            key = call["id"]
+            count = call["count"]
+            require(
+                isinstance(key, str)
+                and 0 < len(key) <= 100
+                and key not in seen
+                and type(count) is int
+                and 0 < count <= 2**63 - 1,
+                "Некорректный агрегат",
+                422,
+            )
+            seen.add(key)
+            ends = []
+            for side in ("sender", "receiver"):
+                name = call[side]
+                require(
+                    isinstance(name, str) and 0 < len(name) <= 128,
+                    "Не указан участник",
+                    422,
+                )
+                match = c.execute(
+                    """select id,'ID' reason from systems where id=%s
+                    union all select system_id,'алиас' from aliases where source=%s and environment=%s and alias=%s""",
+                    (name, source, d["environment"], name),
+                ).fetchall()
+                ends.append(
+                    match[0]
+                    if len({r["id"] for r in match}) == 1
+                    else {"id": name, "reason": "требуется проверка"}
+                )
+            c.execute(
+                """insert into call_samples(source,environment,external_id,observed,fingerprint,sender,receiver,calls)
+              values(%s,%s,%s,%s,%s,%s,%s,%s) on conflict do nothing""",
+                (
+                    source,
+                    d["environment"],
+                    key,
+                    d["observed_at"],
+                    digest(call),
+                    call["sender"],
+                    call["receiver"],
+                    count,
+                ),
+            )
+            yield {
+                "kind": "Наблюдение вызова",
+                "title": key,
+                "fact": " → ".join(f"{e['id']} ({e['reason']})" for e in ends)
+                + " · состав полей неизвестен",
+                "participants": ends,
+            }
     elif kind == "routes":
         for r in d["routes"]:
             external = r.get("flow")
@@ -161,8 +215,8 @@ def refs(d):
 def sync(c, kind, d):
     require(len(json.dumps(d)) < 500000, "Превышен размер", 413)
     source = kind + "/" + d.get("source", "local")
-    env = d.get("environment") if kind == "routes" else None
-    if kind == "routes":
+    env = d.get("environment") if kind in ("routes", "calls") else None
+    if kind in ("routes", "calls"):
         require(env in ("TEST", "PROD", "DEV"), "Укажите окружение", 422)
         if env != "PROD":
             source += "/" + env
@@ -213,6 +267,11 @@ def store(c, kind, d, source, env, when):
             (fingerprint, source, when, Jsonb(item), env),
         )
         count += c.rowcount
+        if not c.rowcount and kind == "calls":
+            c.execute(
+                "update proposals set observed=greatest(observed,%s) where fingerprint=%s",
+                (when, fingerprint),
+            )
         if not c.rowcount and env:
             c.execute(
                 "update proposals set environment=%s where fingerprint=%s and environment is null",

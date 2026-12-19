@@ -18,6 +18,7 @@ from . import (
     edits,
     errors,
     expenses,
+    feeds,
     finance_import,
     graph,
     identity,
@@ -255,9 +256,18 @@ def upload(
 @api.post("/imports/{id}/preview")
 def job(id: int, user=User, c=DB):
     row = c.execute(
-        "select id,status,result from jobs where id=%s and actor=%s", (id, who(user))
+        "select id,status,result,kind from jobs where id=%s and actor=%s",
+        (id, who(user)),
     ).fetchone()
     require(row, "Загрузка не найдена", 404)
+    kind = row.pop("kind")
+    if kind == "assistant" and row["status"] == "done":
+        require(
+            row["result"].get("scope") == str(user)
+            and row["result"].get("tool") in assistant.tools(user)
+        )
+    if kind == "import":
+        require(user == "analyst")
     return row
 
 
@@ -319,6 +329,7 @@ monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
 jobs.register(api, User, DB)
+feeds.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)

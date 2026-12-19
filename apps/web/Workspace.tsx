@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -235,5 +242,15 @@ export function Empty({ children }: { children: ReactNode }) {
       <Inbox />
       {children}
     </div>
+  );
+}
+
+// Scoped to a single authenticated workspace. Never persist message text in storage.
+type Draft = { text: string; mention: string; reply?: number };
+export const DraftContext = createContext<Map<string, Draft> | null>(null);
+export function DraftScope({ children }: { children: ReactNode }) {
+  const [drafts] = useState(() => new Map<string, Draft>());
+  return (
+    <DraftContext.Provider value={drafts}>{children}</DraftContext.Provider>
   );
 }

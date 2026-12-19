@@ -11,6 +11,7 @@ type Row = {
     metric_unit?: string;
     publisher?: string;
     integrator?: string;
+    can_reduce?: boolean;
     paid_seats: number;
     reserved_seats: number;
     min_seats: number | null;
@@ -194,6 +195,13 @@ export default function Licenses() {
               Продление
               <input name="renewal" type="date" required />
             </label>
+            <label>
+              Сокращение при продлении
+              <select name="can_reduce" defaultValue="false">
+                <option value="false">Не разрешено</option>
+                <option value="true">Разрешено</option>
+              </select>
+            </label>
             <p>
               Регистрация договора не добавляет расходы к плану. Статьи вносятся
               отдельно.
@@ -248,7 +256,8 @@ export default function Licenses() {
             {e ? (
               <p>
                 Без ограничений {rub(e.gross)} · Резерв {t.reserved_seats} ·
-                Минимум {t.min_seats} · К сокращению не более {e.seats}
+                {t.can_reduce === false && "Сокращение запрещено · "}Минимум{" "}
+                {t.min_seats} · К сокращению не более {e.seats}
               </p>
             ) : (
               <p>Проверьте полноту журналов и условия договора.</p>

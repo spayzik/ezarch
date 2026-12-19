@@ -20,6 +20,12 @@ export type Plan = {
   owners: Record<string, string>;
   before: string | null;
   after: string | null;
+  economics?: {
+    once: string;
+    annual: string;
+    months: number | null;
+    net: string;
+  };
   delta: string | null;
   unresolved: string[];
   unique: string[];
@@ -64,10 +70,25 @@ function Comparison({ plan }: { plan: Plan }) {
         </div>
       </div>
       <p>
-        План за {plan.inputs.period} год. Сценарий предполагает полное
-        прекращение затрат на {plan.system}. Разница не входит в подтверждённую
-        экономию.
+        План за {plan.inputs.period} год.{" "}
+        {Number(plan.inputs.retained) > 0
+          ? "Частичный перенос. Остаточные годовые расходы " +
+            rub(plan.inputs.retained) +
+            ". В таблице показаны кандидаты на перенос."
+          : "Полная замена " + plan.system + "."}{" "}
+        Разница не входит в подтверждённую экономию.
       </p>
+      {plan.economics && (
+        <p>
+          Разовые расходы · {rub(plan.economics.once)}. Годовой эффект ·{" "}
+          {rub(plan.economics.annual)}. За {plan.inputs.horizon} г. без
+          дисконтирования · {rub(plan.economics.net)}. Окупаемость при
+          равномерном эффекте ·{" "}
+          {plan.economics.months == null
+            ? "не определена"
+            : plan.economics.months + " мес."}
+        </p>
+      )}
       <table>
         <thead>
           <tr>
@@ -82,7 +103,9 @@ function Comparison({ plan }: { plan: Plan }) {
           {plan.affected.map((f) => (
             <tr key={f.external_id}>
               <td>
-                {f.local_code} · {f.interaction_name}
+                <a href={"/map?flow=" + encodeURIComponent(f.external_id)}>
+                  {f.local_code} · {f.interaction_name}
+                </a>
               </td>
               <td style={{ textDecoration: "underline dashed" }}>
                 {f.sender} → {f.receiver}
@@ -137,7 +160,10 @@ export default function Scenario({
         <Comparison plan={saved} />
         {saved.inputs && (
           <p>
-            {decisions[saved.inputs.decision]} · {saved.inputs.rationale}
+            {decisions[saved.inputs.decision]} · {saved.inputs.rationale} ·{" "}
+            {saved.inputs.owner || saved.owners[system]} ·{" "}
+            {saved.inputs.due || "Срок не назначен"} ·{" "}
+            {saved.inputs.document || "Документ не приложен"}
           </p>
         )}
       </>
@@ -161,6 +187,7 @@ export default function Scenario({
           try {
             const result = await api(url + "&save=" + save, {
               ...input,
+              due: input.due || null,
               period: Number(year),
               expected: save ? plan?.fingerprint : undefined,
             });
@@ -175,6 +202,28 @@ export default function Scenario({
         }}
       >
         <fieldset disabled={busy} style={{ border: 0 }}>
+          <label>
+            Горизонт, лет
+            <input
+              name="horizon"
+              type="number"
+              min="1"
+              max="10"
+              defaultValue="3"
+              required
+            />
+          </label>
+          <label>
+            Параллельная эксплуатация, ₽ без НДС
+            <input
+              name="parallel"
+              type="number"
+              min="0"
+              step=".01"
+              defaultValue="0"
+              required
+            />
+          </label>
           {Object.entries({
             migration: "Перенос данных и пользователей",
             retirement: "Вывод из эксплуатации",
@@ -185,6 +234,29 @@ export default function Scenario({
               <input type="number" step=".01" min="0" name={name} required />
             </label>
           ))}
+          <label>
+            Остаточные годовые расходы при частичном переносе, ₽
+            <input
+              name="retained"
+              type="number"
+              step=".01"
+              min="0"
+              defaultValue="0"
+              required
+            />
+          </label>
+          <label>
+            Команда инициативы
+            <input name="owner" maxLength={96} />
+          </label>
+          <label>
+            Срок решения
+            <input name="due" type="date" />
+          </label>
+          <label>
+            Основание · номер документа
+            <input name="document" maxLength={150} />
+          </label>
           <label>
             Решение
             <select name="decision">
