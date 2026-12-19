@@ -2,6 +2,7 @@
 # Run only with synthetic data. Target databases must not exist yet.
 set -euo pipefail
 umask 077
+export DB_HOST=127.0.0.1 DB_PORT="${EZ_PG_PORT:-55432}"
 backup=${1:?Provide a custom pg_dump of the synthetic R10 (025) database}
 db=ezarch_r101_upgrade_test
 restored=ezarch_r101_restore_test
