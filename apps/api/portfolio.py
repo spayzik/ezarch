@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .core import Jsonb, event, require, who
 from .expenses import breakdown
+from .licenses import contracts, estimate
 
 
 def seed(c):
@@ -24,35 +25,22 @@ def seed(c):
     )
 
 
-def estimate(t, minimum=None):
-    if t["coverage"] != "complete" or t.get("min_seats") is None:
-        return None
-    paid = t["paid_seats"]
-    floor = t["min_seats"] if minimum is None else minimum
-    require(0 <= floor <= paid, "Проверьте минимум", 422)
-    unused = paid - t["active_unique_90d"]
-    seats = max(0, min(unused - t["reserved_seats"], paid - floor))
-    return {
-        "inactive": unused,
-        "seats": seats,
-        "potential": seats * Decimal(t["annual_unit_price_rub"]),
-        "confirmed": t["confirmed_savings_rub"],
-    }
-
-
 def report(c, period=2026, kind="plan", minimum=None, domain=""):
     data = breakdown(c, period, kind, domain)
-    terms = c.execute("select terms from licenses where contract='CRM-24'").fetchone()
-    terms = (
-        terms["terms"]
-        if terms
-        and period == 2026
-        and kind == "plan"
-        and any(r["id"] == "CRM" for r in data["rows"])
-        else None
+    ledger = contracts(c, period, domain)
+    terms = next(
+        (
+            x["terms"]
+            for x in ledger
+            if x["terms"]["contract"] == "CRM-24" and kind == "plan"
+        ),
+        None,
     )
     return {
         **data,
+        "confirmed": sum(x["terms"]["confirmed_savings_rub"] for x in ledger)
+        if ledger
+        else None,
         "terms": terms,
         "estimate": estimate(terms, minimum) if terms else None,
         "overlaps": c.execute(

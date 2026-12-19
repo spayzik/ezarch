@@ -76,3 +76,66 @@ def test_allocation():
         ).status_code
         == 409
     )
+
+
+def test_license_metrics_and_proof():
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    t = {
+        "system": "ERP",
+        "contract": "ERP-C",
+        "metric": "concurrent",
+        "publisher": "Demo",
+        "paid_seats": 60,
+        "peak": 44,
+        "min_seats": 40,
+        "reserved_seats": 4,
+        "annual_unit_price_rub": "50.00",
+        "as_of": "2026-02-01",
+        "renewal": "2027-01-15",
+        "review_by": "2026-12-19",
+        "coverage": "complete",
+    }
+    assert post("licenses", "analyst", t).status_code == 403
+    assert post("licenses", "finance", t).json()["estimate"]["seats"] == 12
+    assert estimate({**t, "metric": "server"}) is None
+    assert (
+        estimate(
+            {**t, "metric": "server", "metric_unit": "cores", "deployed_units": 53}
+        )["seats"]
+        == 3
+    )
+    proof = {
+        "contract": "ERP-C",
+        "document": "Doc-1",
+        "reference": "Actual-1",
+        "transition": "50.00",
+    }
+    assert post("savings", "finance", proof).status_code == 422
+    actual = {
+        "reference": "Actual-1",
+        "period": 2026,
+        "kind": "actual",
+        "vendor": "Demo",
+        "amount": "2500",
+        "currency": "RUB",
+        "rate": 1,
+        "category": "license",
+        "account": "OPEX",
+        "vat_percent": 0,
+        "shares": {"ERP": 100},
+    }
+    assert post("costs", "finance", actual).is_success
+    assert post("savings", "director", proof).status_code == 403
+    assert float(post("savings", "finance", proof).json()["net"]) == 450
+    assert post("savings", "finance", proof).status_code == 409
+    assert (
+        client.get("/api/v1/licenses", headers={"X-Demo": "analyst"}).status_code == 403
+    )
+    assert (
+        float(
+            client.get("/api/v1/portfolio", headers={"X-Demo": "director"}).json()[
+                "confirmed"
+            ]
+        )
+        == 450
+    )

@@ -1,3 +1,4 @@
+import Licenses from "./Licenses";
 import { session, role, identity, headers, logout } from "./auth";
 import Access from "./Access";
 import SystemCard from "./SystemCard";
@@ -334,6 +335,8 @@ function App() {
     links.push(["review", "Сверка данных", Inbox]);
   if (["finance", "director"].includes(role))
     links.push(["portfolio", "ИТ-портфель", ChartColumn]);
+  if (["finance", "director"].includes(role))
+    links.push(["costs", "Лицензии", Database]);
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Activity]);
   links.push(["assistant", "AI-архитектор", Sparkles]);
@@ -466,6 +469,7 @@ function App() {
     settings: role === "security" && <Access />,
     assistant: <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
+    costs: ["finance", "director"].includes(role) && <Licenses />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
     review: (author || role === "architect") && <Review />,
     systems: id ? (

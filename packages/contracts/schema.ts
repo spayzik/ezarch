@@ -467,6 +467,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Licenses */
+        get: operations["list_licenses_api_v1_licenses_get"];
+        put?: never;
+        /** Register Contract */
+        post: operations["register_contract_api_v1_licenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lineage": {
         parameters: {
             query?: never;
@@ -597,6 +615,23 @@ export interface paths {
         get: operations["revisions_api_v1_revisions_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/savings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_v1_savings_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -815,6 +850,61 @@ export interface components {
              */
             vendor: string;
         };
+        /** Contract */
+        Contract: {
+            /** Active Unique 90D */
+            active_unique_90d?: number | null;
+            /** Annual Unit Price Rub */
+            annual_unit_price_rub: number | string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Contract */
+            contract: string;
+            /**
+             * Coverage
+             * @enum {string}
+             */
+            coverage: "complete" | "partial" | "unknown";
+            /** Deployed Units */
+            deployed_units?: number | null;
+            /** Integrator */
+            integrator?: string | null;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "named" | "concurrent" | "server";
+            /** Metric Unit */
+            metric_unit?: string | null;
+            /** Min Seats */
+            min_seats?: number | null;
+            /** Paid Seats */
+            paid_seats: number;
+            /** Peak */
+            peak?: number | null;
+            /** Publisher */
+            publisher: string;
+            /**
+             * Renewal
+             * Format: date
+             */
+            renewal: string;
+            /**
+             * Reserved Seats
+             * @default 0
+             */
+            reserved_seats: number;
+            /**
+             * Review By
+             * Format: date
+             */
+            review_by: string;
+            /** System */
+            system: string;
+        };
         /** Expense */
         Expense: {
             /**
@@ -896,6 +986,17 @@ export interface components {
             system: string;
             /** Ttl */
             ttl: number;
+        };
+        /** Proof */
+        Proof: {
+            /** Contract */
+            contract: string;
+            /** Document */
+            document: string;
+            /** Reference */
+            reference: string;
+            /** Transition */
+            transition: number | string;
         };
         /** Question */
         Question: {
@@ -1924,6 +2025,70 @@ export interface operations {
             };
         };
     };
+    list_licenses_api_v1_licenses_get: {
+        parameters: {
+            query?: {
+                period?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_contract_api_v1_licenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Contract"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lineage_api_v1_lineage_get: {
         parameters: {
             query: {
@@ -2143,6 +2308,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_savings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Proof"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

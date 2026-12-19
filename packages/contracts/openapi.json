@@ -73,6 +73,179 @@
         "title": "Card",
         "type": "object"
       },
+      "Contract": {
+        "additionalProperties": false,
+        "properties": {
+          "active_unique_90d": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Unique 90D"
+          },
+          "annual_unit_price_rub": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Annual Unit Price Rub"
+          },
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "contract": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Contract",
+            "type": "string"
+          },
+          "coverage": {
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ],
+            "title": "Coverage",
+            "type": "string"
+          },
+          "deployed_units": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployed Units"
+          },
+          "integrator": {
+            "anyOf": [
+              {
+                "maxLength": 96,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integrator"
+          },
+          "metric": {
+            "enum": [
+              "named",
+              "concurrent",
+              "server"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "metric_unit": {
+            "anyOf": [
+              {
+                "maxLength": 96,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Unit"
+          },
+          "min_seats": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Seats"
+          },
+          "paid_seats": {
+            "maximum": 9999999.0,
+            "minimum": 0.0,
+            "title": "Paid Seats",
+            "type": "integer"
+          },
+          "peak": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak"
+          },
+          "publisher": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Publisher",
+            "type": "string"
+          },
+          "renewal": {
+            "format": "date",
+            "title": "Renewal",
+            "type": "string"
+          },
+          "reserved_seats": {
+            "default": 0,
+            "maximum": 9999999.0,
+            "minimum": 0.0,
+            "title": "Reserved Seats",
+            "type": "integer"
+          },
+          "review_by": {
+            "format": "date",
+            "title": "Review By",
+            "type": "string"
+          },
+          "system": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "contract",
+          "publisher",
+          "metric",
+          "paid_seats",
+          "annual_unit_price_rub",
+          "as_of",
+          "review_by",
+          "renewal",
+          "coverage"
+        ],
+        "title": "Contract",
+        "type": "object"
+      },
       "Expense": {
         "additionalProperties": false,
         "properties": {
@@ -300,6 +473,49 @@
           "ttl"
         ],
         "title": "Instance",
+        "type": "object"
+      },
+      "Proof": {
+        "additionalProperties": false,
+        "properties": {
+          "contract": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Contract",
+            "type": "string"
+          },
+          "document": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "transition": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Transition"
+          }
+        },
+        "required": [
+          "contract",
+          "reference",
+          "document",
+          "transition"
+        ],
+        "title": "Proof",
         "type": "object"
       },
       "Question": {
@@ -1812,6 +2028,78 @@
         "summary": "Log"
       }
     },
+    "/api/v1/licenses": {
+      "get": {
+        "operationId": "list_licenses_api_v1_licenses_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": 2026,
+              "title": "Period",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Licenses"
+      },
+      "post": {
+        "operationId": "register_contract_api_v1_licenses_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Contract"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Contract"
+      }
+    },
     "/api/v1/lineage": {
       "get": {
         "operationId": "lineage_api_v1_lineage_get",
@@ -2220,6 +2508,42 @@
           }
         },
         "summary": "Revisions"
+      }
+    },
+    "/api/v1/savings": {
+      "post": {
+        "operationId": "confirm_api_v1_savings_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Proof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm"
       }
     },
     "/api/v1/schedules": {

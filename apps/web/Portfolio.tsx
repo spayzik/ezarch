@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { session } from "./auth";
 import { role } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
@@ -8,6 +10,7 @@ type Plan = {
   affected: { local_code: string; owner_group: string }[];
 };
 type Data = {
+  confirmed: number | null;
   total: number | null;
   rows: {
     id: string;
@@ -96,7 +99,7 @@ export default function Portfolio() {
   return (
     <>
       <h1>ИТ-портфель</h1>
-      <p>₽ без НДС　 /　 Демо</p>
+      <p>₽ без НДС　 {session.demo && "/　 Демо"}</p>
       <select
         aria-label="Домен"
         value={domain}
@@ -145,7 +148,10 @@ export default function Portfolio() {
           К проверке<h2 style={{ color: "#1464da" }}>{money(e?.potential)}</h2>
         </div>
         <div>
-          Подтверждено<h2>{money(e?.confirmed)}</h2>
+          Подтверждено
+          <h2>
+            <Link to={"/costs?period=" + year}>{money(data.confirmed)}</Link>
+          </h2>
         </div>
       </section>
       <div className="money">

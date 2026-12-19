@@ -14,6 +14,7 @@ from . import (
     graph,
     identity,
     jobs,
+    licenses,
     lineage,
     monitoring,
     portfolio,
@@ -238,6 +239,7 @@ expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
 attestation.register(api, User, DB)
+licenses.register(api, User, DB)
 app.include_router(api)
 
 
