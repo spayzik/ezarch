@@ -17,10 +17,15 @@ type Result = {
   revision: number;
   facts: [string, string][];
   gap: string;
+  tool?: string;
   error?: string;
 };
 export default function Assistant() {
-  const [config, set] = useState<{ tools: string[]; configured: boolean }>(),
+  const [config, set] = useState<{
+      tools: string[];
+      configured: boolean;
+      timeout: number;
+    }>(),
     [answer, show] = useState<Result>(),
     [busy, wait] = useState(false);
   useEffect(() => {
@@ -46,7 +51,7 @@ export default function Assistant() {
                   "assistant",
                   Object.fromEntries(new FormData(e.currentTarget)),
                 );
-                for (let i = 0; i < 36; i++) {
+                for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
                   const d = await api("jobs/" + j.id);
                   if (d.result) {
@@ -88,7 +93,9 @@ export default function Assistant() {
           <p>{answer.error}</p>
         ) : (
           <section>
-            <h2>Ревизия {answer.revision}</h2>
+            <h2>
+              {names[answer.tool || ""]} · Ревизия {answer.revision}
+            </h2>
             {answer.facts.map(([fact, url], i) => (
               <Link to={url} key={i}>
                 {fact} ↗

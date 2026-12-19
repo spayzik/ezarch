@@ -34,6 +34,10 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Set session secret}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       GRAFANA_URL: ${GRAFANA_URL:-}
+      LLM_URL: ${LLM_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-12}
+      LLM_FORMAT: ${LLM_FORMAT:-tools}
     volumes:
       - ${TLS_DIR:?Set directory with TLS material}:/run/tls:ro
     ports: ["127.0.0.1:8767:8767"]
@@ -49,5 +53,7 @@ services:
       OIDC_ISSUER: ${OIDC_ISSUER}
       LLM_URL: ${LLM_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-12}
+      LLM_FORMAT: ${LLM_FORMAT:-tools}
     command: python -m apps.api.worker
 volumes: {securedata: {}}

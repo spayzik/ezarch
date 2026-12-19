@@ -38,6 +38,7 @@ const metrics: Record<string, string> = {
 };
 const rub = (v: number | string) => Number(v).toLocaleString("ru") + " ₽";
 export default function Licenses() {
+  const filter = new URLSearchParams(location.search).get("contract");
   const [year, period] = useState(
     new URLSearchParams(location.search).get("period") || "2026",
   );
@@ -202,90 +203,92 @@ export default function Licenses() {
       )}
       {error && <p role="alert">{error}</p>}
       {!rows.length && <p>Нет договоров на выбранный год</p>}
-      {rows.map(({ terms: t, estimate: e, ...r }) => (
-        <section key={t.contract}>
-          <h2>
-            {t.contract} · {t.system}
-          </h2>
-          <p>
-            {t.publisher || "Издатель не указан"} ·{" "}
-            {t.integrator || "Интегратор не указан"}
-          </p>
-          <p>
-            Решение до {t.review_by} · Продление {t.renewal || "не указано"}
-          </p>
-          <div className="metrics">
-            <div>
-              Оплачено
-              <h2>
-                {t.paid_seats} × {rub(t.annual_unit_price_rub)}
-              </h2>
-            </div>
-            <div>
-              {metrics[t.metric || "named"]}
-              <h2>
-                {e?.used ?? "Нет данных"} {t.metric_unit}
-              </h2>
-            </div>
-            <div>
-              Потенциал<h2>{e ? rub(e.potential) : "Не определён"}</h2>
-            </div>
-            <div>
-              Подтверждено<h2>{rub(Math.max(0, Number(r.net)))}</h2>
-            </div>
-          </div>
-          {e ? (
+      {rows
+        .filter((x) => !filter || x.terms.contract === filter)
+        .map(({ terms: t, estimate: e, ...r }) => (
+          <section key={t.contract}>
+            <h2>
+              {t.contract} · {t.system}
+            </h2>
             <p>
-              Без ограничений {rub(e.gross)} · Резерв {t.reserved_seats} ·
-              Минимум {t.min_seats} · К сокращению не более {e.seats}
+              {t.publisher || "Издатель не указан"} ·{" "}
+              {t.integrator || "Интегратор не указан"}
             </p>
-          ) : (
-            <p>Проверьте полноту журналов и условия договора.</p>
-          )}
-          {r.net !== null ? (
-            <div>
-              <b>
-                Документ {r.document} · статья {r.reference}
-              </b>
-              <p>
-                База {rub(r.baseline)} − факт {rub(r.paid)} − переход{" "}
-                {rub(r.transition)} = {rub(r.net)}
-              </p>
+            <p>
+              Решение до {t.review_by} · Продление {t.renewal || "не указано"}
+            </p>
+            <div className="metrics">
+              <div>
+                Оплачено
+                <h2>
+                  {t.paid_seats} × {rub(t.annual_unit_price_rub)}
+                </h2>
+              </div>
+              <div>
+                {metrics[t.metric || "named"]}
+                <h2>
+                  {e?.used ?? "Нет данных"} {t.metric_unit}
+                </h2>
+              </div>
+              <div>
+                Потенциал<h2>{e ? rub(e.potential) : "Не определён"}</h2>
+              </div>
+              <div>
+                Подтверждено<h2>{rub(Math.max(0, Number(r.net)))}</h2>
+              </div>
             </div>
-          ) : (
-            role === "finance" && (
-              <details>
-                <summary>Подтвердить изменение затрат</summary>
-                <form onSubmit={(e) => send(e, "savings", t.contract)}>
-                  <label>
-                    Номер документа
-                    <input name="document" required />
-                  </label>
-                  <label>
-                    Номер статьи факта по лицензиям
-                    <input name="reference" required />
-                  </label>
-                  <label>
-                    Затраты перехода, ₽ без НДС
-                    <input
-                      type="number"
-                      name="transition"
-                      min="0"
-                      step=".01"
-                      required
-                    />
-                  </label>
-                  <p>
-                    Подтверждение фиксирует строку один раз. Проверьте
-                    соответствие договора, периода и затрат.
-                  </p>
-                  <button>Зафиксировать расчёт</button>
-                </form>
-              </details>
-            )
-          )}
-        </section>
-      ))}
+            {e ? (
+              <p>
+                Без ограничений {rub(e.gross)} · Резерв {t.reserved_seats} ·
+                Минимум {t.min_seats} · К сокращению не более {e.seats}
+              </p>
+            ) : (
+              <p>Проверьте полноту журналов и условия договора.</p>
+            )}
+            {r.net !== null ? (
+              <div>
+                <b>
+                  Документ {r.document} · статья {r.reference}
+                </b>
+                <p>
+                  База {rub(r.baseline)} − факт {rub(r.paid)} − переход{" "}
+                  {rub(r.transition)} = {rub(r.net)}
+                </p>
+              </div>
+            ) : (
+              role === "finance" && (
+                <details>
+                  <summary>Подтвердить изменение затрат</summary>
+                  <form onSubmit={(e) => send(e, "savings", t.contract)}>
+                    <label>
+                      Номер документа
+                      <input name="document" required />
+                    </label>
+                    <label>
+                      Номер статьи факта по лицензиям
+                      <input name="reference" required />
+                    </label>
+                    <label>
+                      Затраты перехода, ₽ без НДС
+                      <input
+                        type="number"
+                        name="transition"
+                        min="0"
+                        step=".01"
+                        required
+                      />
+                    </label>
+                    <p>
+                      Подтверждение фиксирует строку один раз. Проверьте
+                      соответствие договора, периода и затрат.
+                    </p>
+                    <button>Зафиксировать расчёт</button>
+                  </form>
+                </details>
+              )
+            )}
+          </section>
+        ))}
     </>
   );
 }

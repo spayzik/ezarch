@@ -87,7 +87,7 @@ def test_configuration(monkeypatch):
         ).json()
 
     prod = health("PROD")
-    url = urlsplit(next(x["grafana"] for x in prod["instances"] if x["id"]=="erp-01"))
+    url = urlsplit(next(x["grafana"] for x in prod["instances"] if x["id"] == "erp-01"))
     assert url.path == "/d/example"
     query = parse_qs(url.query)
     assert query["var-instance"] == ["erp-a:9100"]
@@ -98,26 +98,47 @@ def test_configuration(monkeypatch):
 
 
 def test_evidence_and_dependency_graph():
-    post("setup",data={"demo":True,"name":"Север","domain":"D"})
-    def get(path,role="ops"):
-        return client.get("/api/v1/"+path,headers={"X-Demo":role})
-    path="operations/impact?instance=erp-01&environment="
-    assert get(path+"PROD","reader").status_code==403
-    assert not get(path+"TEST").json()["paths"]
-    assert not get(path+"PROD&at=2026-01-01T00:00:00Z").json()["paths"]
-    assert get(path+"PROD&depth=1").json()["truncated"]
-    dependency={"provider":"crm-01","consumer":"erp-01","environment":"PROD","service":"test","process":"cyclic","fallback":"pause","evidence":"DOC-1"}
-    assert post("operations/dependencies","ops",dependency).status_code==403
-    assert post("operations/dependencies","architect",dependency).is_success
-    assert post("operations/dependencies","architect",dependency).status_code==409
-    assert post("operations/dependencies","architect",{**dependency,"environment":"TEST"}).status_code==422
-    result=get(path+"PROD").json()
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+
+    def get(path, role="ops"):
+        return client.get("/api/v1/" + path, headers={"X-Demo": role})
+
+    path = "operations/impact?instance=erp-01&environment="
+    assert get(path + "PROD", "reader").status_code == 403
+    assert not get(path + "TEST").json()["paths"]
+    assert not get(path + "PROD&at=2026-01-01T00:00:00Z").json()["paths"]
+    assert get(path + "PROD&depth=1").json()["truncated"]
+    dependency = {
+        "provider": "crm-01",
+        "consumer": "erp-01",
+        "environment": "PROD",
+        "service": "test",
+        "process": "cyclic",
+        "fallback": "pause",
+        "evidence": "DOC-1",
+    }
+    assert post("operations/dependencies", "ops", dependency).status_code == 403
+    assert post("operations/dependencies", "architect", dependency).is_success
+    assert post("operations/dependencies", "architect", dependency).status_code == 409
+    assert (
+        post(
+            "operations/dependencies",
+            "architect",
+            {**dependency, "environment": "TEST"},
+        ).status_code
+        == 422
+    )
+    result = get(path + "PROD").json()
     assert not result["truncated"]
-    rows=sorted(result["paths"],key=lambda x:len(x["ids"]))
-    assert len(rows)==2
-    assert rows[-1]["path"]==["erp-01","cpq-01","crm-01"]
-    prod=get("health/instances?environment=PROD").json()
-    assert prod["placements"][0]["resource"]=="erp-db-01"
-    assert len(prod["effects"])==1 and prod["effects"][0]["consumer"]=="cpq-01"
-    proof={"service_id":rows[-1]["id"],"incident_id":prod["events"][0]["id"],"proof":"test"}
-    assert post("operations/effects","ops",proof).status_code==409
+    rows = sorted(result["paths"], key=lambda x: len(x["ids"]))
+    assert len(rows) == 2
+    assert rows[-1]["path"] == ["erp-01", "cpq-01", "crm-01"]
+    prod = get("health/instances?environment=PROD").json()
+    assert prod["placements"][0]["resource"] == "erp-db-01"
+    assert len(prod["effects"]) == 1 and prod["effects"][0]["consumer"] == "cpq-01"
+    proof = {
+        "service_id": rows[-1]["id"],
+        "incident_id": prod["events"][0]["id"],
+        "proof": "test",
+    }
+    assert post("operations/effects", "ops", proof).status_code == 409

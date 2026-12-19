@@ -78,3 +78,42 @@ def test_model_protocol(monkeypatch):
 
     monkeypatch.setattr(httpx, "post", reply)
     assert choose("analyst", "Что зависит от Price?") == ("trace_field", "Price")
+
+
+def test_scoped_model_output(monkeypatch):
+    import json
+
+    import httpx
+
+    from apps.api.assistant import choose
+
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    monkeypatch.setenv("LLM_FORMAT", "json")
+    monkeypatch.setenv("LLM_URL", "http://localhost:18087/v1")
+    monkeypatch.setenv("LLM_MODEL", "mock")
+    output = {"tool": "trace_field", "query": "PartNumber"}
+
+    def reply(url, **kwargs):
+        options = kwargs["json"]["response_format"]["json_schema"]["schema"][
+            "properties"
+        ]
+        assert options["query"]["enum"] == ["PartNumber"]
+        assert "propose_change" not in options["tool"]["enum"]
+        assert "license_review" not in options["tool"]["enum"]
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": json.dumps(output)}}]},
+        )
+
+    monkeypatch.setattr(httpx, "post", reply)
+    q = "Откуда пришёл PartNumber?"
+    assert choose("analyst", q) == ("trace_field", "PartNumber")
+    output["query"] = "Price"
+    with pytest.raises(ValueError):
+        choose("analyst", q)
+    output.update(tool="propose_change", query="PartNumber")
+    with pytest.raises(ValueError):
+        choose("analyst", q)
+    with tx() as c:
+        assert execute(c, "director", "license_review", "unknown")["facts"] == []
