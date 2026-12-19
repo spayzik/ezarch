@@ -1,0 +1,21 @@
+{
+  "uid": "ezarch-local",
+  "title": "EzArch · проверка доступности",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {"from": "now-30m", "to": "now"},
+  "templating": {"list": [
+    {"name":"instance","label":"Экземпляр","type":"textbox","query":"telemetry-demo","current":{"value":"telemetry-demo","text":"telemetry-demo"}},
+    {"name":"environment","label":"Окружение","type":"textbox","query":"TEST","current":{"value":"TEST","text":"TEST"}}
+  ]},
+  "panels": [{
+    "id": 1,
+    "type": "timeseries",
+    "title": "Доступность источника",
+    "description": "Стенд Prometheus проверяет собственный endpoint. 1 — сбор доступен, 0 — ошибка сбора.",
+    "gridPos": {"x":0,"y":0,"w":24,"h":10},
+    "datasource": {"type":"prometheus","uid":"ezarch-local"},
+    "targets": [{"refId":"A","expr":"up{instance=\"$instance\",environment=\"$environment\"}","legendFormat":"{{instance}} · {{environment}}"}]
+  }]
+}
