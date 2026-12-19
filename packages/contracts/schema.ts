@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/graph/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Group Flows */
+        get: operations["group_flows_api_v1_graph_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/graph/neighbors": {
         parameters: {
             query?: never;
@@ -201,6 +218,23 @@ export interface paths {
         };
         /** Path */
         get: operations["path_api_v1_graph_path_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/graph/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Route */
+        get: operations["route_api_v1_graph_route_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1046,11 +1080,50 @@ export interface operations {
             };
         };
     };
+    group_flows_api_v1_graph_groups_get: {
+        parameters: {
+            query: {
+                system: string;
+                group: string;
+                groupBy?: "neighbor" | "domain" | "interface";
+                environment?: string;
+                cursor?: string;
+            };
+            header: {
+                "x-demo": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     neighbors_api_v1_graph_neighbors_get: {
         parameters: {
             query: {
                 system: string;
                 environment?: string;
+                groupBy?: "neighbor" | "domain" | "interface";
+                offset?: number;
             };
             header: {
                 "x-demo": string;
@@ -1085,6 +1158,39 @@ export interface operations {
             query: {
                 interaction: string;
                 environment?: string;
+            };
+            header: {
+                "x-demo": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    route_api_v1_graph_route_get: {
+        parameters: {
+            query: {
+                flow: string;
             };
             header: {
                 "x-demo": string;

@@ -442,3 +442,14 @@ header select {
 .versions button {
   margin: 0 6px 6px 0;
 }
+.group {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: left;
+}
+.react-flow__node-default {
+  border: 1px solid #98b3dc;
+  border-radius: 8px;
+  background: white;
+}

@@ -730,6 +730,96 @@
         "summary": "Flows"
       }
     },
+    "/api/v1/graph/groups": {
+      "get": {
+        "operationId": "group_flows_api_v1_graph_groups_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "system",
+            "required": true,
+            "schema": {
+              "title": "System",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "title": "Group",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": false,
+            "schema": {
+              "default": "neighbor",
+              "enum": [
+                "neighbor",
+                "domain",
+                "interface"
+              ],
+              "title": "Groupby",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "default": "PROD",
+              "title": "Environment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Group Flows"
+      }
+    },
     "/api/v1/graph/neighbors": {
       "get": {
         "operationId": "neighbors_api_v1_graph_neighbors_get",
@@ -751,6 +841,32 @@
               "default": "PROD",
               "title": "Environment",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": false,
+            "schema": {
+              "default": "neighbor",
+              "enum": [
+                "neighbor",
+                "domain",
+                "interface"
+              ],
+              "title": "Groupby",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           },
           {
@@ -840,6 +956,52 @@
           }
         },
         "summary": "Path"
+      }
+    },
+    "/api/v1/graph/route": {
+      "get": {
+        "operationId": "route_api_v1_graph_route_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Route"
       }
     },
     "/api/v1/health/instances": {

@@ -56,9 +56,9 @@ def visible(user, k):
         return k
     sales = "select * from systems where data->>'domain'='Продажи'"
     if k == "systems":
-        return f"({sales}) visible_systems"
+        return f"({sales})"
     return f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
-    join ({sales}) b on b.id=f.receiver) visible_flows"""
+    join ({sales}) b on b.id=f.receiver)"""
 
 
 def catalog(c, user):

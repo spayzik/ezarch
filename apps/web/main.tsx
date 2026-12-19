@@ -1,3 +1,4 @@
+import Neighborhood from "./Neighborhood";
 import JobHistory from "./JobHistory";
 import Versions from "./Versions";
 import type { components } from "../../packages/contracts/schema";
@@ -45,6 +46,7 @@ import "./style.css";
 type Row = Record<string, string>;
 type Items = [string, Row][];
 type State = {
+  hub?: string;
   org: { name: string; domain: string; rev: number };
   systems: Row[];
   flows: Row[];
@@ -142,6 +144,25 @@ function App() {
     [small, toggle] = useState(false);
   const { pathname, search: params } = useLocation(),
     nav = useNavigate();
+  const selected = new URLSearchParams(params).get("flow");
+  const [route, showRoute] = useState<{
+    key: string;
+    systems: Row[];
+    flows: Row[];
+    truncated: boolean;
+  }>();
+  useEffect(() => {
+    let live = true;
+    if (s?.hub && selected)
+      api("graph/route?" + new URLSearchParams({ flow: selected })).then(
+        (x) => {
+          if (live) showRoute({ ...x, key: selected });
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [selected, s?.hub]);
   useEffect(() => {
     window.onunhandledrejection = (e) => fail(e.reason.message);
     api("state").then(set);
@@ -247,13 +268,15 @@ function App() {
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Activity]);
   links.push(["assistant", "AI-архитектор", Sparkles]);
-  const { systems, flows, fields, mapping } = s;
+  const { fields, mapping } = s;
+  const { systems, flows } =
+    s.hub && selected && route?.key === selected ? route : s;
   const cameraKey = role + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
   const name = (i: string) => find(systems, i)?.name || i;
-  const selected = new URLSearchParams(params).get("flow");
+
   const active = find(flows, selected || "F-A4") || flows[0];
   const path = flows.filter(
     (f) => f.interaction_id === (id || active?.interaction_id),
@@ -709,10 +732,16 @@ function App() {
             ))}
           </section>
         )}
-        {page === "map" && active ? (
+        {page === "map" && s.hub && !selected ? (
+          <Neighborhood hub={s.hub} />
+        ) : s.hub && selected && route?.key !== selected ? (
+          <article>Загрузка маршрута…</article>
+        ) : page === "map" && active ? (
           <>
             <header>
+              {s.hub && <Link to="/map">К группам</Link>}
               <h2>{active.interaction_name}</h2>
+              {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
               <button onClick={() => display(!canvas)}>
                 {canvas ? "Список" : "Карта"}
               </button>

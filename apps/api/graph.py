@@ -2,19 +2,6 @@ from .core import columns, require, roles, visible
 
 
 def register(api, User, DB):
-    @api.get("/graph/neighbors")
-    def neighbors(system: str, environment: str = "PROD", user=User, c=DB):
-        rows = c.execute(
-            f"""
-    with edges as (
-     select sender=%s outbound,case when sender=%s then receiver else sender end neighbor
-     from {visible(user, "flows")} where (sender=%s or receiver=%s) and data->>'environment'=%s)
-    select neighbor,count(*) filter(where outbound) outgoing,count(*) filter(where not outbound) incoming
-    from edges group by neighbor order by count(*) desc,neighbor limit 80""",
-            (system, system, system, system, environment),
-        ).fetchall()
-        return {"neighbors": rows[:79], "truncated": len(rows) > 79}
-
     @api.get("/graph/path")
     def path(interaction: str, environment: str = "PROD", user=User, c=DB):
         rows = c.execute(

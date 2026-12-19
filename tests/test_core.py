@@ -123,3 +123,31 @@ def test_domain_scope():
     with tx() as c:
         assert not execute(c, role, "search_catalog", "ERP")["facts"]
         assert not execute(c, role, "describe_flow", "A2")["facts"]
+
+
+def test_group_drilldown():
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+
+    def get(path, role="analyst"):
+        return client.get("/api/v1/graph/" + path, headers={"X-Demo": role})
+
+    rows = get("neighbors?system=ERP&groupBy=domain").json()["neighbors"]
+    group = next(x for x in rows if x["neighbor"] == "Интеграции")
+    assert group["incoming"] == group["outgoing"] == 1
+    assert (
+        len(get("groups?system=ERP&groupBy=domain&group=Интеграции").json()["rows"])
+        == 2
+    )
+    assert (
+        get("groups?system=ERP&groupBy=domain&group=Интеграции", "sales_reader").json()[
+            "rows"
+        ]
+        == []
+    )
+    assert get("route?flow=F-A4", "sales_reader").status_code == 404
+    assert [r["local_code"] for r in get("route?flow=F-A4").json()["flows"]] == [
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+    ]

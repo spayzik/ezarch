@@ -5,7 +5,16 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import assistant, contracts, discovery, graph, jobs, monitoring, portfolio
+from . import (
+    assistant,
+    contracts,
+    discovery,
+    graph,
+    jobs,
+    monitoring,
+    portfolio,
+    topology,
+)
 from .core import (
     Jsonb,
     advance,
@@ -17,6 +26,7 @@ from .core import (
     require,
     roles,
     tx,
+    visible,
 )
 
 if os.getenv("EZ_DEMO") != "1":
@@ -90,6 +100,12 @@ def setup(body: Setup, user=User, c=DB):
 @api.get("/state")
 def state(user=User, c=DB):
     data = catalog(c, user)
+    large = len(data["systems"]) > 80 or len(data["flows"]) >= 150
+    if large:
+        hub = c.execute(
+            f"""select id from (select sender id from {visible(user, "flows")} union all select receiver from {visible(user, "flows")}) t group by id order by count(*) desc,id limit 1"""
+        ).fetchone()
+        data["hub"] = hub["id"] if hub else data["systems"][0]["external_id"]
     admin = user in roles[1:5]
     if not admin:
         data.update(fields=[], mapping=[])
@@ -202,6 +218,7 @@ def apply(
     return answer
 
 
+topology.register(api, User, DB)
 graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)
