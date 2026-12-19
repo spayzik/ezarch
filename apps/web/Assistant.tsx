@@ -20,6 +20,9 @@ const names: Record<string, string> = {
 };
 type Result = {
   revision: number;
+  historical?: boolean;
+  period?: number;
+  environment?: string;
   facts: [string, string][];
   gap: string;
   tool?: string;
@@ -35,6 +38,9 @@ export default function Assistant({
   embedded?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const locationParams = new URLSearchParams(location.search);
+  const [unavailable, fail] = useState(false);
+  const [attempt, retry] = useState(0);
   const [config, set] = useState<{
       tools: string[];
       configured: boolean;
@@ -44,13 +50,44 @@ export default function Assistant({
     [answer, show] = useState<Result>(),
     [busy, wait] = useState(false);
   useEffect(() => {
-    api("assistant").then(set);
-  }, []);
+    let active = true;
+    api("assistant").then(
+      (value) => {
+        if (active) set(value);
+      },
+      () => {
+        if (active) fail(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  function prepare(key: string, value: string) {
+    const fields = form.current!.elements;
+    (fields.namedItem("tool") as HTMLSelectElement).value = key;
+    const input = fields.namedItem("query") as HTMLInputElement;
+    input.value = value;
+    show(undefined);
+    input.focus();
+  }
   return (
     <>
       {!embedded && <h1>AI-архитектор</h1>}
       {context && <p className="context">Контекст · {context}</p>}
-      {!config && <Feedback kind="loading" text="Загрузка инструментов…" />}
+      {unavailable && (
+        <Feedback
+          kind="error"
+          text="Инструменты недоступны"
+          retry={() => {
+            fail(false);
+            retry(attempt + 1);
+          }}
+        />
+      )}
+      {!unavailable && !config && (
+        <Feedback kind="loading" text="Загрузка инструментов…" />
+      )}
       {config && (
         <>
           <p>
@@ -61,6 +98,8 @@ export default function Assistant({
           <form
             ref={form}
             className="ask"
+            aria-busy={busy}
+            onChange={() => show(undefined)}
             onSubmit={async (e) => {
               e.preventDefault();
               const body = Object.fromEntries(
@@ -85,6 +124,7 @@ export default function Assistant({
                 if (body.tool !== "propose_change") track(j.id);
                 for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
+                  if (!form.current) return;
                   const d = await api("jobs/" + j.id);
                   if (d.result) {
                     show(d.result);
@@ -106,6 +146,7 @@ export default function Assistant({
             }}
           >
             <select
+              disabled={busy}
               aria-label="Инструмент"
               name="tool"
               defaultValue={config.tools.includes(tool) ? tool : undefined}
@@ -121,48 +162,54 @@ export default function Assistant({
               Система, шаг, поле или вопрос
               <input
                 name="query"
+                disabled={busy}
                 defaultValue={context}
                 placeholder="ERP, A2, Price, PROD…"
                 maxLength={160}
                 required
               />
             </label>
-            {!embedded && (
-              <>
+            <>
+              <label>
+                Окружение
+                <select
+                  disabled={busy}
+                  name="environment"
+                  defaultValue={locationParams.get("env") || ""}
+                >
+                  <option value="">Из запроса</option>
+                  <option>PROD</option>
+                  <option>TEST</option>
+                  <option>DEV</option>
+                </select>
+              </label>
+              {config.tools.includes("calculate_tco") && (
                 <label>
-                  Окружение
-                  <select name="environment">
-                    <option value="">Из запроса</option>
-                    <option>PROD</option>
-                    <option>TEST</option>
-                    <option>DEV</option>
-                  </select>
+                  Год расходов
+                  <input
+                    name="period"
+                    disabled={busy}
+                    type="number"
+                    min="2000"
+                    max="2099"
+                    defaultValue={locationParams.get("period") || "2026"}
+                  />
                 </label>
-                {config.tools.includes("calculate_tco") && (
-                  <label>
-                    Год расходов
-                    <input
-                      name="period"
-                      type="number"
-                      min="2000"
-                      max="2099"
-                      defaultValue="2026"
-                    />
-                  </label>
-                )}
-                {config.tools.includes("trace_field") && (
-                  <label>
-                    Ревизия пути
-                    <input
-                      name="revision"
-                      type="number"
-                      min="1"
-                      placeholder="Текущая"
-                    />
-                  </label>
-                )}
-              </>
-            )}
+              )}
+              {config.tools.includes("trace_field") && (
+                <label>
+                  Ревизия пути
+                  <input
+                    name="revision"
+                    disabled={busy}
+                    defaultValue={locationParams.get("revision") || ""}
+                    type="number"
+                    min="1"
+                    placeholder="Текущая"
+                  />
+                </label>
+              )}
+            </>
             <button disabled={busy} className="primary">
               {busy ? "Проверяю…" : "Выполнить"}
             </button>
@@ -195,16 +242,7 @@ export default function Assistant({
                     key={key}
                     type="button"
                     disabled={busy}
-                    onClick={() => {
-                      const fields = form.current!.elements;
-                      (fields.namedItem("tool") as HTMLSelectElement).value =
-                        key;
-                      const input = fields.namedItem(
-                        "query",
-                      ) as HTMLInputElement;
-                      input.value = q;
-                      input.focus();
-                    }}
+                    onClick={() => prepare(key, q)}
                   >
                     {names[key]} · {q}
                   </button>
@@ -217,17 +255,55 @@ export default function Assistant({
         (answer.error ? (
           <Feedback kind="error" text={answer.error} />
         ) : (
-          <section className="answer">
-            <h2>
-              {names[answer.tool || ""]} · Ревизия {answer.revision}
-            </h2>
-            {!!answer.facts.length && <h3>Источники</h3>}
+          <section className="answer" aria-live="polite">
+            <h2>{names[answer.tool || ""]}</h2>
+            <p className="context">
+              {answer.historical ? "Снимок контракта" : "Реестр"} · ревизия{" "}
+              {answer.revision}
+              {answer.environment && " · " + answer.environment}
+              {answer.period && " · " + answer.period + " г."}
+            </p>
+            {answer.facts.length ? (
+              <h3>Источники</h3>
+            ) : (
+              <h3>Нет подтверждённых данных</h3>
+            )}
             {answer.facts.map(([fact, url], i) => (
-              <Link to={url} key={i}>
-                {fact} <ArrowUpRight aria-hidden="true" />
+              <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
+                {fact} <br />
+                {url.startsWith("/contracts?")
+                  ? "Показать путь"
+                  : answer.period
+                    ? "Открыть затраты"
+                    : "Открыть источник"}{" "}
+                <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
             <p>{answer.gap}</p>
+            {!answer.historical &&
+              answer.tool !== "propose_change" &&
+              config?.tools.includes("propose_change") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    prepare(
+                      "propose_change",
+                      "Проверить в ревизии " +
+                        answer.revision +
+                        " · " +
+                        String(
+                          (
+                            form.current!.elements.namedItem(
+                              "query",
+                            ) as HTMLInputElement
+                          ).value,
+                        ).slice(0, 100),
+                    )
+                  }
+                >
+                  Создать предложение
+                </button>
+              )}
           </section>
         ))}
     </>
