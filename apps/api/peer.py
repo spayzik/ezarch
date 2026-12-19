@@ -1,8 +1,8 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .core import event, require, who
+from .core import draft, event, require, who
 
 
 class Decision(BaseModel):
@@ -11,7 +11,26 @@ class Decision(BaseModel):
     note: str = Field(min_length=1, max_length=512)
 
 
+Text = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    external_id: Text
+    interaction_id: Text
+    interaction_name: Text
+    local_code: Text
+    label: Text
+    format: Text
+    transport: Text
+    owner_group: Text
+    role: Literal["event", "request", "response"]
+    reply_to: str = Field(default="", max_length=128)
+
+
 def endpoint(item):
+    if "participants" in item:
+        return tuple(x["id"] for x in item["participants"])
     if "survey" in item:
         return item["survey"]["external_id"], item["survey"]["peer"]
     route = item.get("route", {})
@@ -22,9 +41,9 @@ def register(api, User, DB):
     @api.get("/peer-reviews")
     def list_requests(user=User, c=DB):
         require(user in ("analyst", "architect", "receiver"))
-        sql = """select p.id,p.evidence,p.environment,r.requested,r.decision,r.note,r.answered
+        sql = """select p.id,p.evidence,p.environment,p.change_id,r.requested,r.decision,r.note,r.answered
             from proposals p left join peer_reviews r on p.id=r.proposal
-            where (p.evidence ? 'survey' or p.evidence ? 'route') and p.status<>'reject' """
+            where (p.evidence ? 'participants' or p.evidence ? 'survey' or p.evidence ? 'route') and p.status<>'reject' """
         args = ()
         if user == "receiver":
             sql += "and r.recipient=%s "
@@ -36,7 +55,18 @@ def register(api, User, DB):
             a, b = endpoint(evidence)
             if a and b:
                 paths.append(
-                    {**row, "sender": a, "peer": b, "description": evidence["title"]}
+                    {
+                        **row,
+                        "sender": a,
+                        "peer": b,
+                        "description": evidence["title"],
+                        "matched": not row["change_id"]
+                        and bool(evidence.get("participants"))
+                        and all(
+                            e["reason"] in ("ID", "алиас")
+                            for e in evidence["participants"]
+                        ),
+                    }
                 )
         recipients = []
         if user == "analyst":
@@ -52,6 +82,72 @@ def register(api, User, DB):
                     {"id": "receiver", "display_name": "Получатель", "team": "Демо"}
                 ]
         return {"paths": paths, "recipients": recipients}
+
+    @api.post("/peer-reviews/{id}/draft")
+    def propose(id: int, body: Message, user=User, c=DB):
+        require(user == "analyst")
+        rev = c.execute("select rev from org for update").fetchone()["rev"]
+        row = c.execute(
+            """select p.evidence,p.environment from proposals p
+           join peer_reviews r on p.id=r.proposal where p.id=%s and r.decision='confirm'
+           and p.status in ('sent','pending') for update of p""",
+            (id,),
+        ).fetchone()
+        require(row, "Нужна подтверждённая заявка", 409)
+        ends = row["evidence"].get("participants", [])
+        require(
+            len(ends) == 2 and all(x["reason"] in ("ID", "алиас") for x in ends),
+            "Нужно сопоставление участников",
+            409,
+        )
+        sender, receiver = endpoint(row["evidence"])
+        require(
+            not c.execute(
+                """select 1 from flows where id=%s or (data->>'interaction_id'=%s and
+            data->>'local_code'=%s and data->>'environment'=%s)""",
+                (
+                    body.external_id,
+                    body.interaction_id,
+                    body.local_code,
+                    row["environment"],
+                ),
+            ).fetchone(),
+            "Поток или шаг уже существует",
+            409,
+        )
+        require(
+            (body.role == "response") == bool(body.reply_to),
+            "Укажите запрос только для ответа",
+            422,
+        )
+        if body.reply_to:
+            require(
+                c.execute(
+                    """select 1 from flows where id=%s and sender=%s and receiver=%s
+               and data->>'environment'=%s and data->>'interaction_id'=%s and data->>'role'='request'""",
+                    (
+                        body.reply_to,
+                        receiver,
+                        sender,
+                        row["environment"],
+                        body.interaction_id,
+                    ),
+                ).fetchone(),
+                "Нет встречного запроса",
+                422,
+            )
+        flow = dict(
+            body.model_dump(),
+            sender=sender,
+            receiver=receiver,
+            environment=row["environment"],
+        )
+        change = draft(c, user, [["flows", flow]], rev)
+        c.execute(
+            "update proposals set status='draft',change_id=%s,actor=%s where id=%s",
+            (change["id"], who(user), id),
+        )
+        return change
 
     @api.post("/peer-reviews/{id}/request")
     def request(id: int, recipient: str, user=User, c=DB):

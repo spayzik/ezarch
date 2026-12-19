@@ -124,3 +124,27 @@ def register(api, User, DB):
                 },
             )
         return result
+
+
+def preview_actual(c, name, doc):
+    """Project only allowed columns. A feed cannot supply an approval checksum."""
+    data = LedgerFile(
+        period=doc["period"],
+        filename=name + ".csv",
+        content=doc["content"],
+        delimiter=doc.get("delimiter", ","),
+        kind="actual",
+    )
+    records = parse_ledger(data)
+    require(
+        Decimal(str(doc["total"])) == sum(records.values()),
+        "Не совпала контрольная сумма факта",
+        422,
+    )
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["external_id", f"actual_rub_{data.period}"])
+    writer.writerows(records.items())
+    data.delimiter = ","
+    data.content = out.getvalue()
+    return {"input": data.model_dump(), "preview": reconcile(c, data)}

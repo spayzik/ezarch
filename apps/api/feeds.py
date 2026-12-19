@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from datetime import datetime
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -24,7 +25,7 @@ from .jobs import enqueue
 class Feed(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,48}$")
-    kind: Literal["calls", "routes", "openapi", "directory", "survey"]
+    kind: Literal["calls", "routes", "openapi", "directory", "survey", "actual"]
     environment: Literal["PROD", "TEST", "DEV"]
     url: str
     seconds: int = Field(default=3600, ge=30, le=604800)
@@ -54,6 +55,8 @@ class Feed(BaseModel):
         return f"poll/{self.kind}/{self.environment}/{self.name}"
 
     def allowed(self, user):
+        if self.kind == "actual":
+            return user == "finance"
         return (
             user == "security"
             if self.kind == "directory"
@@ -71,7 +74,7 @@ def feeds():
     return []
 
 
-def schedule(c, feed, manual=False):
+def schedule(c, feed, manual=False, check=False):
     if not c.execute(
         "select pg_try_advisory_xact_lock(hashtext(%s)) ok", (feed.actor,)
     ).fetchone()["ok"]:
@@ -86,7 +89,7 @@ def schedule(c, feed, manual=False):
         or (not manual and last["recent"])
     ):
         return None
-    return enqueue(c, feed.actor, "poll", {}, None)
+    return enqueue(c, feed.actor, "poll", {"check": check}, None)
 
 
 def tick():
@@ -132,6 +135,9 @@ def fetch(feed):
         "Неполное чтение или неверная среда",
         422,
     )
+    require(
+        datetime.fromisoformat(doc["observed_at"]).tzinfo, "Укажите часовой пояс", 422
+    )
     doc["source"] = feed.name
     return doc
 
@@ -149,6 +155,24 @@ def process(job):
             "Опрос завершён",
             409,
         )
+        if job["payload"].get("check"):
+            return {"checked": True}
+        previous = c.execute(
+            """select result->>'observed' stamp from jobs where actor=%s and kind='poll'
+          and status='done' and result ? 'observed' order by id desc limit 1""",
+            (feed.actor,),
+        ).fetchone()
+        require(
+            not previous
+            or datetime.fromisoformat(previous["stamp"])
+            <= datetime.fromisoformat(doc["observed_at"]),
+            "Снимок старше последнего успешного",
+            409,
+        )
+        if feed.kind == "actual":
+            from .finance_import import preview_actual
+
+            return {**preview_actual(c, feed.name, doc), "observed": doc["observed_at"]}
         return {"created": sync(c, feed.kind, doc), "observed": doc["observed_at"]}
 
 
@@ -164,7 +188,7 @@ def register(api, User, DB):
 
     @api.get("/feeds")
     def history(user=User, c=DB):
-        require(user in ("security", "analyst", "architect"))
+        require(user in ("security", "analyst", "architect", "finance"))
         result = []
         for feed in feeds():
             if not feed.allowed(user):
@@ -175,7 +199,7 @@ def register(api, User, DB):
                 (feed.actor,),
             ).fetchall()
             last = c.execute(
-                "select max(finished) t from jobs where kind='poll' and actor=%s and status='done'",
+                "select max(finished) t from jobs where kind='poll' and actor=%s and status='done' and not result ? 'checked'",
                 (feed.actor,),
             ).fetchone()
             result.append(
@@ -188,10 +212,14 @@ def register(api, User, DB):
         return result
 
     @api.post("/feeds/{name}")
-    def poll(name: str, user=User, c=DB):
+    def poll(name: str, check: bool = False, user=User, c=DB):
         feed = next((x for x in feeds() if x.name == name and x.allowed(user)), None)
-        require(feed and user in ("security", "analyst"), "Источник недоступен", 403)
-        job = schedule(c, feed, True)
+        require(
+            feed and user in ("security", "analyst", "finance"),
+            "Источник недоступен",
+            403,
+        )
+        job = schedule(c, feed, True, check)
         require(job, "Уже выполняется", 409)
         event(c, user, "poll", job)
         return job

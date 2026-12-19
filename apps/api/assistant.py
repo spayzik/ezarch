@@ -422,7 +422,13 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
             ]
         ]
         gap = "Требуется проверка аналитиком"
-    return {"revision": rev, "facts": facts, "gap": gap, "tool": tool}
+    return {
+        "revision": rev,
+        "facts": facts,
+        "gap": gap,
+        "tool": tool,
+        "scope": str(user),
+    }
 
 
 def run(user, data):

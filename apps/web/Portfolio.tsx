@@ -1,3 +1,4 @@
+import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
 import { Link } from "react-router-dom";
@@ -169,6 +170,7 @@ export default function Portfolio() {
         </div>
       </section>
       <div className="toolbar">
+        {role === "finance" && <Feeds onApplied={() => refresh(tick + 1)} />}
         <Sheet title="План и факт за два года">
           <p>
             Покрытие по системам · {rows.length} всего. Выберите сумму для

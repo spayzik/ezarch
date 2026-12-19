@@ -37,3 +37,49 @@ def test_independent_plan_and_actual_import():
     preview = run(actual).json()
     assert run({**actual, "expected": preview["checksum"]}).is_success
     assert run({**actual, "content": actual["content"] + "\nCRM;1"}).status_code == 422
+
+
+def test_scheduled_actual_is_preview_only(monkeypatch):
+    import json
+    from apps.api import feeds, worker
+    from apps.api.core import tx
+
+    post("setup", data={"name": "Test", "domain": "D", "demo": True})
+    monkeypatch.setenv(
+        "EZ_FEEDS",
+        json.dumps(
+            [
+                dict(
+                    kind="actual",
+                    name="ledger",
+                    environment="PROD",
+                    url="https://example.invalid/export",
+                )
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        feeds,
+        "fetch",
+        lambda feed: dict(
+            observed_at="2026-01-01T10:00:00Z",
+            period=2026,
+            total="19.30",
+            content="external_id,actual_rub_2026,private\nERP,19.30,ignored",
+            expected="untrusted",
+        ),
+    )
+    feeds.tick()
+    assert worker.work()
+
+    def history(role):
+        return client.get("/api/v1/feeds", headers={"X-Demo": role}).json()
+
+    assert history("analyst") == [] and post("feeds/ledger").status_code == 403
+    job = history("finance")[0]["history"][0]["result"]
+    assert job["preview"]["sum"] == "19.30" and "ignored" not in str(job)
+    with tx() as c:
+        assert not c.execute("select 1 from costs where kind='actual'").fetchone()
+    data = {**job["input"], "expected": job["preview"]["checksum"]}
+    assert post("costs/import", "finance", data).is_success
+    assert post("costs/import", "finance", data).json()["changes"] == []

@@ -854,74 +854,6 @@
         "title": "LedgerFile",
         "type": "object"
       },
-      "Message": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "enum": [
-              "systems",
-              "flows",
-              "fields",
-              "contracts"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "mention": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mention"
-          },
-          "reply": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reply"
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
-          },
-          "target": {
-            "maxLength": 250,
-            "minLength": 1,
-            "title": "Target",
-            "type": "string"
-          },
-          "text": {
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "target",
-          "text"
-        ],
-        "title": "Message",
-        "type": "object"
-      },
       "Person": {
         "additionalProperties": false,
         "properties": {
@@ -1337,6 +1269,74 @@
         "title": "Viewport",
         "type": "object"
       },
+      "apps__api__comments__Message": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "systems",
+              "flows",
+              "fields",
+              "contracts"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mention": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "target": {
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "text"
+        ],
+        "title": "Message",
+        "type": "object"
+      },
       "apps__api__licenses__Proof": {
         "additionalProperties": false,
         "properties": {
@@ -1404,6 +1404,87 @@
           "proof"
         ],
         "title": "Proof",
+        "type": "object"
+      },
+      "apps__api__peer__Message": {
+        "additionalProperties": false,
+        "properties": {
+          "external_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "External Id",
+            "type": "string"
+          },
+          "format": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Format",
+            "type": "string"
+          },
+          "interaction_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Interaction Id",
+            "type": "string"
+          },
+          "interaction_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Interaction Name",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "local_code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Local Code",
+            "type": "string"
+          },
+          "owner_group": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Owner Group",
+            "type": "string"
+          },
+          "reply_to": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Reply To",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "event",
+              "request",
+              "response"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "transport": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Transport",
+            "type": "string"
+          }
+        },
+        "required": [
+          "external_id",
+          "interaction_id",
+          "interaction_name",
+          "local_code",
+          "label",
+          "format",
+          "transport",
+          "owner_group",
+          "role"
+        ],
+        "title": "Message",
         "type": "object"
       }
     }
@@ -2447,7 +2528,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Message"
+                "$ref": "#/components/schemas/apps__api__comments__Message"
               }
             }
           },
@@ -3015,6 +3096,16 @@
               "title": "Name",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "check",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Check",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -3403,6 +3494,17 @@
               "default": "PROD",
               "title": "Environment",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           }
         ],
@@ -4938,6 +5040,63 @@
           }
         },
         "summary": "Reply"
+      }
+    },
+    "/api/v1/peer-reviews/{id}/draft": {
+      "post": {
+        "operationId": "propose_api_v1_peer_reviews__id__draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__peer__Message"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Propose"
       }
     },
     "/api/v1/peer-reviews/{id}/request": {

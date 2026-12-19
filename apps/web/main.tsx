@@ -1,3 +1,4 @@
+import FullMap from "./FullMap";
 import {
   DraftScope,
   Sheet,
@@ -1239,6 +1240,7 @@ function App() {
               <b>{currentLabel}</b>
             )}
             <div className="spacer" />
+            {page === "map" && <FullMap />}
             {session.demo && <span className="demoLabel">Демо</span>}
             {page !== "assistant" && (
               <Sheet

@@ -1,15 +1,23 @@
 import re
 
+from fastapi import Query
+
 from .core import columns, field_roles, require, roles, visible
 from .operations import service_evidence
 
 
 def register(api, User, DB):
     @api.get("/graph/path")
-    def path(interaction: str, environment: str = "PROD", user=User, c=DB):
+    def path(
+        interaction: str,
+        environment: str = "PROD",
+        offset: int = Query(0, ge=0),
+        user=User,
+        c=DB,
+    ):
         rows = c.execute(
-            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code' limit 151",
-            (interaction, environment),
+            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code',id limit 151 offset %s",
+            (interaction, environment, offset),
         ).fetchall()
         return {"steps": [r["data"] for r in rows[:150]], "truncated": len(rows) > 150}
 

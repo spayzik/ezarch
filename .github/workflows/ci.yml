@@ -48,6 +48,7 @@ jobs:
       - run: python scripts/acceptance.py
       - run: node tests/e2e/demo.mjs
       - run: node tests/e2e/workspace.mjs
+      - run: node tests/e2e/draft.mjs
       - run: node tests/e2e/versions.mjs
       - run: node tests/e2e/costs.mjs
       - run: node tests/e2e/access.mjs

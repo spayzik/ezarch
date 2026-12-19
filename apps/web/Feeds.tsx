@@ -14,7 +14,17 @@ type Feed = {
     created: string;
     status: string;
     attempt: number;
-    result?: { error?: string; created?: number };
+    result?: {
+      checked?: boolean;
+      input?: Record<string, unknown>;
+      preview?: {
+        sum: string;
+        checksum: string;
+        changes: { system: string; before: string | null; after: string }[];
+      };
+      error?: string;
+      created?: number;
+    };
   }[];
 };
 const states: Record<string, string> = {
@@ -25,7 +35,7 @@ const states: Record<string, string> = {
   done: "Готово",
   cancelled: "Отменено",
 };
-export function Feeds() {
+export function Feeds({ onApplied }: { onApplied?: () => void } = {}) {
   const [items, set] = useState<Feed[]>([]);
   const [error, warn] = useState("");
   const refresh = () => {
@@ -36,10 +46,12 @@ export function Feeds() {
   useEffect(refresh, []);
   return (
     <Sheet title="Опрос источников">
-      <p>
-        Для первичного наполнения загрузите реестр в разделе импорта или
-        запросите анкету владельца. Связи и поля требуют сверки.
-      </p>
+      {role === "analyst" && (
+        <p>
+          Для первичного наполнения загрузите реестр в разделе импорта или
+          запросите анкету владельца. Связи и поля требуют сверки.
+        </p>
+      )}
       {!items.length && (
         <p>
           Нет настроенных адресов. Администратор задаёт разрешённые источники
@@ -57,30 +69,68 @@ export function Feeds() {
             Интервал {f.seconds} с · Последний успех{" "}
             {f.success ? new Date(f.success).toLocaleString("ru") : "—"}
           </p>
-          {role === "analyst" && (
-            <button
-              onClick={async () => {
-                warn("");
-                try {
-                  await api("feeds/" + f.name, {});
-                  refresh();
-                } catch (e) {
-                  warn((e as Error).message);
-                }
-              }}
-            >
-              Опросить сейчас
-            </button>
-          )}
+          {role !== "architect" &&
+            [true, false].map((check) => (
+              <button
+                key={String(check)}
+                onClick={async () => {
+                  warn("");
+                  try {
+                    await api("feeds/" + f.name + "?check=" + check, {});
+                    refresh();
+                  } catch (e) {
+                    warn((e as Error).message);
+                  }
+                }}
+              >
+                {check ? "Проверить соединение" : "Опросить сейчас"}
+              </button>
+            ))}
           {f.history.map((j) => (
-            <p key={j.id}>
+            <div key={j.id}>
               {new Date(j.created).toLocaleString("ru")} · {states[j.status]} ·
               попытка {j.attempt}{" "}
               {j.result?.error ||
                 (j.result?.created != null
                   ? " · новых предложений " + j.result.created
                   : "")}
-            </p>
+              {j.result?.checked && " · Соединение проверено"}
+              {j.result?.preview && (
+                <section>
+                  <p>
+                    Факт · {String(j.result.input?.period)} ·{" "}
+                    {j.result.preview.sum} ₽ · изменений{" "}
+                    {j.result.preview.changes.length}
+                  </p>
+                  {j.result.preview.changes.map((x) => (
+                    <p key={x.system}>
+                      {x.system} · {x.before ?? "—"} → {x.after} ₽
+                    </p>
+                  ))}
+                  {j === f.history.find((x) => x.result?.preview) &&
+                    !!j.result.preview.changes.length && (
+                      <button
+                        onClick={async () => {
+                          try {
+                            await api("costs/import", {
+                              ...j.result?.input,
+                              expected: j.result?.preview?.checksum,
+                            });
+                            onApplied?.();
+                            warn(
+                              "Суммы сохранены. Повторите опрос для обновления сравнения.",
+                            );
+                          } catch (e) {
+                            warn((e as Error).message);
+                          }
+                        }}
+                      >
+                        Применить сверенный факт
+                      </button>
+                    )}
+                </section>
+              )}
+            </div>
           ))}
         </section>
       ))}

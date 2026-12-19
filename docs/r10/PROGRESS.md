@@ -21,3 +21,5 @@ R8 · DB_NAME=ezarch_test python -m pytest -q tests/test_feeds.py tests/test_dis
 R9 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_portfolio.py tests/test_finance_import.py 6 PASS. Потенциал 1 600 000 ₽ при разрешённом сокращении, 0 при запрете. Старые записи без флага сохраняют расчёт R6. Далее инструменты и проверки AI.
 
 R10 · npm run build, npm run lint, npm test (4), ruff check --isolated apps/api после исправления порядка импортов, DB_NAME=ezarch_test python -m pytest -q tests (57) PASS. Матрица tests/test_ai_matrix.py 31 запрос и 6 отказов. OpenAPI и schema.ts получены из локального Compose по CI. Далее пересъёмка интерфейса и завершение e2e.
+
+Интеграция · 59 PASS в DB_NAME=ezarch_test python -m pytest -q tests. После первой съёмки исправлены переполнение на 768, перенос направления, высота ячеек и шаги контракта на 390. Вторая съёмка для отчёта выполнена отдельно от изменяющего данные e2e. Восстановление R6 и цикл 023 → 025 → 023 → 025 на копии, diff 61 строки семи таблиц PASS. Предложение связи по двум HTTP-источникам и сверка факта включены в тесты. Далее прогоны Compose и GitHub.

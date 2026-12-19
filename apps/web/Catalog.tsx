@@ -94,9 +94,10 @@ export default function Catalog({
     if (id) next.set("row", id);
     else {
       next.delete("row");
-      document
-        .querySelector<HTMLButtonElement>(".rowSelect[aria-pressed=true]")
-        ?.focus();
+      const button = document.querySelector<HTMLButtonElement>(
+        ".rowSelect[aria-pressed=true]",
+      );
+      requestAnimationFrame(() => button?.focus());
     }
     change(next, { replace: true, preventScrollReset: true });
   };

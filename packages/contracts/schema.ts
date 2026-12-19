@@ -914,6 +914,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/peer-reviews/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose */
+        post: operations["propose_api_v1_peer_reviews__id__draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/peer-reviews/{id}/request": {
         parameters: {
             query?: never;
@@ -1632,24 +1649,6 @@ export interface components {
             /** Period */
             period: number;
         };
-        /** Message */
-        Message: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "systems" | "flows" | "fields" | "contracts";
-            /** Mention */
-            mention?: string | null;
-            /** Reply */
-            reply?: number | null;
-            /** Revision */
-            revision?: number | null;
-            /** Target */
-            target: string;
-            /** Text */
-            text: string;
-        };
         /** Person */
         Person: {
             /** Display Name */
@@ -1825,6 +1824,24 @@ export interface components {
             /** Zoom */
             zoom: number;
         };
+        /** Message */
+        apps__api__comments__Message: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "systems" | "flows" | "fields" | "contracts";
+            /** Mention */
+            mention?: string | null;
+            /** Reply */
+            reply?: number | null;
+            /** Revision */
+            revision?: number | null;
+            /** Target */
+            target: string;
+            /** Text */
+            text: string;
+        };
         /** Proof */
         apps__api__licenses__Proof: {
             /** Contract */
@@ -1844,6 +1861,35 @@ export interface components {
             proof: string;
             /** Service Id */
             service_id: number;
+        };
+        /** Message */
+        apps__api__peer__Message: {
+            /** External Id */
+            external_id: string;
+            /** Format */
+            format: string;
+            /** Interaction Id */
+            interaction_id: string;
+            /** Interaction Name */
+            interaction_name: string;
+            /** Label */
+            label: string;
+            /** Local Code */
+            local_code: string;
+            /** Owner Group */
+            owner_group: string;
+            /**
+             * Reply To
+             * @default
+             */
+            reply_to: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "event" | "request" | "response";
+            /** Transport */
+            transport: string;
         };
     };
     responses: never;
@@ -2578,7 +2624,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Message"];
+                "application/json": components["schemas"]["apps__api__comments__Message"];
             };
         };
         responses: {
@@ -3022,7 +3068,9 @@ export interface operations {
     };
     poll_api_v1_feeds__name__post: {
         parameters: {
-            query?: never;
+            query?: {
+                check?: boolean;
+            };
             header?: never;
             path: {
                 name: string;
@@ -3273,6 +3321,7 @@ export interface operations {
             query: {
                 interaction: string;
                 environment?: string;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -4401,6 +4450,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    propose_api_v1_peer_reviews__id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["apps__api__peer__Message"];
             };
         };
         responses: {

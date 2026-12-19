@@ -262,7 +262,10 @@ def job(id: int, user=User, c=DB):
     require(row, "Загрузка не найдена", 404)
     kind = row.pop("kind")
     if kind == "assistant" and row["status"] == "done":
-        require(row["result"].get("tool") in assistant.tools(user))
+        require(
+            row["result"].get("scope") == str(user)
+            and row["result"].get("tool") in assistant.tools(user)
+        )
     if kind == "import":
         require(user == "analyst")
     return row

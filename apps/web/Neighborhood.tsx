@@ -133,7 +133,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
                     target: incoming ? "center" : String(i),
                     type: incoming ? "straight" : "smoothstep",
                     label: (incoming ? "← " : "→ ") + count,
-                    markerEnd:marker,
+                    markerEnd: marker,
                   },
                 ];
               }),
