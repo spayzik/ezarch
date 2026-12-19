@@ -1,3 +1,4 @@
+import MapViews from "./MapViews";
 import { DocumentPage } from "./Documents";
 import Licenses from "./Licenses";
 import { session, role, identity, headers, logout } from "./auth";
@@ -974,6 +975,7 @@ function App() {
                     onNodeClick={(_, n) => nav("/systems/" + n.id)}
                     onEdgeClick={(_, e) => nav("/map?flow=" + e.id)}
                   >
+                    <MapViews flow={active.external_id} move={move} />
                     <Controls />
                     <Background gap={19} />
                   </ReactFlow>

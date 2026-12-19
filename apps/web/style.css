@@ -461,3 +461,29 @@ textarea {
   resize: vertical;
   min-width: 0;
 }
+.viewPanel {
+  text-align: right;
+}
+.viewPanel section {
+  width: min(310px, 62vw);
+  max-height: 45vh;
+  overflow: auto;
+  text-align: left;
+  box-shadow: 0 6px 24px #15203016;
+  padding: 14px;
+}
+.viewPanel small {
+  margin: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+.viewPanel .primary {
+  margin: 0;
+}
+.viewPanel .row {
+  padding: 10px 0;
+  justify-content: space-between;
+}
+.viewPanel button {
+  overflow-wrap: anywhere;
+}

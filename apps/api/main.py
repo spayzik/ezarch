@@ -22,6 +22,7 @@ from . import (
     scenarios,
     systems,
     topology,
+    views,
 )
 from .core import (
     Jsonb,
@@ -244,6 +245,7 @@ attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
 documents.register(api, User, DB)
+views.register(api, User, DB)
 app.include_router(api)
 
 

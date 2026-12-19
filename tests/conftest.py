@@ -13,5 +13,5 @@ def reset():
             "update audit_scope set domains=default,hidden=default,version=default"
         )
         c.execute(
-            "truncate org,documents,saving_proofs,schedules,review_tasks,attestations,aliases,directory,signatures,principals,web_sessions,incident_paths,allocations,expenses,job_log,contract_versions,outbox,instances,incident,costs,licenses,functions,scenarios,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
+            "truncate org,saved_views,documents,saving_proofs,schedules,review_tasks,attestations,aliases,directory,signatures,principals,web_sessions,incident_paths,allocations,expenses,job_log,contract_versions,outbox,instances,incident,costs,licenses,functions,scenarios,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
         )
