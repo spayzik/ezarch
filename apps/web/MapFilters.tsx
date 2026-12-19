@@ -41,7 +41,11 @@ export default function MapFilters({
     <div
       className="mapFilters"
       onKeyDown={(e) => {
-        if (e.key === "Escape") toggle(false);
+        if (open && e.key === "Escape") {
+          e.stopPropagation();
+          toggle(false);
+          e.currentTarget.querySelector("button")?.focus();
+        }
       }}
     >
       <button

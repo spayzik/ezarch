@@ -1770,3 +1770,123 @@ main > header:not(.topbar) {
     scroll-margin-top: 65px;
   }
 }
+.editGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.editGrid label {
+  margin: 0;
+  min-width: 0;
+}
+.proposalPath {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 740px;
+}
+.proposalPath b {
+  background: #f9fbfe;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+.proposalPath span {
+  flex: 1;
+  text-align: right;
+  font-size: 22px;
+  color: #945000;
+  border-bottom: 2px dashed #bb8537;
+  line-height: 0;
+  padding-bottom: 1px;
+}
+.groups a {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.list button,
+.inspector .flat,
+.groups .group,
+[role="tab"] {
+  margin-inline: 0;
+}
+.inspector .entityIcon {
+  margin-right: 8px;
+}
+.route-map article > section:has(.proposalPath) {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+}
+.issues {
+  overflow: auto;
+}
+.cellValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.registry .entityIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+.registry .entityIcon svg {
+  width: 15px;
+  height: 15px;
+}
+.registry button:focus-visible {
+  outline-offset: -2px;
+}
+.signedIn {
+  display: grid;
+  gap: 12px;
+}
+aside:not(:has(.profile)) footer button {
+  padding-inline: 1px;
+  font-size: 12px;
+}
+@media (min-width: 801px) and (max-height: 790px) {
+  .canvas .inspector {
+    padding: 16px 18px;
+  }
+  .inspector :is(h2, h3, dl, .primary) {
+    margin-block: 10px;
+  }
+  .inspector dl {
+    row-gap: 8px;
+  }
+  .inspector .mapping a {
+    padding: 8px;
+  }
+  .inspector [role="tab"] {
+    padding-block: 8px;
+  }
+}
+@media (max-width: 800px) {
+  .flowChain {
+    scroll-snap-type: x proximity;
+  }
+  .flowChain a {
+    scroll-snap-align: center;
+  }
+  .inspector .mapping a,
+  .list button {
+    min-height: 40px;
+  }
+  .mapFilters > button,
+  .observationLink {
+    min-height: 36px;
+    min-width: 30px;
+    justify-content: center;
+  }
+  .route-map .topbar {
+    z-index: 9;
+  }
+  .rowInspector {
+    max-height: none;
+  }
+}

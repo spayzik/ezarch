@@ -78,7 +78,11 @@ try {
   await page.keyboard.press("ArrowRight");
   await page.getByRole("link", { name: "Price", exact: true }).click();
   await page.getByRole("heading", { name: "Price", exact: true }).waitFor();
-  await page.getByText("На карте ↗", { exact: true }).click();
+  assert.equal(
+    await page.getByText("На карте ↗", { exact: true }).getAttribute("href"),
+    "/map?flow=F-A3",
+  );
+  await page.getByText("Вернуться к шагу A4 на карте", { exact: true }).click();
   await page.locator(".steps .chosen").getByText("A4").waitFor();
   await open("systems");
   const sort = page.locator(".registry th button").first();

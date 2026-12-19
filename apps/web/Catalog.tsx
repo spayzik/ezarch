@@ -355,7 +355,7 @@ export default function Catalog({
                             {kind === "systems" && (
                               <EntityIcon code={r.external_id} />
                             )}
-                            {value(r, k)}
+                            <span className="cellValue">{value(r, k)}</span>
                           </button>
                         ) : k === "lifecycle" || k === "environment" ? (
                           <span

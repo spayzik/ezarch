@@ -1,4 +1,4 @@
-import { Sheet } from "./Workspace";
+import { Feedback, Empty, Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -19,10 +19,10 @@ export function DocumentPage({ id }: { id: string }) {
   useEffect(() => {
     api("documents/" + id).then(load);
   }, [id]);
-  if (!doc) return <p>Загрузка документа…</p>;
+  if (!doc) return <Feedback kind="loading" text="Загрузка документа…" />;
   return (
     <>
-      <Link to={"/systems/" + encodeURIComponent(doc.system_id)}>
+      <Link to={"/systems/" + encodeURIComponent(doc.system_id) + "?tab=docs"}>
         ← {doc.system_id}
       </Link>
       <h1>{doc.title}</h1>
@@ -70,7 +70,7 @@ export function Documents({ code }: { code: string }) {
         placeholder="Поиск по тексту"
         onChange={(x) => search(x.target.value)}
       />
-      {rows.length === 0 && <p>Нет доступных материалов</p>}
+      {rows.length === 0 && <Empty>Нет доступных материалов</Empty>}
       {rows.map((d) => (
         <div key={d.id}>
           <Link to={"/documents/" + d.id}>

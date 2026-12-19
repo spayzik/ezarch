@@ -1,4 +1,5 @@
-import { Sheet } from "./Workspace";
+import { role } from "./auth";
+import { Feedback, Empty, Sheet } from "./Workspace";
 import Discussion from "./Discussion";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -26,7 +27,7 @@ export default function Versions({
   author: boolean;
   revision?: string;
 }) {
-  const [rows, set] = useState<Snapshot[]>([]);
+  const [rows, set] = useState<Snapshot[]>();
 
   const [number, select] = useState(0);
   useEffect(() => {
@@ -41,8 +42,9 @@ export default function Versions({
       mounted = false;
     };
   }, [flow, revision]);
+  if (!rows) return <Feedback kind="loading" text="Загрузка версий…" />;
   const selected = rows.find((x) => x.revision === number) || rows[0];
-  if (!selected) return <p>Нет доступных снимков контракта</p>;
+  if (!selected) return <Empty>Нет доступных снимков контракта</Empty>;
   const previous = rows[rows.indexOf(selected) + 1];
   const names = new Set(
     [...selected.fields, ...(previous?.fields || [])].map((f) => f.external_id),
@@ -132,16 +134,17 @@ export default function Versions({
               })}
             </tbody>
           </table>
-          {selected.change_id && (
-            <Sheet title="Обсуждение ревизии">
-              <Discussion
-                key={selected.revision}
-                kind="contracts"
-                target={flow}
-                revision={selected.revision}
-              />
-            </Sheet>
-          )}
+          {selected.change_id &&
+            ["analyst", "sender", "receiver", "architect"].includes(role) && (
+              <Sheet title="Обсуждение ревизии">
+                <Discussion
+                  key={selected.revision}
+                  kind="contracts"
+                  target={flow}
+                  revision={selected.revision}
+                />
+              </Sheet>
+            )}
           <h3>Правила на момент публикации</h3>
           {selected.mappings.map((m) => (
             <p key={m.rule.external_id}>

@@ -227,6 +227,21 @@ function App() {
     };
   }, [search]);
   const selected = new URLSearchParams(params).get("flow");
+  useEffect(() => {
+    // Reveal the active step without scrolling the surrounding page.
+    for (const step of document.querySelectorAll<HTMLElement>(
+      ".flowChain .chosen,.steps button.chosen",
+    )) {
+      const strip = step.parentElement!;
+      if (strip.scrollWidth > strip.clientWidth) {
+        const { left, width } = step.getBoundingClientRect();
+        strip.scrollLeft +=
+          left -
+          strip.getBoundingClientRect().left +
+          (width - strip.clientWidth) / 2;
+      }
+    }
+  }, [selected, pathname, s, canvas]);
   const [specific, setSpecific] = useState<{
     key: string;
     field?: Row;
@@ -267,7 +282,8 @@ function App() {
     more_fields: boolean;
     error?: string;
   }>();
-  const routeKey = pathname + params;
+  // Changing inspector tabs must not reload the route or reset the camera.
+  const routeKey = pathname + "?" + (selected || "");
   const onIntegration = pathname.startsWith("/integrations/");
   const requestRoute =
     !!s?.hub && (onIntegration || (pathname === "/map" && !!selected));
@@ -367,7 +383,7 @@ function App() {
       </div>
     );
   const profile = !session.demo ? (
-    <div>
+    <div className="signedIn">
       <b>{roles[role]}</b>
       <button onClick={logout}>Выйти</button>
     </div>
@@ -532,7 +548,7 @@ function App() {
   const contextValue =
     page === "map"
       ? node?.external_id || active?.local_code
-      : page === "integrations"
+      : page === "integrations" && id
         ? focus?.local_code
         : page === "data"
           ? detail?.field?.path
@@ -618,7 +634,11 @@ function App() {
                     <Link
                       state={{
                         back: pathname + params,
-                        returnMap: flow && mapLink(mapOrigin, flow),
+                        returnMap:
+                          flow && flow !== r.flow_id
+                            ? mapLink(mapOrigin, flow)
+                            : undefined,
+                        returnStep: focus?.local_code,
                       }}
                       to={"/data/" + r.external_id}
                     >
@@ -998,9 +1018,12 @@ function App() {
             {detail?.flow
               ? info(detail.flow)
               : flows.filter((f) => f.external_id === field.flow_id).map(info)}
-            <Link to={state?.returnMap || "/map?flow=" + field.flow_id}>
-              На карте ↗
-            </Link>
+            <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
+            {state?.returnMap && (
+              <Link to={state.returnMap}>
+                Вернуться к шагу {state.returnStep} на карте
+              </Link>
+            )}
           </>
         )}
         {field ? (
@@ -1127,6 +1150,14 @@ function App() {
           <input
             placeholder="Поиск"
             aria-label="Поиск по рабочему пространству"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "Enter") {
+                e.preventDefault();
+                document
+                  .querySelector<HTMLAnchorElement>(".results a")
+                  ?.focus();
+              }
+            }}
             value={search}
             onChange={(e) => q(e.target.value)}
           />
@@ -1164,6 +1195,7 @@ function App() {
         <header className="topbar">
           <button
             className="iconButton mobileMenu"
+            aria-expanded={small}
             aria-label="Навигация"
             onClick={() => toggle(!small)}
           >
@@ -1204,12 +1236,14 @@ function App() {
         {search && (
           <section
             className="results"
+            aria-label="Результаты поиска"
             onClick={() => {
               q("");
               if (window.innerWidth <= 800) toggle(false);
             }}
           >
-            {hint && <p>{hint}</p>}
+            {hint && <p role="status">{hint}</p>}
+            {!hint && !hits.length && <Feedback kind="loading" text="Поиск…" />}
             {hits
               .filter((x) => x.kind === "impact")
               .map(({ data: r }, i) => (
@@ -1279,6 +1313,7 @@ function App() {
               {["analyst", "architect", "receiver"].includes(role) && (
                 <Link
                   className="observationLink"
+                  aria-label="Наблюдения"
                   title="Предполагаемые маршруты"
                   to="/map?layer=observations"
                 >
@@ -1487,6 +1522,7 @@ function App() {
                     <div>
                       {path.map((f) => (
                         <button
+                          aria-current={active === f ? "step" : undefined}
                           className={active === f ? "chosen" : ""}
                           key={f.external_id}
                           onClick={() => activate(f.external_id)}
@@ -1692,7 +1728,7 @@ function App() {
             {page === "map" ? (
               filtered ? (
                 <>
-                  <p>Нет доступных потоков для выбранных фильтров</p>
+                  <Empty>Нет доступных потоков для выбранных фильтров</Empty>
                   <Link to="/map">Сбросить фильтры</Link>
                 </>
               ) : systems.length ? (

@@ -1,4 +1,4 @@
-import { Sheet } from "./Workspace";
+import { Feedback, Empty, Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -43,7 +43,7 @@ export default function Licenses() {
   const [year, period] = useState(
     new URLSearchParams(location.search).get("period") || "2026",
   );
-  const [rows, show] = useState<Row[]>([]);
+  const [rows, show] = useState<Row[]>();
   const [metric, choose] = useState("named");
   const [tick, refresh] = useState(0);
   const [error, warn] = useState("");
@@ -204,9 +204,15 @@ export default function Licenses() {
         </Sheet>
       )}
 
-      {!rows.length && <p>Нет договоров на выбранный год</p>}
+      {!rows ? (
+        <Feedback kind="loading" text="Загрузка договоров…" />
+      ) : (
+        !rows.some((x) => !filter || x.terms.contract === filter) && (
+          <Empty>Нет договоров на выбранный год</Empty>
+        )
+      )}
       {rows
-        .filter((x) => !filter || x.terms.contract === filter)
+        ?.filter((x) => !filter || x.terms.contract === filter)
         .map(({ terms: t, estimate: e, ...r }) => (
           <section key={t.contract}>
             <h2>
