@@ -9,6 +9,8 @@ permissions:
 jobs:
   preflight:
     runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROFILES: local
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -23,16 +25,16 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run preflight
-      - run: |
-          openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env
-          docker compose --profile local up --build -d
-          docker compose exec -T db createdb -U postgres ezarch_test
-          docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
-          docker compose exec -T api ruff check --isolated apps/api
-          docker compose cp tests api:/tmp/tests
-          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
-          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
-          node tests/e2e/core.mjs
-          docker compose restart api worker
-          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
-          node tests/e2e/core.mjs
+      - run: openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env
+      - run: docker build -t ezarch-local .
+      - run: docker compose --profile local up --no-build -d
+      - run: docker compose exec -T db createdb -U postgres ezarch_test
+      - run: docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
+      - run: docker compose exec -T api ruff check --isolated apps/api
+      - run: docker compose cp tests api:/tmp/tests
+      - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
+      - run: node tests/e2e/core.mjs
+      - run: docker compose --profile local restart api worker
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
+      - run: node tests/e2e/core.mjs
