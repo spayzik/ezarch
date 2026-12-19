@@ -17,6 +17,10 @@ certifi==2026.11.20
     #   httpx
 click==8.5.1
     # via uvicorn
+defusedxml==0.7.1
+    # via -r requirements.in
+et-xmlfile==2.0.0
+    # via openpyxl
 fastapi==0.168.3
     # via -r requirements.in
 h11==0.16.0
@@ -37,6 +41,8 @@ mako==1.4.3
     # via alembic
 markupsafe==3.0.4
     # via mako
+openpyxl==3.1.5
+    # via -r requirements.in
 opentelemetry-api==1.46.2
     # via fastapi
 packaging==26.4

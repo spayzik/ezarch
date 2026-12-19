@@ -1673,6 +1673,30 @@
     },
     {
       "type": "library",
+      "name": "defusedxml",
+      "version": "0.7.1",
+      "purl": "pkg:pypi/defusedxml@0.7.1",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "PSFL"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "et-xmlfile",
+      "version": "2.0.0",
+      "purl": "pkg:pypi/et-xmlfile@2.0.0",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "fastapi",
       "version": "0.168.3",
       "purl": "pkg:pypi/fastapi@0.168.3",
@@ -1764,6 +1788,18 @@
         {
           "name": "declared-license",
           "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "openpyxl",
+      "version": "3.1.5",
+      "purl": "pkg:pypi/openpyxl@3.1.5",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "MIT"
         }
       ]
     },

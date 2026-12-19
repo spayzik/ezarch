@@ -846,15 +846,85 @@ function App() {
   );
 }
 function Import() {
+  const [profile, configure] = useState<Record<string, Row>>(() =>
+    JSON.parse(localStorage.columnProfile || "{}"),
+  );
+  const columns: Row = {
+    systems: "external_id name domain purpose owner_group",
+    flows:
+      "external_id interaction_id interaction_name local_code sender receiver role reply_to format label environment transport owner_group",
+    fields:
+      "external_id flow_id contract_version path type required nullable master_id",
+    mapping: "external_id source_field target_field rule",
+  };
+  function download(blob: Blob, name: string) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   const [items, set] = useState<Items>([]),
     [message, msg] = useState(""),
     [job, save] = useState({ id: 0, base: 0 });
   return (
     <>
       <h1>Загрузка реестра</h1>
+      <button
+        onClick={async () => {
+          const r = await fetch("/api/v1/templates", {
+            headers: { "X-Demo": role },
+          });
+          if (!r.ok) throw Error("Шаблон недоступен");
+          download(await r.blob(), "EzArch.xlsx");
+        }}
+      >
+        Скачать шаблон XLSX
+      </button>
+      <details>
+        <summary>Сопоставить колонки и скачать CSV</summary>
+        <p>
+          Введите заголовок из своего файла напротив нужного поля. Профиль
+          хранится в этом браузере.
+        </p>
+        {Object.entries(columns).map(([k, v]) => (
+          <details key={k}>
+            <summary>{k}</summary>
+            <button
+              onClick={() =>
+                download(
+                  new Blob(["\ufeff" + v.split(" ").join(",") + "\n"], {
+                    type: "text/csv",
+                  }),
+                  k + ".csv",
+                )
+              }
+            >
+              Шаблон {k}.csv
+            </button>
+            {v.split(" ").map((key) => (
+              <label key={key}>
+                {key}
+                <input
+                  placeholder={key}
+                  value={profile[k]?.[key] || ""}
+                  onChange={(e) => {
+                    const values = { ...profile[k] };
+                    if (e.target.value) values[key] = e.target.value;
+                    else delete values[key];
+                    const next = { ...profile, [k]: values };
+                    configure(next);
+                    localStorage.columnProfile = JSON.stringify(next);
+                  }}
+                />
+              </label>
+            ))}
+          </details>
+        ))}
+      </details>
       <p>
-        systems.csv · flows.csv · fields.csv · mapping.csv. Финансовые колонки
-        пропускаются.
+        systems.csv · flows.csv · fields.csv · mapping.csv или книга XLSX по
+        шаблону. Финансовые колонки пропускаются.
       </p>
       <form
         onSubmit={async (e) => {
@@ -864,12 +934,22 @@ function Import() {
           const decoder = new TextDecoder(String(options.get("encoding")), {
             fatal: true,
           });
-          for (const file of e.currentTarget.querySelector("input")!.files!)
-            files[file.name] = decoder.decode(await file.arrayBuffer());
+          const uploads = [...e.currentTarget.querySelector("input")!.files!];
+          for (const file of uploads) {
+            if (file.size > 1000000) throw Error("Слишком большой файл");
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            if (file.name.toLowerCase().endsWith(".xlsx")) {
+              let str = "";
+              for (let i = 0; i < bytes.length; i += 8192)
+                str += String.fromCharCode(...bytes.slice(i, i + 8192));
+              files[file.name] = btoa(str);
+            } else files[file.name] = decoder.decode(bytes);
+          }
           set([]);
           msg("Обработка…");
           const { id } = await api("imports", {
             files,
+            profile,
             delimiter: String(options.get("delimiter")),
           } satisfies components["schemas"]["Files"]);
           for (let i = 0; i < 60; i++) {
@@ -899,7 +979,7 @@ function Import() {
             <option value=";">Точка с запятой</option>
           </select>
         </label>
-        <input type="file" multiple required accept=".csv" />
+        <input type="file" multiple required accept=".csv,.xlsx" />
         <button>Проверить</button>
       </form>
       <h2>{message}</h2>

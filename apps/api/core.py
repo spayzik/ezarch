@@ -54,9 +54,21 @@ def catalog(c):
     }
 
 
-def parse(files, delimiter=","):
+def parse(files, delimiter=",", profile=None):
+    from .sheets import spreadsheet
+
+    require(delimiter in (",", ";", "\t"), "Неизвестный разделитель", 422)
+    expanded = {}
+    for path, raw in files.items():
+        for name, value in (
+            spreadsheet(raw, columns, delimiter)
+            if path.lower().endswith(".xlsx")
+            else [(path, raw)]
+        ):
+            require(name not in expanded, "Два источника для " + name, 422)
+            expanded[name] = value
     result = []
-    for name, content in files.items():
+    for name, content in expanded.items():
         k = name.removesuffix(".csv")
         require(
             k in columns and len(delimiter) == 1,
@@ -67,7 +79,12 @@ def parse(files, delimiter=","):
             csv.DictReader(io.StringIO(content.lstrip("\ufeff")), delimiter=delimiter),
             2,
         ):
-            data = {a: (row.get(a) or "").strip() for a in columns[k].split()}
+            aliases = (profile or {}).get(k, {})
+            data = {
+                a: (row.get(aliases.get(a, a)) or "").strip()
+                for a in columns[k].split()
+            }
+            require(len(result) < 5000, "Не более 5000 строк", 422)
             missing = [a for a, v in data.items() if not v and a != "reply_to"]
             require(not missing, f"{name}, строка {n} · {', '.join(missing)}", 422)
             result.append([k, data])

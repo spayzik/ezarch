@@ -7,3 +7,5 @@ httpx
 pytest
 ruff
 pyyaml
+openpyxl
+defusedxml

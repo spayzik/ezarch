@@ -131,7 +131,21 @@ def comment(field: str, text: str, user=User, c=DB):
     return True
 
 
+@api.get("/templates")
+def templates(user=User):
+    from fastapi.responses import Response
+
+    from .sheets import template
+
+    require(user == "analyst")
+    return Response(
+        template(columns),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
 class Files(BaseModel):
+    profile: dict[str, dict[str, str]] = Field(default_factory=dict)
     files: dict[str, str]
     delimiter: str = ","
 

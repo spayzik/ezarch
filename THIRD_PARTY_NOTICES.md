@@ -141,6 +141,8 @@
 - pkg:pypi/anyio@4.16.0 — MIT
 - pkg:pypi/certifi@2026.11.20 — MPL-2.0
 - pkg:pypi/click@8.5.1 — BSD-3-Clause
+- pkg:pypi/defusedxml@0.7.1 — PSFL
+- pkg:pypi/et-xmlfile@2.0.0 — MIT
 - pkg:pypi/fastapi@0.168.3 — MIT
 - pkg:pypi/h11@0.16.0 — MIT
 - pkg:pypi/httpcore@1.0.9 — BSD-3-Clause
@@ -149,6 +151,7 @@
 - pkg:pypi/iniconfig@2.3.1 — MIT
 - pkg:pypi/mako@1.4.3 — MIT
 - pkg:pypi/markupsafe@3.0.4 — BSD-3-Clause
+- pkg:pypi/openpyxl@3.1.5 — MIT
 - pkg:pypi/opentelemetry-api@1.46.2 — Apache-2.0
 - pkg:pypi/packaging@26.4 — Apache-2.0 OR BSD-2-Clause
 - pkg:pypi/pluggy@1.7.0 — MIT
