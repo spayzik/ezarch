@@ -1,4 +1,5 @@
-import { DraftContext } from "./Workspace";
+import { useDraft } from "./Drafts";
+import { Feedback, DraftContext } from "./Workspace";
 import { useContext, useEffect, useState } from "react";
 import { api } from "./main";
 import { identity, role } from "./auth";
@@ -37,20 +38,11 @@ function ThreadForm({
   revision?: number;
 }) {
   const drafts = useContext(DraftContext)!;
-  const empty = { text: "", mention: "", reply: undefined };
-  const [draft, setDraft] = useState(() => drafts.get(scope) ?? empty);
-  const [error, warn] = useState("");
-  const [busy, sending] = useState(false);
-  const { reply } = draft;
-  function edit(patch: Partial<typeof draft>) {
-    const next = { ...draft, ...patch };
-    drafts.set(scope, next);
-    setDraft(next);
-  }
-  function clear() {
-    drafts.delete(scope);
-    setDraft(empty);
-    warn("");
+  const draft = useDraft(drafts, scope);
+  const { reply, busy, error } = draft;
+  const [loadError, failed] = useState(false);
+  function edit(patch: Parameters<typeof drafts.edit>[1]) {
+    drafts.edit(scope, patch);
   }
   const [thread, load] = useState<Thread>(),
     [tick, refresh] = useState(0),
@@ -64,17 +56,31 @@ function ThreadForm({
     if (revision) params.set("revision", String(revision));
     if (before) params.set("before", String(before));
     let active = true;
-    api("comments?" + params).then((x) => {
-      if (active) load(x);
-    });
+    failed(false);
+    api("comments?" + params)
+      .then((x) => {
+        if (active) load(x);
+      })
+      .catch(() => {
+        if (active) failed(true);
+      });
     return () => {
       active = false;
     };
-  }, [permitted, kind, target, revision, tick, before]);
+  }, [permitted, kind, target, revision, tick, before, busy]);
   if (!permitted) return null;
   return (
     <section className="versions discussion">
       <h3>Обсуждение{revision ? " ревизии № " + revision : ""}</h3>
+      {loadError ? (
+        <Feedback
+          kind="error"
+          text="Не удалось загрузить обсуждение"
+          retry={() => refresh((n) => n + 1)}
+        />
+      ) : (
+        !thread && <Feedback kind="loading" text="Загрузка комментариев…" />
+      )}
       {thread && (
         <>
           {!thread.messages.length && <p>Пока нет комментариев</p>}
@@ -88,7 +94,9 @@ function ThreadForm({
                 {m.detail.display && <b>@{m.detail.display}　</b>}
                 {m.detail.text}
               </div>
-              <button onClick={() => edit({ reply: m.id })}>Ответить</button>
+              <button disabled={busy} onClick={() => edit({ reply: m.id })}>
+                Ответить
+              </button>
             </div>
           ))}
           {thread.messages.length === 50 && (
@@ -102,29 +110,30 @@ function ThreadForm({
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              sending(true);
-              try {
-                await api("comments", {
-                  kind,
-                  target,
-                  revision,
-                  reply,
-                  text: draft.text,
-                  mention: draft.mention || null,
-                });
-                if (drafts.get(scope) === draft) clear();
-                page(undefined);
-                refresh(tick + 1);
-              } catch {
-                warn("Не удалось отправить. Черновик сохранён.");
-              } finally {
-                sending(false);
-              }
+              page(undefined);
+              await drafts.send(scope, (value, key) =>
+                api(
+                  "comments",
+                  {
+                    kind,
+                    target,
+                    revision,
+                    reply: value.reply,
+                    text: value.text,
+                    mention: value.mention || null,
+                  },
+                  key,
+                ),
+              );
             }}
           >
             {error && <p role="alert">{error}</p>}
             {reply && (
-              <button type="button" onClick={() => edit({ reply: undefined })}>
+              <button
+                disabled={busy}
+                type="button"
+                onClick={() => edit({ reply: undefined })}
+              >
                 Ответ на № {reply} ×
               </button>
             )}
@@ -155,8 +164,15 @@ function ThreadForm({
                 maxLength={1000}
               />
             </label>
-            <button disabled={busy}>Добавить комментарий</button>
-            <button type="button" disabled={busy} onClick={clear}>
+            {busy && <span role="status">Отправка…</span>}
+            <button disabled={busy || !draft.text.trim()}>
+              Добавить комментарий
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => drafts.cancel(scope)}
+            >
               Отменить
             </button>
           </form>

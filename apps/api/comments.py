@@ -1,6 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
+from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, require, roles, who
@@ -37,8 +38,33 @@ def check(c, user, kind, target, revision):
 
 def register(api, User, DB):
     @api.post("/comments")
-    def add(data: Message, user=User, c=DB):
+    def add(
+        data: Message,
+        idempotency_key: str = Header(default="", max_length=128),
+        user=User,
+        c=DB,
+    ):
         check(c, user, data.kind, data.target, data.revision)
+        content = data.model_dump(mode="json")
+        if idempotency_key:
+            # Recheck access even on a replay. Serialize just this actor and request.
+            c.execute(
+                "select pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",
+                (who(user), idempotency_key),
+            )
+            previous = c.execute(
+                """select id,detail from events where actor=%s
+               and action='comment' and detail->>'request_id'=%s limit 1""",
+                (who(user), idempotency_key),
+            ).fetchone()
+            if previous:
+                require(
+                    all(previous["detail"].get(k) == v for k, v in content.items()),
+                    "Ключ использован для другого комментария",
+                    409,
+                )
+                return {"id": previous["id"]}
+            content["request_id"] = idempotency_key
         if data.reply is not None:
             require(
                 c.execute(
@@ -50,7 +76,6 @@ def register(api, User, DB):
                 "Проверьте исходное сообщение",
                 422,
             )
-        content = data.model_dump(mode="json")
         if data.mention:
             person = c.execute(
                 """select p.display_name from people p left join principals u on p.principal=u.id
@@ -78,7 +103,7 @@ def register(api, User, DB):
         check(c, user, kind, target, revision)
         return {
             "messages": c.execute(
-                """select id,actor,created,detail from events where action='comment'
+                """select id,actor,created,detail - 'request_id' as detail from events where action='comment'
            and coalesce(detail->>'kind','fields')=%s and coalesce(detail->>'target',detail->>'field')=%s
            and (detail->>'revision')::int is not distinct from %s and id<%s order by id desc limit 50""",
                 (kind, target, revision, before),
