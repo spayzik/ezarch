@@ -34,14 +34,58 @@ export async function logout() {
 }
 if (!session.demo) {
   const active = session;
-  const verify = async () => {
-    const response = await fetch("/auth/session", { cache: "no-store" });
-    if (!response.ok || (await response.json()).actor !== active.actor)
+  let generation = 0;
+  let expired = false;
+  function shield() {
+    // Includes portals (dialogs) and the back/forward cache snapshot.
+    document.documentElement.style.visibility = "hidden";
+    document.body.inert = true;
+  }
+  async function verify(mask = true) {
+    if (expired || document.hidden) return;
+    if (mask) shield();
+    const check = ++generation;
+    const current = await fetch("/auth/session", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    })
+      .then(async (r) => (r.ok ? ((await r.json()) as Session) : null))
+      .catch(() => null);
+    if (check !== generation || document.hidden) return;
+    if (
+      !current ||
+      current.demo ||
+      current.actor !== active.actor ||
+      current.role !== active.role ||
+      current.csrf !== active.csrf
+    ) {
+      expired = true;
+      shield();
       location.replace("/");
-  };
-  window.addEventListener("focus", verify);
-  window.addEventListener("pageshow", (e) => {
-    if (e.persisted) verify();
+      return;
+    }
+    document.body.inert = false;
+    document.documentElement.style.removeProperty("visibility");
+  }
+  window.addEventListener("focus", () => void verify());
+  window.addEventListener("pagehide", () => {
+    generation++;
+    shield();
   });
-  setInterval(verify, 30000);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) void verify();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      generation++;
+      shield();
+    } else void verify();
+  });
+  setInterval(() => void verify(false), 30000);
+} else {
+  function verifyDemo() {
+    if ((localStorage.role || "analyst") !== role) location.replace("/");
+  }
+  window.addEventListener("storage", verifyDemo);
+  window.addEventListener("pageshow", verifyDemo);
 }

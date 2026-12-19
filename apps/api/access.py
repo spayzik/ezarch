@@ -19,8 +19,12 @@ def invalidate(c):
 def register(api, User, DB):
     @api.get("/access/version")
     def version(user=User, c=DB):
-        require(user == "auditor")
-        return c.execute("select version from audit_scope").fetchone()
+        require(user in ("auditor", "sales_reader"))
+        return c.execute(
+            """select case when %s then version else null end version,
+           (select rev from org) revision from audit_scope""",
+            (user == "auditor",),
+        ).fetchone()
 
     @api.get("/access")
     def current(user=User, c=DB):

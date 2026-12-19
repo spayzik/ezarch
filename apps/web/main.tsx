@@ -1,3 +1,5 @@
+import { useAccessRevision } from "./useAccessRevision";
+import Onboarding from "./Onboarding";
 import FullMap from "./FullMap";
 import {
   DraftScope,
@@ -25,6 +27,7 @@ import Access from "./Access";
 import SystemCard from "./SystemCard";
 import Lineage from "./Lineage";
 import Neighborhood from "./Neighborhood";
+import { groupLocation, RouteBrowser } from "./MapContext";
 import JobHistory from "./JobHistory";
 import Versions from "./Versions";
 import type { components } from "../../packages/contracts/schema";
@@ -43,6 +46,7 @@ import {
 } from "react-router-dom";
 import {
   Network,
+  ClipboardList,
   Menu,
   X,
   ChevronRight,
@@ -368,19 +372,7 @@ function App() {
       {error} ×
     </button>
   );
-  useEffect(() => {
-    if (!s?.access_version) return;
-    const check = async () => {
-      const { version } = await api("access/version");
-      if (version !== s.access_version) location.reload();
-    };
-    const timer = setInterval(check, 5000);
-    window.addEventListener("focus", check);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", check);
-    };
-  }, [s?.access_version]);
+  useAccessRevision(s?.org?.rev, s?.access_version);
   if (!s)
     return (
       <div className="boot">
@@ -501,6 +493,12 @@ function App() {
     links.push(["changes", "Изменения", GitBranch]);
   if (role === "security")
     links.push(["settings", "Права доступа", ShieldCheck]);
+  if (author || role === "sender" || role === "receiver")
+    links.push([
+      "onboarding",
+      author ? "Наполнение" : "Мои анкеты",
+      ClipboardList,
+    ]);
   if (author) links.push(["imports", "Загрузка", Upload]);
   if (author || role === "architect")
     links.push(["review", "Сверка данных", Inbox]);
@@ -519,16 +517,46 @@ function App() {
     new URLSearchParams(page === "map" && !s.hub ? params : ""),
   );
   const publication = s.org.dataset === "publication";
-  const cameraKey = identity + ":camera";
+  const scopeQuery = new URLSearchParams(params);
+  const cameraKey =
+    s.hub && selected
+      ? JSON.stringify([
+          identity,
+          "route",
+          route?.flows[0]?.interaction_id,
+          route?.flows[0]?.environment,
+        ])
+      : filtered
+        ? JSON.stringify([
+            identity,
+            "filter",
+            ...[...scopeQuery]
+              .filter(([key]) => !["flow", "inspect"].includes(key))
+              .sort(),
+          ])
+        : identity + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
   const name = (i: string) => find(systems, i)?.name || i;
 
   const active = find(flows, selected || "F-A4") || flows[0];
-  const path = flows.filter(
-    (f) => f.interaction_id === (id || active?.interaction_id),
-  );
+  // Exchange identifiers may be reused across environments.
+  const exchange =
+    id && active?.interaction_id !== id
+      ? flows.find((f) => f.interaction_id === id)
+      : active;
+  const path = flows
+    .filter(
+      (f) =>
+        f.interaction_id === exchange?.interaction_id &&
+        f.environment === exchange?.environment,
+    )
+    .sort(
+      (a, b) =>
+        a.local_code.localeCompare(b.local_code, "ru", { numeric: true }) ||
+        a.external_id.localeCompare(b.external_id),
+    );
   const focus = path.includes(active) ? active : path[0];
   const node = find(systems, nodeId);
   const shown = layer === "path" ? path : flows;
@@ -761,6 +789,13 @@ function App() {
             purpose: "Назначение",
             owner_group: "Владелец",
           })}
+        {author && !s.systems.length && (
+          <p>
+            <Link className="startInventory" to="/onboarding">
+              Загрузить реестр или назначить анкету <ArrowRight />
+            </Link>
+          </p>
+        )}
         <Catalog kind="systems" />
       </>
     ),
@@ -856,6 +891,9 @@ function App() {
               <strong>Опубликовано</strong>
               {version && <span className="version">v{version}</span>}
             </div>
+            {s.hub && route?.truncated && (
+              <RouteBrowser active={focus} search={mapOrigin} />
+            )}
             <div className="flowChain" aria-label="Потоки обмена">
               {path.map((f) => (
                 <Link
@@ -1047,7 +1085,11 @@ function App() {
           </>
         )}
         {field ? (
-          <Lineage key={id} field={id} />
+          <Lineage
+            key={id}
+            field={id}
+            environment={detail?.flow?.environment}
+          />
         ) : !id && technical ? (
           <Catalog kind="fields" />
         ) : (
@@ -1056,6 +1098,9 @@ function App() {
         <p>Передача за пределы указанных правил не подтверждена</p>
         {field && <Discussion key={id} kind="fields" target={id} />}
       </>
+    ),
+    onboarding: (author || role === "sender" || role === "receiver") && (
+      <Onboarding />
     ),
     imports: author && <Import />,
     changes: (
@@ -1190,6 +1235,7 @@ function App() {
           "review",
           "changes",
           "imports",
+          "onboarding",
           "settings",
         ])}
         {groupLinks("Инструменты", ["assistant"])}
@@ -1336,7 +1382,7 @@ function App() {
                     filtered={filtered}
                   />
                 )}
-                {s.hub && <Link to="/map">К группам</Link>}
+                {s.hub && <Link to={groupLocation(params)}>К группам</Link>}
                 <h2>{active.interaction_name}</h2>
                 <div className="spacer" />
                 {["analyst", "architect", "receiver"].includes(role) && (
@@ -1364,7 +1410,9 @@ function App() {
                     <option value="path">Только маршрут</option>
                   </select>
                 </label>
-                {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
+                {s.hub && route?.truncated && (
+                  <RouteBrowser active={active} search={params} />
+                )}
                 <button onClick={() => display(!canvas)}>
                   {canvas ? <Rows3 /> : <LayoutGrid />}
                   {canvas ? "Список" : "Карта"}
@@ -1411,6 +1459,7 @@ function App() {
                     }}
                   >
                     <ReactFlow
+                      key={cameraKey}
                       nodeTypes={nodeTypes}
                       edgeTypes={edgeTypes}
                       defaultViewport={camera || undefined}
@@ -1549,7 +1598,12 @@ function App() {
                       <div className="sequenceTitle">
                         <b>{active.interaction_name}</b>
                         <span>
-                          Шаг {path.indexOf(active) + 1} из {path.length}
+                          {s.hub && route?.truncated
+                            ? "Часть маршрута"
+                            : "Шаг " +
+                              (path.indexOf(active) + 1) +
+                              " из " +
+                              path.length}
                         </span>
                       </div>
                       <div>

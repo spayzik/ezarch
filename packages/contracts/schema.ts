@@ -778,6 +778,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory */
+        get: operations["inventory_api_v1_onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign */
+        post: operations["assign_api_v1_onboarding_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/requests/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_api_v1_onboarding_requests__id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_onboarding_requests__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/operations/dependencies": {
         parameters: {
             query?: never;
@@ -1328,6 +1396,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Answer */
+        Answer: {
+            /** Domain */
+            domain: string;
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Peer
+             * @default
+             */
+            peer: string;
+            /** Purpose */
+            purpose: string;
+        };
         /** Assignment */
         Assignment: {
             /**
@@ -1419,6 +1503,11 @@ export interface components {
             coverage: "complete" | "partial" | "unknown";
             /** Deployed Units */
             deployed_units?: number | null;
+            /**
+             * Included In Plan
+             * @default false
+             */
+            included_in_plan: boolean;
             /** Integrator */
             integrator?: string | null;
             /**
@@ -1510,9 +1599,16 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "license" | "support" | "service" | "infra";
+            category: "license" | "support" | "service" | "infra" | "purchase" | "contractor" | "shared";
+            /** Contract */
+            contract?: string | null;
             /** Currency */
             currency: string;
+            /**
+             * Included
+             * @default false
+             */
+            included: boolean;
             /**
              * Kind
              * @enum {string}
@@ -1522,6 +1618,8 @@ export interface components {
             period: number;
             /** Rate */
             rate: number | string;
+            /** Rate Source */
+            rate_source?: string | null;
             /** Rated */
             rated?: string | null;
             /** Reference */
@@ -1703,6 +1801,13 @@ export interface components {
             x: number;
             /** Y */
             y: number;
+        };
+        /** Request */
+        Request: {
+            /** Recipient */
+            recipient: string;
+            /** System Code */
+            system_code: string;
         };
         /** RequestContext */
         RequestContext: {
@@ -2290,6 +2395,7 @@ export interface operations {
                 receiver?: string;
                 transport?: string;
                 lifecycle?: "" | "archived" | "active";
+                missing?: "" | "owner" | "fields";
                 sort?: string;
                 dir?: "asc" | "desc";
                 after?: string;
@@ -2764,7 +2870,7 @@ export interface operations {
             query?: {
                 period?: number;
                 domain?: string;
-                kind?: string;
+                kind?: "plan" | "actual";
                 minimum?: number | null;
             };
             header?: never;
@@ -3255,6 +3361,7 @@ export interface operations {
                 groupBy?: "neighbor" | "domain" | "interface";
                 environment?: string;
                 cursor?: string;
+                before?: string;
                 direction?: "both" | "in" | "out";
             };
             header?: never;
@@ -4005,6 +4112,7 @@ export interface operations {
         parameters: {
             query?: {
                 period?: number;
+                domain?: string;
             };
             header?: never;
             path?: never;
@@ -4090,6 +4198,8 @@ export interface operations {
                 revision?: number | null;
                 direction?: "both" | "upstream" | "downstream";
                 offset?: number;
+                depth?: number;
+                environment?: string | null;
             };
             header?: never;
             path?: never;
@@ -4133,6 +4243,172 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    inventory_api_v1_onboarding_get: {
+        parameters: {
+            query?: {
+                before?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    assign_api_v1_onboarding_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    answer_api_v1_onboarding_requests__id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Answer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+            /** @description Default Response */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_onboarding_requests__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -4257,6 +4533,7 @@ export interface operations {
                 environment: "PROD" | "TEST" | "DEV";
                 at?: string | null;
                 depth?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -4381,7 +4658,7 @@ export interface operations {
             query?: {
                 period?: number;
                 domain?: string;
-                kind?: string;
+                kind?: "plan" | "actual";
                 minimum?: number | null;
             };
             header?: never;
@@ -4634,7 +4911,7 @@ export interface operations {
             query?: {
                 period?: number;
                 domain?: string;
-                kind?: string;
+                kind?: "plan" | "actual";
                 minimum?: number | null;
             };
             header?: never;
@@ -4753,6 +5030,7 @@ export interface operations {
             query: {
                 action: string;
                 target?: string;
+                participant?: "" | "sender" | "receiver";
                 master?: string;
                 version?: string;
             };

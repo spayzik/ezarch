@@ -79,3 +79,25 @@ def test_scope_and_revocation():
     with tx() as c:
         assert not execute(c, "auditor", "trace_field", "Price")["facts"]
         assert not execute(c, "auditor", "trace_field", "purchasePrice")["facts"]
+
+
+def test_publication_changes_fence_even_without_policy_update():
+    from test_core import publish
+
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    assert policy(["Продажи"], []).is_success
+    assert read("access/version", "reader").status_code == 403
+    original = read("access/version").json()
+    sales = read("access/version", "sales_reader").json()
+    assert sales["revision"] == original["revision"] == 1 and sales["version"] is None
+    with tx() as c:
+        system = c.execute("select data from systems where id='CRM'").fetchone()["data"]
+    record = {k: system[k] for k in ["name", "owner_group", "external_id", "purpose"]}
+    change = post(
+        "changes?kind=systems&base=1", data={**record, "domain": "Новый"}
+    ).json()["id"]
+    assert publish(change) == 200
+    assert read("access/version").json() == {**original, "revision": 2}
+    assert read("access/version", "sales_reader").json() == {**sales, "revision": 2}
+    for role in ["auditor", "sales_reader"]:
+        assert read("systems/CRM", role).status_code == 404

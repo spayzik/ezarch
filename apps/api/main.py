@@ -27,6 +27,7 @@ from . import (
     licenses,
     lineage,
     monitoring,
+    onboarding,
     operations,
     peer,
     portfolio,
@@ -176,6 +177,8 @@ def setup(body: Setup, user=User, c=DB):
 
 @api.get("/state")
 def state(user=User, c=DB):
+    if user in ("auditor", "sales_reader"):
+        c.execute("select rev from org for share")
     if user == "auditor":
         c.execute("select version from audit_scope for share")
     data = catalog(c, user)
@@ -266,6 +269,18 @@ def job(id: int, user=User, c=DB):
             row["result"].get("scope") == str(user)
             and row["result"].get("tool") in assistant.tools(user)
         )
+        if row["result"]["tool"] in assistant.financial_tools:
+            current = c.execute("select version from finance_clock").fetchone()[
+                "version"
+            ]
+            if row["result"].get("finance_version") != current:
+                return {
+                    "id": id,
+                    "status": "cancelled",
+                    "result": {
+                        "error": "Финансовые данные изменились. Повторите расчёт."
+                    },
+                }
     if kind == "import":
         require(user == "analyst")
     return row
@@ -346,6 +361,7 @@ edits.register(api, User, DB)
 comments.register(api, User, DB)
 finance_import.register(api, User, DB)
 peer.register(api, User, DB)
+onboarding.register(api, User, DB)
 app.include_router(api)
 
 

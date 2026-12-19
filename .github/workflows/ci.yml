@@ -47,8 +47,11 @@ jobs:
       - run: docker compose run --rm --no-deps api python -m apps.api.seed
       - run: python scripts/acceptance.py
       - run: node tests/e2e/demo.mjs
+      - run: node tests/e2e/assistant-back.mjs
       - run: node tests/e2e/workspace.mjs
       - run: node tests/e2e/draft.mjs
+      - run: node tests/e2e/r101.mjs
+      - run: node tests/e2e/review-drafts.mjs
       - run: node tests/e2e/versions.mjs
       - run: node tests/e2e/costs.mjs
       - run: node tests/e2e/access.mjs
@@ -66,6 +69,7 @@ jobs:
       - run: node tests/e2e/peer.mjs
       - run: node tests/e2e/lookup.mjs
       - run: node tests/e2e/responsive.mjs
+      - run: node tests/e2e/onboarding.mjs
       - name: Restore into a separate database
         shell: bash
         run: |

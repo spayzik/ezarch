@@ -53,8 +53,8 @@ def register(api, User, DB):
                 (who(user), idempotency_key),
             )
             previous = c.execute(
-                """select id,detail from events where actor=%s
-               and action='comment' and detail->>'request_id'=%s limit 1""",
+                """select e.id,e.detail from comment_receipts r join events e on r.message=e.id
+                where r.actor=%s and r.request_id=%s""",
                 (who(user), idempotency_key),
             ).fetchone()
             if previous:
@@ -64,7 +64,6 @@ def register(api, User, DB):
                     409,
                 )
                 return {"id": previous["id"]}
-            content["request_id"] = idempotency_key
         if data.reply is not None:
             require(
                 c.execute(
@@ -86,10 +85,17 @@ def register(api, User, DB):
             content["display"] = person["display_name"]
         if data.kind == "fields":
             content["field"] = data.target
-        return c.execute(
+        message = c.execute(
             "insert into events(actor,action,detail) values(%s,'comment',%s) returning id",
             (who(user), Jsonb(content)),
         ).fetchone()
+
+        if idempotency_key:
+            c.execute(
+                "insert into comment_receipts(actor,request_id,message) values(%s,%s,%s)",
+                (who(user), idempotency_key, message["id"]),
+            )
+        return message
 
     @api.get("/comments")
     def read(
@@ -103,7 +109,7 @@ def register(api, User, DB):
         check(c, user, kind, target, revision)
         return {
             "messages": c.execute(
-                """select id,actor,created,detail - 'request_id' as detail from events where action='comment'
+                """select id,actor,created,detail from events where action='comment'
            and coalesce(detail->>'kind','fields')=%s and coalesce(detail->>'target',detail->>'field')=%s
            and (detail->>'revision')::int is not distinct from %s and id<%s order by id desc limit 50""",
                 (kind, target, revision, before),

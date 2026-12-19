@@ -2059,3 +2059,8 @@ main.route-map:fullscreen {
   width: 100vw;
   height: 100dvh;
 }
+
+/* Hide cached role-scoped content, including modal portals, on tab return. */
+html[data-checking-access] body {
+  visibility: hidden;
+}

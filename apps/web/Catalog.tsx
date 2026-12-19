@@ -14,6 +14,7 @@ import { headers } from "./auth";
 type Row = Record<string, string>;
 type Page = {
   rows: Row[];
+  cursor_reset?: boolean;
   has_next: boolean;
   has_previous: boolean;
   total: number;
@@ -184,6 +185,8 @@ export default function Catalog({
           const values = new URLSearchParams();
           for (const [k, v] of new FormData(e.currentTarget))
             if (String(v).trim()) values.set(k, String(v).trim());
+          if (params.get("missing"))
+            values.set("missing", params.get("missing")!);
           if (sort) {
             values.set("sort", sort);
             values.set("dir", desc ? "desc" : "asc");
@@ -279,6 +282,17 @@ export default function Catalog({
           </>
         )}
       </div>
+      {params.get("missing") && (
+        <button onClick={() => change({})}>
+          {params.get("missing") === "owner"
+            ? "Без владельца"
+            : "Без описания полей"}{" "}
+          <X size={14} />
+        </button>
+      )}
+      {data?.cursor_reset && (
+        <p role="status">Состав выборки изменился. Открыта первая страница.</p>
+      )}
       {error && (
         <Feedback text={error} kind="error" retry={() => location.reload()} />
       )}

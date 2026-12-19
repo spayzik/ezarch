@@ -137,3 +137,26 @@ def test_duplicate_codes_and_documents_keep_separate_evidence():
         assert len({f[1] for f in report["facts"]}) == 2
         assert all("Непроверенный" in f[0] for f in report["facts"])
         assert "расхождениях" in report["gap"]
+
+
+@pytest.mark.parametrize(
+    "patch", [None, {"owner_group": "   ", "name": None, "purpose": ""}]
+)
+def test_incomplete_card_keeps_id_and_marks_gaps(patch):
+    from psycopg.types.json import Jsonb
+
+    setup_catalog()
+    with tx() as c:
+        c.execute(
+            """update systems set data=(data-'owner_group'-'name'-'purpose')||%s
+            where id='ERP'""",
+            (Jsonb(patch or {}),),
+        )
+        result = execute(c, "analyst", "search_catalog", "ERP")
+        text, link = result["facts"][0]
+        assert link == "/systems/ERP" and text.startswith("ERP")
+        assert "Название не указано" in text
+        assert "Назначение не указано" in text
+        assert "Владелец не указан" in text
+        assert "неполные" in result["gap"]
+        assert not execute(c, "sales_reader", "search_catalog", "ERP")["facts"]

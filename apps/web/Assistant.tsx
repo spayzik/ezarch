@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Feedback } from "./Workspace";
 import { useEffect, useState, useRef } from "react";
-import { session } from "./auth";
+import { session, identity, role } from "./auth";
 import { api } from "./main";
 import { Link } from "react-router-dom";
 const names: Record<string, string> = {
@@ -18,7 +18,23 @@ const names: Record<string, string> = {
   review_links: "Связи на проверке",
   propose_change: "Предложить изменение",
 };
+type RequestFields = Record<string, string>;
+// Keep only a few inputs in the signed-in document. The history entry
+// contains the numeric job ID, never the question or its answer.
+const recent = new Map<number, { owner: string; fields: RequestFields }>();
+function rememberJob(id?: number, fields?: RequestFields) {
+  const state = { ...history.state };
+  if (state.assistantJob) recent.delete(state.assistantJob);
+  delete state.assistantJob;
+  if (id && fields) {
+    if (recent.size >= 10) recent.delete(recent.keys().next().value!);
+    recent.set(id, { owner: identity, fields });
+    state.assistantJob = id;
+  }
+  history.replaceState(state, "");
+}
 type Result = {
+  jobID?: number;
   revision: number;
   historical?: boolean;
   period?: number;
@@ -28,6 +44,20 @@ type Result = {
   tool?: string;
   error?: string;
 };
+async function readReply(id: number): Promise<Result> {
+  const { status, result } = await api("jobs/" + id);
+  if (status === "done" && result?.scope === role && result?.tool in names) {
+    return { ...result, jobID: id };
+  }
+  return {
+    error:
+      (status === "cancelled" && result?.error) ||
+      "Предыдущий ответ недоступен. Повторите запрос.",
+    revision: 0,
+    gap: "",
+    facts: [],
+  };
+}
 export default function Assistant({
   context = "",
   tool = "",
@@ -39,6 +69,7 @@ export default function Assistant({
 }) {
   const form = useRef<HTMLFormElement>(null);
   const locationParams = new URLSearchParams(location.search);
+  const [restored, restore] = useState<RequestFields>({});
   const [unavailable, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [config, set] = useState<{
@@ -52,8 +83,32 @@ export default function Assistant({
   useEffect(() => {
     let active = true;
     api("assistant").then(
-      (value) => {
-        if (active) set(value);
+      async (value) => {
+        if (!active) return;
+        const id = history.state?.assistantJob;
+        const saved =
+          !embedded && Number.isSafeInteger(id) ? recent.get(id) : undefined;
+        if (saved && saved.owner === identity) {
+          try {
+            const result = await readReply(id);
+            if (!active) return;
+            if (result.error) rememberJob();
+            else if (value.tools.includes(result.tool)) restore(saved.fields);
+            else throw Error();
+            show(result);
+          } catch {
+            if (!active) return;
+            rememberJob();
+            show({
+              error:
+                "Предыдущий ответ недоступен. Проверьте права или повторите запрос.",
+              revision: 0,
+              gap: "",
+              facts: [],
+            });
+          }
+        }
+        set(value);
       },
       () => {
         if (active) fail(true);
@@ -62,13 +117,51 @@ export default function Assistant({
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, embedded]);
+  useEffect(() => {
+    const id = answer?.jobID;
+    if (!id) return;
+    let active = true;
+    let pending = false;
+    const verify = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      const refreshed = await readReply(id).catch(() => ({
+        error: "Не удалось проверить актуальность ответа. Повторите запрос.",
+        revision: 0,
+        gap: "",
+        facts: [],
+      }));
+      pending = false;
+      if (!active || !refreshed.error) return;
+      if (!embedded && history.state?.assistantJob === id) rememberJob();
+      const input = form.current?.elements.namedItem(
+        "query",
+      ) as HTMLInputElement | null;
+      if (input) input.value = "";
+      restore({});
+      show(refreshed);
+    };
+    const timer = setInterval(verify, 10000);
+    window.addEventListener("focus", verify);
+    document.addEventListener("visibilitychange", verify);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", verify);
+      document.removeEventListener("visibilitychange", verify);
+    };
+  }, [answer?.jobID, embedded]);
+  function clearReply() {
+    show(undefined);
+    if (!embedded && history.state?.assistantJob) rememberJob();
+  }
   function prepare(key: string, value: string) {
     const fields = form.current!.elements;
     (fields.namedItem("tool") as HTMLSelectElement).value = key;
     const input = fields.namedItem("query") as HTMLInputElement;
     input.value = value;
-    show(undefined);
+    clearReply();
     input.focus();
   }
   return (
@@ -99,7 +192,8 @@ export default function Assistant({
             ref={form}
             className="ask"
             aria-busy={busy}
-            onChange={() => show(undefined)}
+            autoComplete="off"
+            onChange={clearReply}
             onSubmit={async (e) => {
               e.preventDefault();
               const body = Object.fromEntries(
@@ -115,7 +209,7 @@ export default function Assistant({
               )
                 return;
               wait(true);
-              show(undefined);
+              clearReply();
               try {
                 const j = await api("assistant", {
                   ...body,
@@ -126,8 +220,18 @@ export default function Assistant({
                   await new Promise((r) => setTimeout(r, 500));
                   if (!form.current) return;
                   const d = await api("jobs/" + j.id);
+                  if (!form.current) return;
                   if (d.result) {
-                    show(d.result);
+                    if (
+                      !embedded &&
+                      d.status === "done" &&
+                      d.result.tool !== "propose_change"
+                    )
+                      rememberJob(j.id, body as RequestFields);
+                    show({
+                      ...d.result,
+                      jobID: d.status === "done" ? j.id : undefined,
+                    });
                     return;
                   }
                 }
@@ -149,7 +253,10 @@ export default function Assistant({
               disabled={busy}
               aria-label="Инструмент"
               name="tool"
-              defaultValue={config.tools.includes(tool) ? tool : undefined}
+              defaultValue={
+                restored.tool ??
+                (config.tools.includes(tool) ? tool : undefined)
+              }
             >
               {config.configured && <option value="">Выбор моделью</option>}
               {config.tools.map((k) => (
@@ -163,7 +270,7 @@ export default function Assistant({
               <input
                 name="query"
                 disabled={busy}
-                defaultValue={context}
+                defaultValue={restored.query ?? context}
                 placeholder="ERP, A2, Price, PROD…"
                 maxLength={160}
                 required
@@ -175,7 +282,9 @@ export default function Assistant({
                 <select
                   disabled={busy}
                   name="environment"
-                  defaultValue={locationParams.get("env") || ""}
+                  defaultValue={
+                    restored.environment ?? locationParams.get("env") ?? ""
+                  }
                 >
                   <option value="">Из запроса</option>
                   <option>PROD</option>
@@ -192,7 +301,9 @@ export default function Assistant({
                     type="number"
                     min="2000"
                     max="2099"
-                    defaultValue={locationParams.get("period") || "2026"}
+                    defaultValue={
+                      restored.period ?? locationParams.get("period") ?? "2026"
+                    }
                   />
                 </label>
               )}
@@ -202,7 +313,9 @@ export default function Assistant({
                   <input
                     name="revision"
                     disabled={busy}
-                    defaultValue={locationParams.get("revision") || ""}
+                    defaultValue={
+                      restored.revision ?? locationParams.get("revision") ?? ""
+                    }
                     type="number"
                     min="1"
                     placeholder="Текущая"

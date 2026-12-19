@@ -1,6 +1,52 @@
 {
   "components": {
     "schemas": {
+      "Answer": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Domain",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Owner",
+            "type": "string"
+          },
+          "peer": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Peer",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "owner",
+          "purpose",
+          "domain"
+        ],
+        "title": "Answer",
+        "type": "object"
+      },
       "Assignment": {
         "properties": {
           "duty": {
@@ -189,6 +235,11 @@
               }
             ],
             "title": "Deployed Units"
+          },
+          "included_in_plan": {
+            "default": false,
+            "title": "Included In Plan",
+            "type": "boolean"
           },
           "integrator": {
             "anyOf": [
@@ -466,15 +517,36 @@
               "license",
               "support",
               "service",
-              "infra"
+              "infra",
+              "purchase",
+              "contractor",
+              "shared"
             ],
             "title": "Category",
             "type": "string"
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "maxLength": 96,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract"
           },
           "currency": {
             "pattern": "^[A-Z]{3}$",
             "title": "Currency",
             "type": "string"
+          },
+          "included": {
+            "default": false,
+            "title": "Included",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -501,6 +573,19 @@
               }
             ],
             "title": "Rate"
+          },
+          "rate_source": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Source"
           },
           "rated": {
             "anyOf": [
@@ -992,6 +1077,31 @@
           "y"
         ],
         "title": "Position",
+        "type": "object"
+      },
+      "Request": {
+        "additionalProperties": false,
+        "properties": {
+          "recipient": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Recipient",
+            "type": "string"
+          },
+          "system_code": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "System Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system_code",
+          "recipient"
+        ],
+        "title": "Request",
         "type": "object"
       },
       "RequestContext": {
@@ -2037,6 +2147,21 @@
           },
           {
             "in": "query",
+            "name": "missing",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "owner",
+                "fields"
+              ],
+              "title": "Missing",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -2769,6 +2894,10 @@
             "required": false,
             "schema": {
               "default": "plan",
+              "enum": [
+                "plan",
+                "actual"
+              ],
               "title": "Kind",
               "type": "string"
             }
@@ -3388,6 +3517,16 @@
             "schema": {
               "default": "",
               "title": "Cursor",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Before",
               "type": "string"
             }
           },
@@ -4411,6 +4550,16 @@
               "title": "Period",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4544,6 +4693,34 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": 8,
+              "maximum": 32,
+              "minimum": 1,
+              "title": "Depth",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Environment"
+            }
           }
         ],
         "responses": {
@@ -4625,6 +4802,211 @@
           }
         },
         "summary": "Mapping"
+      }
+    },
+    "/api/v1/onboarding": {
+      "get": {
+        "operationId": "inventory_api_v1_onboarding_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Inventory"
+      }
+    },
+    "/api/v1/onboarding/requests": {
+      "post": {
+        "operationId": "assign_api_v1_onboarding_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Assign"
+      }
+    },
+    "/api/v1/onboarding/requests/{id}/answer": {
+      "post": {
+        "operationId": "answer_api_v1_onboarding_requests__id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Answer"
+      }
+    },
+    "/api/v1/onboarding/requests/{id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_onboarding_requests__id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Cancel"
       }
     },
     "/api/v1/operations/dependencies": {
@@ -4769,9 +5151,20 @@
             "required": false,
             "schema": {
               "default": 6,
-              "maximum": 8,
+              "maximum": 16,
               "minimum": 1,
               "title": "Depth",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
               "type": "integer"
             }
           }
@@ -4945,6 +5338,10 @@
             "required": false,
             "schema": {
               "default": "plan",
+              "enum": [
+                "plan",
+                "actual"
+              ],
               "title": "Kind",
               "type": "string"
             }
@@ -5281,6 +5678,10 @@
             "required": false,
             "schema": {
               "default": "plan",
+              "enum": [
+                "plan",
+                "actual"
+              ],
               "title": "Kind",
               "type": "string"
             }
@@ -5436,6 +5837,21 @@
             "schema": {
               "default": "",
               "title": "Target",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "participant",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "sender",
+                "receiver"
+              ],
+              "title": "Participant",
               "type": "string"
             }
           },

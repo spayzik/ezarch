@@ -19,6 +19,7 @@ from .portfolio import report
 
 technical = field_roles
 finance = ["finance", "director"]
+financial_tools = {"license_review", "calculate_tco", "compare_capabilities"}
 permissions = {
     "search_catalog": roles,
     "search_documents": documents.READERS,
@@ -287,6 +288,13 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
         )
         rev = revision
     event(c, user, "assistant", {"tool": tool, "rev": rev})
+    # Capture before reading any amounts. A concurrent commit invalidates the
+    # whole answer, even when it finishes before the worker saves its result.
+    finance_version = (
+        c.execute("select version from finance_clock").fetchone()["version"]
+        if tool in financial_tools
+        else None
+    )
     facts = []
     gap = "Нет подтверждённых данных"
     if tool == "review_links":
@@ -309,27 +317,28 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
             "Первые 20. " if len(rows) > 20 else ""
         ) + "Свидетельство не подтверждает состав полей или публикацию связи."
     elif tool == "search_catalog":
+        incomplete = False
         for r in c.execute(
-            f"""select data from {visible(user, "systems")}
-              where strpos(lower(data::text),lower(%s))>0 or id in
+            f"""select id,data from {visible(user, "systems")}
+              where id=%s or strpos(lower(data::text),lower(%s))>0 or id in
                  (select system_id from aliases where strpos(lower(alias),lower(%s))>0
                     and (%s::text is null or environment=%s))
               order by id=%s desc,id limit 11""",
-            (q, q, environment, environment, q),
+            (q, q, q, environment, environment, q),
         ):
             s = r["data"]
-            facts.append(
-                [
-                    s["name"]
-                    + " · "
-                    + s["purpose"]
-                    + " · "
-                    + s["owner_group"]
-                    + " · SLA: "
-                    + (s.get("sla") or "не задан"),
-                    "/systems/" + quote(s["external_id"], safe=""),
-                ]
-            )
+            values = [r["id"]]
+            for key, fallback in (
+                ("name", "Название не указано"),
+                ("purpose", "Назначение не указано"),
+                ("owner_group", "Владелец не указан"),
+            ):
+                value = (s.get(key) or "").strip()
+                incomplete |= not value
+                if not value or value != r["id"] or key != "name":
+                    values.append(value or fallback)
+            values.append("SLA: " + (s.get("sla") or "не задан"))
+            facts.append([" · ".join(values), "/systems/" + quote(r["id"], safe="")])
         if len(facts) > 10:
             facts = facts[:10]
             gap = "Показаны первые 10 систем. Уточните код или название."
@@ -338,6 +347,11 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
                 "Фактическую доступность из этой карточки определить нельзя"
                 if facts
                 else "Нет доступной карточки"
+            )
+        if incomplete:
+            gap = (
+                "Есть неполные карточки. Запросите проверку у ответственной команды. "
+                + gap
             )
     elif tool == "search_documents":
         facts = [
@@ -555,6 +569,7 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
     return {
         "revision": rev,
         "historical": historical,
+        "finance_version": finance_version,
         "environment": environment
         if tool
         in (

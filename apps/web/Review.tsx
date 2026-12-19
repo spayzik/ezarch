@@ -3,9 +3,10 @@ import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
 import { role } from "./auth";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
+import "./review-drafts.css";
 type Proposal = {
   id: number;
   status: string;
@@ -40,7 +41,38 @@ export default function Review() {
   const selected = useRef<HTMLButtonElement>(null);
   const [busy, wait] = useState(true);
   const [error, warn] = useState("");
-  const [saving, save] = useState(false);
+  const [saving, save] = useState<number>();
+  const [tools, expand] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [drafts, setDrafts] = useState<Record<number, Record<string, string>>>(
+    {},
+  );
+  function clearDraft(id: number) {
+    setDrafts((previous) => {
+      const copy = { ...previous };
+      delete copy[id];
+      return copy;
+    });
+  }
+  function field(name: string, initial = "") {
+    return {
+      name,
+      value: drafts[r.id]?.[name] ?? initial,
+      disabled: saving === r.id,
+      onChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+        const value = event.currentTarget.value;
+        setDrafts((previous) => ({
+          ...previous,
+          [r.id]: { ...previous[r.id], [name]: value },
+        }));
+      },
+    };
+  }
+  function cancel() {
+    clearDraft(r.id);
+    warn("");
+    document.querySelector<HTMLInputElement>(".comparison form input")?.focus();
+  }
   const [rows, set] = useState<Proposal[]>([]),
     [aliases, bindings] = useState<
       {
@@ -101,8 +133,32 @@ export default function Review() {
   }, [r?.id]);
   return (
     <>
-      <h1>Сверка данных</h1>
-      <div className="toolbar reviewTools">
+      <div className="reviewTitle">
+        <h1>Сверка данных</h1>
+        <button
+          ref={opener}
+          type="button"
+          aria-expanded={tools}
+          aria-controls="reviewTools"
+          onClick={() => expand(!tools)}
+        >
+          Источники и анкеты
+        </button>
+      </div>
+      <div
+        className={"toolbar reviewTools" + (tools ? " expanded" : "")}
+        id="reviewTools"
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            tools &&
+            !document.querySelector("dialog[open]")
+          ) {
+            expand(false);
+            opener.current?.focus();
+          }
+        }}
+      >
         {" "}
         <Schedules />
         <Feeds />
@@ -207,6 +263,7 @@ export default function Review() {
         }).map(([v, t]) => (
           <button
             key={v}
+            aria-pressed={filter === v}
             className={filter === v ? "chosen" : ""}
             onClick={() => {
               show(v);
@@ -352,6 +409,8 @@ export default function Review() {
                     const flow = String(
                       new FormData(x.currentTarget).get("flow"),
                     );
+                    if (saving != null) return;
+                    save(r.id);
                     try {
                       await api(
                         "review/" +
@@ -360,10 +419,13 @@ export default function Review() {
                           new URLSearchParams({ flow }),
                         {},
                       );
+                      clearDraft(r.id);
                       show("matched");
                       update();
                     } catch (err) {
                       warn((err as Error).message);
+                    } finally {
+                      save(undefined);
                     }
                   }}
                 >
@@ -374,13 +436,29 @@ export default function Review() {
                   </p>
                   <label>
                     Код подтверждённого потока
-                    <input name="flow" required placeholder="Например, F-A4" />
+                    <input
+                      {...field("flow")}
+                      required
+                      placeholder="Например, F-A4"
+                    />
                   </label>
-                  <button className="primary">Подтвердить соответствие</button>
+                  <button disabled={saving != null} className="primary">
+                    Подтвердить соответствие
+                  </button>
+                  {drafts[r.id] && (
+                    <button
+                      type="button"
+                      disabled={saving === r.id}
+                      onClick={cancel}
+                    >
+                      Отменить ввод
+                    </button>
+                  )}
                 </form>
               )}
             {["pending", "sent"].includes(filter) && role !== "architect" && (
               <form
+                className={e.new ? "reviewFieldForm" : undefined}
                 key={r.id}
                 onSubmit={async (x) => {
                   x.preventDefault();
@@ -397,34 +475,37 @@ export default function Review() {
                   p.set("action", action);
                   const note = p.get("note") || "";
                   p.delete("note");
-                  if (saving) return;
-                  save(true);
+                  if (saving != null) return;
+                  save(r.id);
                   try {
                     const id = await api("review/" + r.id + "?" + p, { note });
+                    clearDraft(r.id);
                     if (id) location.assign("/changes/" + id);
                     else update();
                   } catch (err) {
                     warn((err as Error).message);
                   } finally {
-                    save(false);
+                    save(undefined);
                   }
                 }}
               >
                 <label>
                   Комментарий
-                  <input name="note" />
+                  <input {...field("note")} />
                 </label>
                 {e.new && (
                   <>
                     <label>
                       Подтверждённый мастер
-                      <input name="master" />
+                      <input {...field("master")} />
                     </label>
                     <label>
                       Версия
-                      <input name="version" />
+                      <input {...field("version")} />
                     </label>
-                    <button value="draft">Создать проект версии</button>
+                    <button disabled={saving != null} value="draft">
+                      Создать проект версии
+                    </button>
                   </>
                 )}
                 {(e.alias || e.route?.receiver_alias) &&
@@ -439,13 +520,15 @@ export default function Review() {
                       <label>
                         Код существующей системы
                         <input
-                          name="target"
+                          {...field("target")}
                           placeholder={
                             e.alias?.possible_system || "Введите код"
                           }
                         />
                       </label>
-                      <button value="draft">Предложить привязку</button>
+                      <button disabled={saving != null} value="draft">
+                        Предложить привязку
+                      </button>
                     </>
                   )}
                 {!!unresolved.length && (
@@ -456,7 +539,7 @@ export default function Review() {
                     </p>
                     <label>
                       Участник вызова
-                      <select name="participant">
+                      <select {...field("participant", unresolved[0].side)}>
                         {unresolved.map((x) => (
                           <option key={x.side} value={x.side}>
                             {x.side === "sender" ? "Откуда" : "Куда"} · {x.id}
@@ -466,13 +549,17 @@ export default function Review() {
                     </label>
                     <label>
                       Код существующей системы
-                      <input name="target" placeholder="Например, CPQ" />
+                      <input {...field("target")} placeholder="Например, CPQ" />
                     </label>
-                    <button value="draft">Предложить привязку</button>
+                    <button disabled={saving != null} value="draft">
+                      Предложить привязку
+                    </button>
                   </>
                 )}
                 {e.survey && !r.published && !r.owner_conflict && (
-                  <button value="draft">Создать проект карточки</button>
+                  <button disabled={saving != null} value="draft">
+                    Создать проект карточки
+                  </button>
                 )}
                 {e.survey &&
                   r.published &&
@@ -483,15 +570,30 @@ export default function Review() {
                         В комментарии укажите основание смены владельца. Другие
                         поля карточки останутся без изменений.
                       </p>
-                      <button value="owner">
+                      <button disabled={saving != null} value="owner">
                         Предложить владельца · {e.survey.owner}
                       </button>
                     </>
                   )}
-                <button value="reject">Отклонить</button>
+                <button disabled={saving != null} value="reject">
+                  Отклонить
+                </button>
                 {filter === "pending" && (
-                  <button className="primary" value="sent">
+                  <button
+                    disabled={saving != null}
+                    className="primary"
+                    value="sent"
+                  >
                     Передать на проверку
+                  </button>
+                )}
+                {drafts[r.id] && (
+                  <button
+                    type="button"
+                    disabled={saving === r.id}
+                    onClick={cancel}
+                  >
+                    Отменить ввод
                   </button>
                 )}
               </form>
