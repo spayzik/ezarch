@@ -110,8 +110,15 @@ def work():
 
 
 if __name__ == "__main__":
+    from .attestation import reconcile
+
+    next_scan = 0.0
     while True:
         try:
+            if time.monotonic() >= next_scan:
+                with tx() as c:
+                    reconcile(c)
+                next_scan = time.monotonic() + 60
             if not work():
                 time.sleep(1)
         except (OperationalError, ConnectionFailure):

@@ -323,6 +323,50 @@
         "title": "Question",
         "type": "object"
       },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "source",
+              "system"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner_group": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Owner Group",
+            "type": "string"
+          },
+          "target": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "owner_group",
+          "days"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
       "Scope": {
         "properties": {
           "domains": {
@@ -2176,6 +2220,93 @@
           }
         },
         "summary": "Revisions"
+      }
+    },
+    "/api/v1/schedules": {
+      "get": {
+        "operationId": "list_reviews_api_v1_schedules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Reviews"
+      },
+      "put": {
+        "operationId": "schedule_api_v1_schedules_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Schedule"
+      }
+    },
+    "/api/v1/schedules/{id}/attest": {
+      "post": {
+        "operationId": "attest_api_v1_schedules__id__attest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attest"
       }
     },
     "/api/v1/search": {

@@ -1,3 +1,4 @@
+import Schedules from "./Schedules";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -53,6 +54,7 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
+      <Schedules />
       <details className="versions">
         <summary>Журнал источников · {sources.length}</summary>
         {sources.map((x) => (

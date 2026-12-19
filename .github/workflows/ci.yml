@@ -43,6 +43,7 @@ jobs:
       - run: node tests/e2e/versions.mjs
       - run: node tests/e2e/costs.mjs
       - run: node tests/e2e/access.mjs
+      - run: node tests/e2e/schedules.mjs
       - run: npm ci --prefix packages/contracts
       - name: Check API contract
         run: |

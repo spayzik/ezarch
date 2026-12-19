@@ -192,6 +192,9 @@ def sync(c, kind, d):
                 "update proposals set environment=%s where fingerprint=%s and environment is null",
                 (env, fingerprint),
             )
+    from .attestation import reconcile
+
+    reconcile(c)
     return count
 
 

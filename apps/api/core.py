@@ -284,6 +284,12 @@ def advance(c, user, id, action):
         for k in tables:
             for t, d in row["body"]:
                 if k == t:
+                    if k == "systems":
+                        d = {
+                            key: value
+                            for key, value in d.items()
+                            if key != "attestation_request"
+                        }
                     c.execute(
                         f"insert into {k}(id,data) values(%s,%s) on conflict(id) do update set data=excluded.data",
                         (d["external_id"], Jsonb(d)),
@@ -291,6 +297,9 @@ def advance(c, user, id, action):
         c.execute(
             "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
         )
+        from .attestation import complete
+
+        complete(c, id, rev["rev"])
         capture(c, versions, affected | touched(c, row["body"]), rev["rev"])
         from .access import invalidate
 

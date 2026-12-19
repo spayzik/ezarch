@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from . import (
     access,
     assistant,
+    attestation,
     contracts,
     discovery,
     expenses,
@@ -236,6 +237,7 @@ jobs.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
+attestation.register(api, User, DB)
 app.include_router(api)
 
 
