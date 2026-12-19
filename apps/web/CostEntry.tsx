@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { api } from "./main";
 import { useState } from "react";
 export default function CostEntry({
@@ -15,8 +16,7 @@ export default function CostEntry({
   const [notice, set] = useState("");
   return (
     <>
-      <details className="versions">
-        <summary>Добавить статью расходов</summary>
+      <Sheet primary title={<> Добавить статью расходов </>}>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -45,6 +45,7 @@ export default function CostEntry({
               shares,
             });
             form.reset();
+            form.closest("dialog")?.close();
             change("RUB");
             set(
               "Учтено без НДС · " +
@@ -144,7 +145,7 @@ export default function CostEntry({
           ))}
           <button className="primary">Учесть расходы</button>
         </form>
-      </details>
+      </Sheet>
       {notice && <p role="status">{notice}</p>}
     </>
   );

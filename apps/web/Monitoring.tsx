@@ -1,3 +1,5 @@
+import { ArrowUpRight } from "lucide-react";
+import { Sheet, Feedback, Empty } from "./Workspace";
 import { DependencyForm, Impact, type Effect, type Placement } from "./Impact";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
@@ -63,92 +65,105 @@ export default function Monitoring() {
   return (
     <>
       <h1>Мониторинг</h1>
-      {["PROD", "TEST", "DEV"].map((x) => (
-        <button
-          key={x}
-          className={x === env ? "chosen" : ""}
-          onClick={() => {
-            update({ env: x });
-          }}
-        >
-          {x}
-        </button>
-      ))}
-      <button onClick={() => refresh(tick + 1)}>Обновить</button>
-      <h2>Экземпляры</h2>
-      {role === "ops" && (
-        <details className="versions" key={env}>
-          <summary>Настроить экземпляр</summary>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const node = e.currentTarget;
-              const values = Object.fromEntries(new FormData(node));
-              await api("health/instances", {
-                ...values,
-                ttl: Number(values.ttl),
-                environment: env,
-              });
-              node.reset();
-              refresh(tick + 1);
+      <div className="toolbar">
+        <span>Окружение</span>
+        {["PROD", "TEST", "DEV"].map((x) => (
+          <button
+            key={x}
+            aria-pressed={x === env}
+            className={x === env ? "chosen" : ""}
+            onClick={() => {
+              update({ env: x });
             }}
           >
-            <p>
-              Окружение {env}. Для изменения привязки укажите код ИС и
-              существующий экземпляр.
-            </p>
-            <label>
-              Код системы
-              <input name="system" required />
-            </label>
-            <label>
-              Экземпляр
-              <input name="id" required />
-            </label>
-            <label>
-              Метка instance в Prometheus
-              <input name="metric_label" required />
-            </label>
-            <label>
-              Порог свежести, с
-              <input
-                type="number"
-                min="1"
-                max="86400"
-                name="ttl"
-                defaultValue="120"
-                required
-              />
-            </label>
-            <label>
-              UID панели Grafana
-              <input name="dashboard" />
-            </label>
-            <button className="primary">Сохранить привязку</button>
-          </form>
-        </details>
+            {x}
+          </button>
+        ))}
+        <button onClick={() => refresh(tick + 1)}>Обновить</button>
+      </div>
+      {!data && (
+        <Feedback kind="loading" text="Получаем состояние экземпляров…" />
       )}
-      {data && (
-        <DependencyForm
-          environment={env}
-          instances={data.instances.map((x) => x.id)}
-          refresh={reload}
-        />
-      )}
+      <div className="toolbar instances">
+        <h2>Экземпляры</h2>
+        <div className="spacer" />
+        {role === "ops" && (
+          <Sheet key={env} primary title={<> Настроить экземпляр </>}>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const node = e.currentTarget;
+                const values = Object.fromEntries(new FormData(node));
+                await api("health/instances", {
+                  ...values,
+                  ttl: Number(values.ttl),
+                  environment: env,
+                });
+                node.reset();
+                node.closest("dialog")?.close();
+                refresh(tick + 1);
+              }}
+            >
+              <p>
+                Окружение {env}. Для изменения привязки укажите код ИС и
+                существующий экземпляр.
+              </p>
+              <label>
+                Код системы
+                <input name="system" required />
+              </label>
+              <label>
+                Экземпляр
+                <input name="id" required />
+              </label>
+              <label>
+                Метка instance в Prometheus
+                <input name="metric_label" required />
+              </label>
+              <label>
+                Порог свежести, с
+                <input
+                  type="number"
+                  min="1"
+                  max="86400"
+                  name="ttl"
+                  defaultValue="120"
+                  required
+                />
+              </label>
+              <label>
+                UID панели Grafana
+                <input name="dashboard" />
+              </label>
+              <button className="primary">Сохранить привязку</button>
+            </form>
+          </Sheet>
+        )}
+        {data && (
+          <DependencyForm
+            environment={env}
+            instances={data.instances.map((x) => x.id)}
+            refresh={reload}
+          />
+        )}
+      </div>
       {data?.instances.length === 0 && (
-        <p>В этом окружении нет настроенных экземпляров</p>
+        <Empty>В этом окружении нет настроенных экземпляров</Empty>
       )}
       {data?.instances.map((i) => (
-        <section key={i.id}>
-          <b>
-            {i.system} / {i.id}
-          </b>
-          <p>
-            {i.metric_label} · {i.status} · порог свежести {i.ttl} с
-          </p>
-          <button onClick={() => update({ env, instance: i.id })}>
-            Зависимости {i.id}
-          </button>
+        <section className="instance" key={i.id}>
+          <div className="instanceInfo">
+            <b>
+              {i.system} / {i.id}
+            </b>
+            <p>
+              {i.metric_label} · <span className="health">{i.status}</span> ·
+              порог свежести {i.ttl} с
+            </p>
+            <button onClick={() => update({ env, instance: i.id })}>
+              Зависимости {i.id}
+            </button>
+          </div>
           {data.placements
             .filter((p) => p.instance === i.id)
             .map((p) => (
@@ -174,7 +189,7 @@ export default function Monitoring() {
             ))}
           {i.grafana && (
             <a href={i.grafana} rel="noreferrer" target="_blank">
-              Показать интервал в Grafana ↗
+              Показать интервал в Grafana <ArrowUpRight aria-hidden="true" />
             </a>
           )}
           {i.values?.map((v) => (
@@ -196,10 +211,10 @@ export default function Monitoring() {
         />
       )}
       <h2>Лента инцидента</h2>
-      {data?.events.length === 0 && <p>Нет событий в этом окружении</p>}
+      {data?.events.length === 0 && <Empty>Нет событий в этом окружении</Empty>}
       {data?.events.map((e) => (
-        <div className="row" key={e.id}>
-          {new Date(e.occurred).toLocaleString("ru")}
+        <div className="eventLine" key={e.id}>
+          <time>{new Date(e.occurred).toLocaleString("ru")}</time>
           <b>{e.classification}</b>
           {e.instance} · {e.fact} · {e.team}
           {e.classification === "Факт" && (

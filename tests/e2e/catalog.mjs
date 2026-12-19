@@ -10,16 +10,16 @@ const base = process.env.TEST_BASE;
 try {
   await page.goto(base + "systems");
   await page.getByText("Найдено · 500").waitFor();
-  const first = await page.locator(".row a").first().innerText();
+  const first = await page.locator(".rowSelect").first().innerText();
   await click("Следующие");
   await page.waitForURL("**/systems?after=*");
   await page.getByText("Предыдущие").waitFor();
-  const second = await page.locator(".row a").first().innerText();
+  const second = await page.locator(".rowSelect").first().innerText();
   assert.notEqual(first, second);
   await page.locator(".row a").first().click();
   await click("← Реестр");
   await page.getByText("Предыдущие").waitFor();
-  assert.equal(await page.locator(".row a").first().innerText(), second);
+  assert.equal(await page.locator(".rowSelect").first().innerText(), second);
   await page.goto(base + "integrations");
   await page.fill('.filters input[name="sender"]', "ERP");
   await click("Применить");
@@ -27,7 +27,7 @@ try {
   await page.screenshot({ path: "docs/catalog.png" });
   await page.goto(base + "data/P99999");
   await page.getByRole("heading", { name: "value99999" }).waitFor();
-  await click("На карте ↗");
+  await click("На карте");
   await page.getByText("Открыть интеграцию →").waitFor();
   await click("Открыть интеграцию →");
   await page.getByText(/value99999 ·/).waitFor();

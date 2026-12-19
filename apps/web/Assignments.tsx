@@ -37,8 +37,8 @@ export default function Assignments({
       ))}
       {!team.active.length && <p>Ответственный не назначен</p>}
       {!compact && (
-        <details className="versions">
-          <summary>Участники и история назначений</summary>
+        <section className="versions assignments">
+          <h3>Участники и история назначений</h3>
           <p>
             Публикацию согласуют обе стороны обмена. Назначение ответственного
             не даёт права подписи.
@@ -83,7 +83,7 @@ export default function Assignments({
                 : ""}
             </p>
           ))}
-        </details>
+        </section>
       )}
     </>
   );

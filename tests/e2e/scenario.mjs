@@ -23,7 +23,7 @@ try {
   await page.getByText("Проверить внутреннюю операцию").waitFor();
   await click("Сохранить вариант");
   await page
-    .locator("summary")
+    .locator("button.sheetButton")
     .filter({ hasText: "Вариант №" })
     .first()
     .click();

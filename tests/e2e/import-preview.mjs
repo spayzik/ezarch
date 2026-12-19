@@ -18,16 +18,14 @@ try {
   await page.reload();
   await click("Сопоставить колонки и скачать CSV");
   await click("Тестовый профиль");
-  await click("Сопоставить колонки и скачать CSV");
+  await page.keyboard.press("Escape");
   const csv =
     "external_id,name,domain,purpose,owner_group,plan_rub_2026\nCRM,Сделки,Продажи,Сделки,sales,7654321\nEXAMPLE,Сервис,ИТ,,bus,7654321";
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "systems.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(csv),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "systems.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
   await click("Проверить");
   await page.getByText("Изменений · 1", { exact: true }).waitFor();
   await page.getByText("Исключено строк · 1").waitFor();

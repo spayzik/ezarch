@@ -1,3 +1,4 @@
+import { Feedback } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ReactFlow, Background, Controls, Position } from "@xyflow/react";
@@ -46,7 +47,12 @@ export default function Neighborhood({ hub }: { hub: string }) {
   );
   const update = (patch: Record<string, string>) =>
     go({ system, env: environment, by: groupBy, ...patch });
-  if (!data) return <article>Загрузка связей…</article>;
+  if (!data)
+    return (
+      <article>
+        <Feedback kind="loading" text="Загрузка связей…" />
+      </article>
+    );
   const groups = data.neighbors;
   const selected = (name: string) =>
     update({ group: name, offset: String(offset) });
@@ -118,7 +124,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
             <Background gap={19} />
           </ReactFlow>
         </div>
-        <article>
+        <article className="groups">
           {group ? (
             <>
               <button onClick={() => update({ offset: String(offset) })}>

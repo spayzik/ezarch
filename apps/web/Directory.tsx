@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import FilePicker from "./FilePicker";
 import { useEffect, useState } from "react";
 import { api } from "./main";
@@ -16,8 +17,7 @@ export default function Directory() {
     load();
   }, []);
   return (
-    <details className="versions">
-      <summary>Каталоги пользователей</summary>
+    <Sheet title={<> Каталоги пользователей </>}>
       <p>
         Выгрузка JSON по objectGUID. Блокировка отзывает сессии привязанных
         сотрудников. Распределение ролей выполняется отдельно.
@@ -49,6 +49,6 @@ export default function Directory() {
           </p>
         </div>
       ))}
-    </details>
+    </Sheet>
   );
 }

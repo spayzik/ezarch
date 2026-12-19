@@ -1,3 +1,4 @@
+import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -58,10 +59,9 @@ export function DependencyForm({
     </label>
   );
   return (
-    <details className="versions">
-      <summary>
-        {ops ? "Привязать ресурс" : "Задать зависимость сервиса"}
-      </summary>
+    <Sheet
+      title={<> {ops ? "Привязать ресурс" : "Задать зависимость сервиса"} </>}
+    >
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -74,6 +74,7 @@ export function DependencyForm({
             environment,
           });
           form.reset();
+          form.closest("dialog")?.close();
           refresh();
         }}
       >
@@ -122,7 +123,7 @@ export function DependencyForm({
         </label>
         <button>Сохранить связь</button>
       </form>
-    </details>
+    </Sheet>
   );
 }
 export function Impact({

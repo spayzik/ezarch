@@ -1,3 +1,4 @@
+import { Sheet, Mark, EntityIcon, Tabs, Feedback, Empty } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Observations from "./Observations";
 import Discussion from "./Discussion";
@@ -33,6 +34,18 @@ import {
 } from "react-router-dom";
 import {
   Network,
+  Menu,
+  X,
+  ChevronRight,
+  ArrowRight,
+  ArrowUpRight,
+  Rows3,
+  Layers3,
+  LayoutGrid,
+  Wallet,
+  ShieldCheck,
+  ChevronsUpDown,
+  Waypoints,
   Server,
   ArrowRightLeft,
   Database,
@@ -40,8 +53,6 @@ import {
   GitBranch,
   Search,
   PanelLeft,
-  CircleUserRound,
-  Layers,
   Sparkles,
   Inbox,
   ChartColumn,
@@ -182,12 +193,14 @@ function App() {
   const [positions, move] = useState<Record<string, { x: number; y: number }>>(
     {},
   );
+  const [layer, setLayer] = useState("all");
+  const [nodeId, inspectNode] = useState("");
   const [canvas, display] = useState(window.innerWidth > 490);
   const [s, set] = useState<State>(),
     [error, fail] = useState(""),
     [search, q] = useState(""),
     [small, toggle] = useState(false);
-  const { pathname, search: params } = useLocation(),
+  const { pathname, search: params, state } = useLocation(),
     nav = useNavigate();
   useEffect(() => {
     let live = true;
@@ -215,6 +228,21 @@ function App() {
     };
   }, [search]);
   const selected = new URLSearchParams(params).get("flow");
+  useEffect(() => {
+    // Reveal the active step without scrolling the surrounding page.
+    for (const step of document.querySelectorAll<HTMLElement>(
+      ".flowChain .chosen,.steps button.chosen",
+    )) {
+      const strip = step.parentElement!;
+      if (strip.scrollWidth > strip.clientWidth) {
+        const { left, width } = step.getBoundingClientRect();
+        strip.scrollLeft +=
+          left -
+          strip.getBoundingClientRect().left +
+          (width - strip.clientWidth) / 2;
+      }
+    }
+  }, [selected, pathname, s, canvas]);
   const [specific, setSpecific] = useState<{
     key: string;
     field?: Row;
@@ -255,7 +283,8 @@ function App() {
     more_fields: boolean;
     error?: string;
   }>();
-  const routeKey = pathname + params;
+  // Changing inspector tabs must not reload the route or reset the camera.
+  const routeKey = pathname + "?" + (selected || "");
   const onIntegration = pathname.startsWith("/integrations/");
   const requestRoute =
     !!s?.hub && (onIntegration || (pathname === "/map" && !!selected));
@@ -288,9 +317,14 @@ function App() {
     };
   }, [requestRoute, routeKey, selected, pathname]);
   useEffect(() => {
-    window.onunhandledrejection = (e) => fail(e.reason.message);
+    window.onunhandledrejection = (e) => {
+      if (!document.querySelector("dialog[open]"))
+        fail(e.reason?.message || "Ошибка запроса");
+    };
+
     api("state").then(set);
     document.onkeydown = (e) => {
+      if (document.querySelector("dialog[open]")) return;
       if (
         e.target === document.body &&
         location.pathname === "/map" &&
@@ -306,6 +340,7 @@ function App() {
       }
       if (e.key === "Escape") {
         q("");
+        inspectNode("");
         if (window.innerWidth <= 800) toggle(false);
       }
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
@@ -320,7 +355,7 @@ function App() {
     };
   }, []);
   const alert = error && (
-    <button className="error" onClick={() => fail("")}>
+    <button role="alert" className="error" onClick={() => fail("")}>
       {error} ×
     </button>
   );
@@ -337,9 +372,19 @@ function App() {
       window.removeEventListener("focus", check);
     };
   }, [s?.access_version]);
-  if (!s) return alert || "Загрузка…";
+  if (!s)
+    return (
+      <div className="boot">
+        <Mark />
+        <Feedback
+          kind={error ? "error" : "loading"}
+          text={error || "Открываем рабочее пространство…"}
+          retry={error ? () => location.reload() : undefined}
+        />
+      </div>
+    );
   const profile = !session.demo ? (
-    <div>
+    <div className="signedIn">
       <b>{roles[role]}</b>
       <button onClick={logout}>Выйти</button>
     </div>
@@ -371,7 +416,16 @@ function App() {
     return (
       <article className="setup">
         {alert}
-        <h1>EzArch</h1>
+        <div className="wordmark">
+          <Mark />
+          EzArch
+        </div>
+        <h1>Рабочее пространство</h1>
+        <p>
+          {author
+            ? "Создайте реестр организации или выберите демонстрацию."
+            : "Для настройки требуется роль аналитика."}
+        </p>
         {profile}
         {author && (
           <form
@@ -436,14 +490,15 @@ function App() {
   if (technical) links.push(["data", "Данные", Database]);
   if (technical && role !== "auditor")
     links.push(["changes", "Изменения", GitBranch]);
-  if (role === "security") links.push(["settings", "Права доступа", Layers]);
+  if (role === "security")
+    links.push(["settings", "Права доступа", ShieldCheck]);
   if (author) links.push(["imports", "Загрузка", Upload]);
   if (author || role === "architect")
     links.push(["review", "Сверка данных", Inbox]);
   if (["finance", "director"].includes(role))
     links.push(["portfolio", "ИТ-портфель", ChartColumn]);
   if (["finance", "director"].includes(role))
-    links.push(["costs", "Лицензии", Database]);
+    links.push(["costs", "Лицензии", Wallet]);
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Activity]);
   links.push(["assistant", "AI-архитектор", Sparkles]);
@@ -466,6 +521,83 @@ function App() {
     (f) => f.interaction_id === (id || active?.interaction_id),
   );
   const focus = path.includes(active) ? active : path[0];
+  const node = find(systems, nodeId);
+  const shown = layer === "path" ? path : flows;
+  const diagram =
+    layer === "path"
+      ? systems.filter((r) =>
+          path.some((f) => [f.sender, f.receiver].includes(r.external_id)),
+        )
+      : systems;
+  const activate = (code: string) => {
+    inspectNode("");
+    nav(mapLink(params, code));
+  };
+  const version = fields.find(
+    (r) => r.flow_id === focus?.external_id,
+  )?.contract_version;
+  const currentLabel =
+    links.find((l) => l[0] === page)?.[1] ||
+    (
+      {
+        contracts: "Снимок контракта",
+        documents: "Документ",
+        setup: "Настройка",
+      } as Row
+    )[page] ||
+    "Рабочее пространство";
+  const contextValue =
+    page === "map"
+      ? node?.external_id || active?.local_code
+      : page === "integrations" && id
+        ? focus?.local_code
+        : page === "data"
+          ? detail?.field?.path
+          : page === "systems"
+            ? id
+            : page === "monitoring"
+              ? new URLSearchParams(params).get("env") || "PROD"
+              : "";
+  const contextTool =
+    (page === "map" && !node) || (page === "integrations" && id)
+      ? "describe_flow"
+      : page === "data"
+        ? "trace_field"
+        : page === "monitoring"
+          ? "incident_timeline"
+          : "search_catalog";
+  const origin = state?.back;
+  const mapOrigin = origin?.startsWith("/map")
+    ? origin.split("?")[1] || ""
+    : "";
+  const groupLinks = (title: string, keys: string[]) => {
+    const group = links.filter(([key]) => keys.includes(key));
+    return group.length ? (
+      <nav aria-label={title}>
+        <small>{title}</small>
+        {group.map(([url, label, Icon]) => (
+          <NavLink
+            key={url}
+            aria-label={label}
+            onClick={() => {
+              if (window.innerWidth <= 800) toggle(false);
+              q("");
+              inspectNode("");
+            }}
+            title={label}
+            to={"/" + url}
+            className={({ isActive }) =>
+              isActive || (!section && page === url) ? "active" : ""
+            }
+          >
+            <Icon />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+    ) : null;
+  };
+
   const info = (f: Row) => (
     <Link
       key={f.external_id}
@@ -482,37 +614,54 @@ function App() {
     }))
     .filter(({ a, b }) => a && b);
   const table = (flow?: string) => (
-    <table>
-      <thead>
-        <tr>
-          {["Откуда", "Куда", "Тип", "Обязательное", "Правило"].map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {pairs
-          .filter(
-            ({ a, b }) => !flow || [a!.flow_id, b!.flow_id].includes(flow),
-          )
-          .map(({ m, a, b }) => (
-            <tr key={m.external_id}>
-              {[a!, b!].map((r) => (
-                <td key={r.external_id}>
-                  <Link to={"/data/" + r.external_id}>{r.path}</Link>
-                </td>
-              ))}
-              <td>{a!.type}</td>
-              <td>{b!.required === "true" ? "Да" : "Нет"}</td>
-              <td>{m.rule}</td>
-            </tr>
-          ))}
-      </tbody>
-    </table>
+    <div className="tableFrame">
+      <table className="mappingTable">
+        <thead>
+          <tr>
+            {["Откуда", "Куда", "Тип", "Обязательное", "Правило"].map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {pairs
+            .filter(
+              ({ a, b }) => !flow || [a!.flow_id, b!.flow_id].includes(flow),
+            )
+            .map(({ m, a, b }) => (
+              <tr key={m.external_id}>
+                {[a!, b!].map((r) => (
+                  <td key={r.external_id}>
+                    <Link
+                      state={{
+                        back: pathname + params,
+                        returnMap:
+                          flow && flow !== r.flow_id
+                            ? mapLink(mapOrigin, flow)
+                            : undefined,
+                        returnStep: focus?.local_code,
+                      }}
+                      to={"/data/" + r.external_id}
+                    >
+                      {r.path}
+                    </Link>
+                  </td>
+                ))}
+                <td>{a!.type}</td>
+                <td>{b!.required === "true" ? "Да" : "Нет"}</td>
+                <td>{m.rule}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </div>
   );
   const entries = (type: string, labels: Row) => (
-    <details>
-      <summary>+ Создать</summary>
+    <Sheet
+      className="create"
+      primary
+      title={type === "systems" ? "Создать систему" : "Создать обмен"}
+    >
       <form
         onSubmit={async (e) => {
           const r = await api(
@@ -554,7 +703,7 @@ function App() {
         ))}
         <button className="primary">Сохранить проект</button>
       </form>
-    </details>
+    </Sheet>
   );
   const record = find(systems, id),
     field = detail?.field || find(fields, id);
@@ -628,54 +777,17 @@ function App() {
           })}
         {!id ? (
           <Catalog kind="flows" />
-        ) : (
-          focus && (
-            <>
-              <Link to={"/map?flow=" + focus.external_id}>На карте ↗</Link>
-              <p>
-                {id} / {focus.environment} / {focus.owner_group}
-              </p>
-              <div className="tabs">
-                {path.map((f) => (
-                  <div
-                    key={f.external_id}
-                    className={focus === f ? "chosen" : ""}
-                  >
-                    {info(f)}
-                    <p>
-                      {f.label} · {f.format}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              {technical && (
-                <Versions
-                  key={focus.external_id}
-                  flow={focus.external_id}
-                  base={s.org.rev}
-                  author={author}
-                />
-              )}
-              {technical && role !== "auditor" && (
-                <Assignments
-                  key={focus.interaction_id}
-                  interaction={focus.interaction_id}
-                />
-              )}
-              <Discussion
-                key={"flow" + focus.external_id}
-                kind="flows"
-                target={focus.external_id}
-              />
-              <h2>Соответствие полей</h2>
-              {requestRoute && route?.more_fields && (
-                <Link to="/data">Показана часть полей. Открыть реестр →</Link>
-              )}
-              {technical ? table(focus.external_id) : "Нет доступа"}
-              <h2>Поля</h2>
+        ) : focus ? (
+          <>
+            <div className="entityActions">
+              <Link
+                className="secondary"
+                to={mapLink(mapOrigin, focus.external_id)}
+              >
+                На карте <ArrowUpRight aria-hidden="true" />
+              </Link>
               {author && (
-                <details>
-                  <summary>Предложить новую версию</summary>
+                <Sheet primary title={<> Предложить новую версию </>}>
                   <form
                     onSubmit={async (e) => {
                       const values = form(e);
@@ -726,17 +838,172 @@ function App() {
                     </p>
                     <button>Создать проект версии</button>
                   </form>
-                </details>
+                </Sheet>
               )}
-              {fields
-                .filter((r) => r.flow_id === focus.external_id)
-                .map((r) => (
-                  <Link key={r.external_id} to={"/data/" + r.external_id}>
-                    {r.path} · v{r.contract_version}
-                  </Link>
-                ))}
-            </>
-          )
+            </div>
+            <div className="subtitle">
+              <code>{id}</code>
+              <span>{focus.environment}</span>
+              <strong>Опубликовано</strong>
+              {version && <span className="version">v{version}</span>}
+            </div>
+            <div className="flowChain" aria-label="Потоки обмена">
+              {path.map((f) => (
+                <Link
+                  key={f.external_id}
+                  className={focus === f ? "chosen" : ""}
+                  aria-current={focus === f ? "step" : undefined}
+                  state={{ back: origin }}
+                  to={mapLink(params, f.external_id).replace(
+                    "/map?",
+                    pathname + "?",
+                  )}
+                >
+                  <b>
+                    {f.local_code} · {name(f.sender)} → {name(f.receiver)}
+                  </b>
+                  <span>
+                    {f.label} · {f.format}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <Tabs
+              initial={technical ? "fields" : "overview"}
+              items={[
+                {
+                  key: "overview",
+                  label: "Обзор",
+                  body: (
+                    <>
+                      <h2>{focus.label}</h2>
+                      <dl className="props">
+                        <dt>Отправитель</dt>
+                        <dd>
+                          <Link to={"/systems/" + focus.sender}>
+                            {name(focus.sender)}
+                          </Link>
+                        </dd>
+                        <dt>Получатель</dt>
+                        <dd>
+                          <Link to={"/systems/" + focus.receiver}>
+                            {name(focus.receiver)}
+                          </Link>
+                        </dd>
+                        <dt>Владелец</dt>
+                        <dd>{focus.owner_group}</dd>
+                        <dt>Транспорт</dt>
+                        <dd>
+                          {focus.transport} · {focus.format}
+                        </dd>
+                        <dt>Окружение</dt>
+                        <dd>{focus.environment}</dd>
+                        <dt>Ответ на</dt>
+                        <dd>{focus.reply_to || "—"}</dd>
+                      </dl>
+                      {!technical && <p>Нет доступа</p>}
+                    </>
+                  ),
+                },
+                technical && {
+                  key: "fields",
+                  label: "Атрибуты",
+                  body: (
+                    <>
+                      <h2>{focus.label}</h2>
+                      <h3>Соответствие полей</h3>
+                      {requestRoute && route?.more_fields && (
+                        <Link to="/data">
+                          Показана часть полей. Открыть реестр →
+                        </Link>
+                      )}
+                      {pairs.some(({ a, b }) =>
+                        [a!.flow_id, b!.flow_id].includes(focus.external_id),
+                      ) ? (
+                        table(focus.external_id)
+                      ) : (
+                        <Empty>Нет подтверждённых преобразований</Empty>
+                      )}
+                      <h2>Поля потока {focus.local_code}</h2>
+                      <div className="fieldList">
+                        {fields
+                          .filter((r) => r.flow_id === focus.external_id)
+                          .map((r) => (
+                            <Link
+                              key={r.external_id}
+                              to={"/data/" + r.external_id}
+                            >
+                              {r.path} · v{r.contract_version}
+                              <span>{r.type}</span>
+                            </Link>
+                          ))}
+                      </div>
+                      {!fields.some((r) => r.flow_id === focus.external_id) && (
+                        <Empty>Поля не описаны</Empty>
+                      )}
+                    </>
+                  ),
+                },
+                technical && {
+                  key: "versions",
+                  label: "Версии",
+                  body: (
+                    <Versions
+                      key={focus.external_id}
+                      flow={focus.external_id}
+                      base={s.org.rev}
+                      author={author}
+                    />
+                  ),
+                },
+                technical &&
+                  role !== "auditor" && {
+                    key: "team",
+                    label: "Участники",
+                    body: (
+                      <Assignments
+                        key={focus.interaction_id}
+                        interaction={focus.interaction_id}
+                      />
+                    ),
+                  },
+                technical && {
+                  key: "sources",
+                  label: "Источники",
+                  body: (
+                    <>
+                      <h2>Мастер-системы</h2>
+                      {fields
+                        .filter((r) => r.flow_id === focus.external_id)
+                        .map((r) => (
+                          <div key={r.external_id} className="row">
+                            <Link to={"/data/" + r.external_id}>{r.path}</Link>
+                            <Link to={"/systems/" + r.master_id}>
+                              {name(r.master_id)}
+                            </Link>
+                          </div>
+                        ))}
+                      {!version && <Empty>Источники не указаны</Empty>}
+                    </>
+                  ),
+                },
+                technical &&
+                  role !== "auditor" && {
+                    key: "talk",
+                    label: "Обсуждение",
+                    body: (
+                      <Discussion
+                        key={focus.external_id}
+                        kind="flows"
+                        target={focus.external_id}
+                      />
+                    ),
+                  },
+              ]}
+            />
+          </>
+        ) : (
+          <Feedback text="Обмен не найден или недоступен" />
         )}
       </>
     ),
@@ -752,7 +1019,14 @@ function App() {
             {detail?.flow
               ? info(detail.flow)
               : flows.filter((f) => f.external_id === field.flow_id).map(info)}
-            <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
+            <Link to={"/map?flow=" + field.flow_id}>
+              На карте <ArrowUpRight aria-hidden="true" />
+            </Link>
+            {state?.returnMap && (
+              <Link to={state.returnMap}>
+                Вернуться к шагу {state.returnStep} на карте
+              </Link>
+            )}
           </>
         )}
         {field ? (
@@ -810,12 +1084,11 @@ function App() {
                   {r.removed_fields.join(", ")}
                 </p>
               )}
-              <details>
-                <summary>Записи · {r.body.length}</summary>
+              <Sheet title={<> Записи · {r.body.length} </>}>
                 {r.body.map(([k, d]) => (
                   <p key={k + d.external_id}>{Object.values(d).join(" · ")}</p>
                 ))}
-              </details>
+              </Sheet>
               {Object.entries(
                 r.status === "draft" && author && r.author === identity
                   ? { submit: "Отправить" }
@@ -856,69 +1129,124 @@ function App() {
   return (
     <div className={"shell " + (small ? "small" : "")}>
       {alert}
+      {small && (
+        <button
+          className="scrim"
+          aria-label="Закрыть меню"
+          onClick={() => toggle(false)}
+        />
+      )}
       <aside>
-        <h2>
-          <Layers color="#1464da" />
+        <h2 className="wordmark">
+          <Mark />
           <span>EzArch</span>
-          <button aria-label="Меню" onClick={() => toggle(!small)}>
+          <button
+            className="iconButton"
+            aria-label="Меню"
+            onClick={() => toggle(!small)}
+          >
             <PanelLeft />
           </button>
         </h2>
         <label className="search">
           <Search />
           <input
-            placeholder="Поиск       Ctrl K"
+            placeholder="Поиск"
+            aria-label="Поиск по рабочему пространству"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "Enter") {
+                e.preventDefault();
+                document
+                  .querySelector<HTMLAnchorElement>(".results a")
+                  ?.focus();
+              }
+            }}
             value={search}
             onChange={(e) => q(e.target.value)}
           />
+          <kbd>Ctrl K</kbd>
         </label>
-        <small>Архитектура</small>
-        {links.map(([url, label, Icon]) => (
-          <NavLink
-            key={url}
-            aria-label={label}
-            onClick={() => {
-              if (window.innerWidth <= 800) toggle(false);
-            }}
-            title={label}
-            to={"/" + url}
-          >
-            <Icon />
-            <span>{label}</span>
-          </NavLink>
-        ))}
+        {groupLinks("Обзор", ["portfolio", "costs"])}
+        {groupLinks("Архитектура", ["map", "systems", "integrations", "data"])}
+        {groupLinks("Управление", [
+          "monitoring",
+          "review",
+          "changes",
+          "imports",
+          "settings",
+        ])}
+        {groupLinks("Инструменты", ["assistant"])}
         <footer title={roles[role]}>
           {session.demo ? (
-            <CircleUserRound aria-hidden="true" />
+            <div className="profile">
+              <div className="avatar">
+                {roles[role].slice(0, 2).toUpperCase()}
+              </div>
+              <div className="profileCopy">
+                <b>{roles[role]}</b>
+                <span>{s.org.name} · Демо</span>
+              </div>
+              <ChevronsUpDown />
+              {profile}
+            </div>
           ) : (
-            <button
-              className="accountMenu"
-              aria-label="Аккаунт"
-              onClick={() => toggle(window.innerWidth <= 1280)}
-            >
-              <CircleUserRound />
-            </button>
+            profile
           )}
-          {profile}
         </footer>
       </aside>
-      <main>
-        <header>
-          {s.org.name}　 /　 <b>{links.find((l) => l[0] === page)?.[1]}</b>
-          {page === "map" &&
-            ["analyst", "architect", "receiver"].includes(role) && (
-              <Link to="/map?layer=observations">Предполагаемые маршруты</Link>
-            )}
+      <main className={"route-" + page} key={page}>
+        <header className="topbar">
+          <button
+            className="iconButton mobileMenu"
+            aria-expanded={small}
+            aria-label="Навигация"
+            onClick={() => toggle(!small)}
+          >
+            <Menu />
+          </button>
+          <span className="crumbOrg">{s.org.name}</span>
+          <ChevronRight />
+          {id && links.some((l) => l[0] === page) ? (
+            <>
+              <Link
+                to={origin?.startsWith("/" + page + "?") ? origin : "/" + page}
+              >
+                {currentLabel}
+              </Link>
+              <ChevronRight />
+              <b>{id}</b>
+            </>
+          ) : (
+            <b>{currentLabel}</b>
+          )}
+          <div className="spacer" />
+          {session.demo && <span className="demoLabel">Демо</span>}
+          {page !== "assistant" && (
+            <Sheet
+              title="AI-архитектор"
+              className="aiButton"
+              trigger={
+                <>
+                  <Sparkles />
+                  AI-архитектор
+                </>
+              }
+            >
+              <Assistant context={contextValue} tool={contextTool} embedded />
+            </Sheet>
+          )}
         </header>
         {search && (
           <section
             className="results"
+            aria-label="Результаты поиска"
             onClick={() => {
               q("");
               if (window.innerWidth <= 800) toggle(false);
             }}
           >
-            {hint && <p>{hint}</p>}
+            {hint && <p role="status">{hint}</p>}
+            {!hint && !hits.length && <Feedback kind="loading" text="Поиск…" />}
             {hits
               .filter((x) => x.kind === "impact")
               .map(({ data: r }, i) => (
@@ -965,9 +1293,13 @@ function App() {
         ) : page === "map" && s.hub && !selected ? (
           <Neighborhood hub={s.hub} />
         ) : requestRoute && route?.key !== routeKey ? (
-          <article>Загрузка маршрута…</article>
+          <Feedback text="Загрузка маршрута…" kind="loading" />
         ) : requestRoute && route?.error ? (
-          <article>{route.error}</article>
+          <Feedback
+            text={route.error}
+            kind="error"
+            retry={() => location.reload()}
+          />
         ) : page === "map" && active ? (
           <>
             <header>
@@ -980,14 +1312,41 @@ function App() {
               )}
               {s.hub && <Link to="/map">К группам</Link>}
               <h2>{active.interaction_name}</h2>
+              <div className="spacer" />
+              {["analyst", "architect", "receiver"].includes(role) && (
+                <Link
+                  className="observationLink"
+                  aria-label="Наблюдения"
+                  title="Предполагаемые маршруты"
+                  to="/map?layer=observations"
+                >
+                  <Waypoints />
+                  <span>Наблюдения</span>
+                </Link>
+              )}
+              <label className="controlLabel">
+                <Layers3 />
+                <select
+                  aria-label="Слои"
+                  value={layer}
+                  onChange={(e) => {
+                    inspectNode("");
+                    setLayer(e.target.value);
+                  }}
+                >
+                  <option value="all">Все связи</option>
+                  <option value="path">Только маршрут</option>
+                </select>
+              </label>
               {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
               <button onClick={() => display(!canvas)}>
+                {canvas ? <Rows3 /> : <LayoutGrid />}
                 {canvas ? "Список" : "Карта"}
               </button>
               <select
                 aria-label="Маршрут"
                 value={active.external_id}
-                onChange={(e) => nav(mapLink(params, e.target.value))}
+                onChange={(e) => activate(e.target.value)}
               >
                 {flows.map((f) => (
                   <option key={f.external_id} value={f.external_id}>
@@ -995,23 +1354,36 @@ function App() {
                   </option>
                 ))}
               </select>
-              Системы · {systems.length}　Потоки · {flows.length}
+              <span className="mapCount">
+                Системы · {diagram.length}　Потоки · {shown.length}
+              </span>
             </header>
             <div className="canvas">
               {!canvas ? (
                 <article className="list">
-                  {flows.map((f) => (
+                  {shown.map((f) => (
                     <button
                       key={f.external_id}
                       className={f === active ? "chosen" : ""}
-                      onClick={() => nav(mapLink(params, f.external_id))}
+                      onClick={() => activate(f.external_id)}
                     >
                       {f.local_code} · {name(f.sender)} → {name(f.receiver)}
                     </button>
                   ))}
                 </article>
               ) : (
-                <div className="graph">
+                <div
+                  className="graph"
+                  onKeyDownCapture={(e) => {
+                    const target = (
+                      e.target as HTMLElement
+                    ).closest<HTMLElement>(".react-flow__node");
+                    if (e.key === "Enter" && target?.dataset.id) {
+                      e.stopPropagation();
+                      inspectNode(target.dataset.id);
+                    }
+                  }}
+                >
                   <ReactFlow
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
@@ -1028,7 +1400,7 @@ function App() {
                             [change.id]: change.position!,
                           }));
                     }}
-                    nodes={systems.map((r) => {
+                    nodes={diagram.map((r) => {
                       const j = (
                           publication
                             ? ["ERP", "ESB", "CPQ", "", "PORTAL", "CRM"]
@@ -1037,6 +1409,17 @@ function App() {
                         n = j < 0 ? 6 + source.systems.indexOf(r) : j;
                       return {
                         type: "box",
+                        className:
+                          node?.external_id === r.external_id
+                            ? "isNode"
+                            : path.some((f) =>
+                                  [f.sender, f.receiver].includes(
+                                    r.external_id,
+                                  ),
+                                )
+                              ? "onPath"
+                              : "",
+                        ariaLabel: r.name + " · " + r.purpose,
                         id: r.external_id,
                         position:
                           positions[r.external_id] ||
@@ -1053,18 +1436,21 @@ function App() {
                         data: {
                           label: (
                             <>
-                              <b>{r.name}</b>
-                              <p>
-                                {r.zone ? r.zone + " · " : ""}
-                                {r.lifecycle === "archived" ? "Архив · " : ""}
-                                {r.purpose}
-                              </p>
+                              <EntityIcon code={r.external_id} />
+                              <div className="nodeCopy">
+                                <b title={r.name}>{r.name}</b>
+                                <p>
+                                  {r.zone ? r.zone + " · " : ""}
+                                  {r.lifecycle === "archived" ? "Архив · " : ""}
+                                  {r.purpose}
+                                </p>
+                              </div>
                             </>
                           ),
                         },
                       };
                     })}
-                    edges={flows.map((f) => ({
+                    edges={shown.map((f) => ({
                       id: f.external_id,
                       source: f.sender,
                       target: f.receiver,
@@ -1094,12 +1480,25 @@ function App() {
                       label: f.local_code,
                       interactionWidth: 24,
                       style: {
-                        stroke: active === f ? "#1464da" : "#92a7c7",
+                        stroke:
+                          active === f
+                            ? "#155bc6"
+                            : path.includes(f)
+                              ? "#6a8ab1"
+                              : "#aabbcf",
                         strokeWidth: active === f ? 3 : 1.5,
                       },
-                      markerEnd: { type: MarkerType.ArrowClosed },
+                      markerEnd: {
+                        type: MarkerType.ArrowClosed,
+                        color: active === f ? "#155bc6" : "#7f92ab",
+                        width: 13,
+                        height: 13,
+                      },
+                      labelBgPadding: [7, 4] as [number, number],
+                      labelBgBorderRadius: 5,
                       labelBgStyle: {
-                        fill: active === f ? "#1464da" : "white",
+                        stroke: active === f ? "#155bc6" : "#d2dbe7",
+                        fill: active === f ? "#155bc6" : "white",
                       },
                       labelStyle: { fill: active === f ? "white" : "#152030" },
                     }))}
@@ -1108,77 +1507,222 @@ function App() {
                         n.position,
                       ))
                     }
-                    onNodeClick={(_, n) => nav("/systems/" + n.id)}
-                    onEdgeClick={(_, e) => nav(mapLink(params, e.id))}
+                    onNodeClick={(_, n) => inspectNode(n.id)}
+                    onPaneClick={() => inspectNode("")}
+                    onEdgeClick={(_, e) => activate(e.id)}
                   >
                     <MapViews flow={active.external_id} move={move} />
                     <Controls />
                     <Background gap={19} />
                   </ReactFlow>
                   <section className="steps">
-                    <b>{active.interaction_name}</b>
+                    <div className="sequenceTitle">
+                      <b>{active.interaction_name}</b>
+                      <span>
+                        Шаг {path.indexOf(active) + 1} из {path.length}
+                      </span>
+                    </div>
                     <div>
                       {path.map((f) => (
                         <button
+                          aria-current={active === f ? "step" : undefined}
                           className={active === f ? "chosen" : ""}
                           key={f.external_id}
-                          onClick={() => nav(mapLink(params, f.external_id))}
+                          onClick={() => activate(f.external_id)}
                         >
-                          {f.local_code}　{f.label}
+                          <b>{f.local_code}</b>
+                          <span>{f.label}</span>
                         </button>
                       ))}
                     </div>
                   </section>
                 </div>
               )}
-              <article>
-                <p>
-                  {active.interaction_id} / {active.local_code}
-                </p>
-                <h2>{active.label}</h2>
-                <strong>Согласовано</strong>
-                <p>Откуда　{name(active.sender)}</p>
-                <p>Куда　{name(active.receiver)}</p>
-                {[
-                  ...new Set(
-                    fields
-                      .filter((f) => f.flow_id === active.external_id)
-                      .map((f) => f.master_id),
-                  ),
-                ].map((i) => (
-                  <p key={i}>Мастер данных　{name(i)}</p>
-                ))}
-                <p>
-                  Интерфейс　{active.transport} · {active.format}
-                </p>
-                <p>Команда　{active.owner_group}</p>
-                {technical && role !== "auditor" && (
-                  <Assignments
-                    compact
-                    key={active.interaction_id}
-                    interaction={active.interaction_id}
-                  />
-                )}
-                {pairs
-                  .filter(({ a, b }) =>
-                    [a!.flow_id, b!.flow_id].includes(active.external_id),
-                  )
-                  .map(({ a, b }) => (
-                    <Link key={a!.external_id} to={"/data/" + b!.external_id}>
-                      {a!.path}　→　{b!.path}
+              <article className="inspector">
+                {node ? (
+                  <>
+                    <div className="eyebrow">
+                      {node.external_id}
+                      <button
+                        aria-label="Вернуться к потоку"
+                        className="iconButton"
+                        onClick={() => inspectNode("")}
+                      >
+                        <X />
+                      </button>
+                    </div>
+                    <h2>
+                      <EntityIcon code={node.external_id} />
+                      {node.name}
+                    </h2>
+                    <p>{node.purpose}</p>
+                    <dl>
+                      <dt>Домен</dt>
+                      <dd>{node.domain}</dd>
+                      <dt>Владелец</dt>
+                      <dd>{node.owner_group}</dd>
+                    </dl>
+                    <h3>Связанные потоки</h3>
+                    {flows
+                      .filter((f) =>
+                        [f.sender, f.receiver].includes(node.external_id),
+                      )
+                      .map((f) => (
+                        <button
+                          className="flat"
+                          key={f.external_id}
+                          onClick={() => activate(f.external_id)}
+                        >
+                          {f.local_code} · {f.sender} → {f.receiver}
+                        </button>
+                      ))}
+                    <Link
+                      className="primary"
+                      to={"/systems/" + encodeURIComponent(node.external_id)}
+                    >
+                      Открыть систему <ArrowRight />
                     </Link>
-                  ))}
-                <Link
-                  className="primary"
-                  to={
-                    "/integrations/" +
-                    active.interaction_id +
-                    "?flow=" +
-                    active.external_id
-                  }
-                >
-                  Открыть интеграцию →
-                </Link>
+                  </>
+                ) : (
+                  <>
+                    <div className="eyebrow">
+                      <span>
+                        {active.interaction_id}　/　{active.local_code}
+                      </span>
+                      <span className="env">{active.environment}</span>
+                    </div>
+                    <h2>{active.label}</h2>
+                    <div className="toolbar">
+                      <strong>Опубликовано</strong>
+                      {version && (
+                        <span className="version">Версия {version}</span>
+                      )}
+                    </div>
+                    <Tabs
+                      name="inspect"
+                      label="Инспектор потока"
+                      items={[
+                        {
+                          label: "Обзор",
+                          key: "overview",
+                          body: (
+                            <>
+                              <dl>
+                                <dt>Откуда</dt>
+                                <dd>{name(active.sender)}</dd>
+                                <dt>Куда</dt>
+                                <dd>{name(active.receiver)}</dd>
+                                {[
+                                  ...new Set(
+                                    fields
+                                      .filter(
+                                        (f) => f.flow_id === active.external_id,
+                                      )
+                                      .map((f) => f.master_id),
+                                  ),
+                                ].map((i) => (
+                                  <React.Fragment key={i}>
+                                    <dt>Мастер данных</dt>
+                                    <dd>{name(i)}</dd>
+                                  </React.Fragment>
+                                ))}
+                                <dt>Интерфейс</dt>
+                                <dd>
+                                  {active.transport} · {active.format}
+                                </dd>
+                                <dt>Команда</dt>
+                                <dd>{active.owner_group}</dd>
+                              </dl>
+                              {technical && role !== "auditor" && (
+                                <Assignments
+                                  compact
+                                  key={active.interaction_id}
+                                  interaction={active.interaction_id}
+                                />
+                              )}
+                              {technical && (
+                                <div className="mapping">
+                                  <h3>Преобразование полей</h3>
+                                  {pairs
+                                    .filter(({ a, b }) =>
+                                      [a!.flow_id, b!.flow_id].includes(
+                                        active.external_id,
+                                      ),
+                                    )
+                                    .map(({ a, b, m }) => (
+                                      <Link
+                                        key={m.external_id}
+                                        to={"/data/" + b!.external_id}
+                                      >
+                                        <span>{a!.path}</span>
+                                        <ArrowRight />
+                                        <b>{b!.path}</b>
+                                      </Link>
+                                    ))}
+                                  {!pairs.some(({ a, b }) =>
+                                    [a!.flow_id, b!.flow_id].includes(
+                                      active.external_id,
+                                    ),
+                                  ) && <Empty>Нет подтверждённых правил</Empty>}
+                                </div>
+                              )}
+                            </>
+                          ),
+                        },
+                        technical && {
+                          label: "Поля",
+                          key: "fields",
+                          body: (
+                            <>
+                              {fields
+                                .filter((r) => r.flow_id === active.external_id)
+                                .map((r) => (
+                                  <Link
+                                    key={r.external_id}
+                                    to={"/data/" + r.external_id}
+                                  >
+                                    {r.path} · {r.type}
+                                  </Link>
+                                ))}
+                              {!fields.some(
+                                (r) => r.flow_id === active.external_id,
+                              ) && <Empty>Поля не описаны</Empty>}
+                            </>
+                          ),
+                        },
+                        {
+                          label: "Маршрут",
+                          key: "path",
+                          body: (
+                            <>
+                              {path.map((f) => (
+                                <button
+                                  key={f.external_id}
+                                  className="flat"
+                                  onClick={() => activate(f.external_id)}
+                                >
+                                  {f.local_code} · {f.sender} → {f.receiver}
+                                </button>
+                              ))}
+                            </>
+                          ),
+                        },
+                      ]}
+                    />
+                    <Link
+                      className="primary"
+                      state={{ back: pathname + params }}
+                      to={
+                        "/integrations/" +
+                        encodeURIComponent(active.interaction_id) +
+                        "?flow=" +
+                        encodeURIComponent(active.external_id)
+                      }
+                    >
+                      Открыть интеграцию →
+                    </Link>
+                  </>
+                )}
               </article>
             </div>
           </>
@@ -1187,7 +1731,7 @@ function App() {
             {page === "map" ? (
               filtered ? (
                 <>
-                  <p>Нет доступных потоков для выбранных фильтров</p>
+                  <Empty>Нет доступных потоков для выбранных фильтров</Empty>
                   <Link to="/map">Сбросить фильтры</Link>
                 </>
               ) : systems.length ? (
@@ -1196,7 +1740,7 @@ function App() {
                 <Link to="/systems">Добавьте первую систему</Link>
               )
             ) : (
-              pages[page]
+              pages[page] || <Feedback text="Раздел недоступен" kind="error" />
             )}
           </article>
         )}
@@ -1213,6 +1757,7 @@ type ImportProfile = {
   };
 };
 function Import() {
+  const [group, selectGroup] = useState("systems");
   const [summary, describe] = useState<Summary>();
   const [namespace, source] = useState("demo-register"),
     [delimiter, separate] = useState(","),
@@ -1277,99 +1822,110 @@ function Import() {
   return (
     <>
       <h1>Загрузка реестра</h1>
-      <JobHistory current={current} onSelect={select} />
-      <button
-        onClick={async () => {
-          const r = await fetch("/api/v1/templates", {
-            headers,
-          });
-          if (!r.ok) throw Error("Шаблон недоступен");
-          download(await r.blob(), "EzArch.xlsx");
-        }}
-      >
-        Скачать шаблон XLSX
-      </button>
-      <details>
-        <summary>Сопоставить колонки и скачать CSV</summary>
-        <p>
-          Задайте заголовки исходного файла. Сохранённые профили доступны под
-          вашей учётной записью.
-        </p>
-        <label>
-          Имя профиля
-          <input
-            value={title}
-            onChange={(e) => name(e.target.value)}
-            maxLength={60}
-          />
-        </label>
+      <div className="toolbar">
+        <JobHistory current={current} onSelect={select} />
         <button
-          disabled={!title.trim() || title.includes("/")}
           onClick={async () => {
-            await api(
-              "import-profiles/" + encodeURIComponent(title.trim()),
-              { namespace, profile, delimiter },
-              "",
-              undefined,
-              "PUT",
-            );
-            await loadProfiles();
+            const r = await fetch("/api/v1/templates", {
+              headers,
+            });
+            if (!r.ok) throw Error("Шаблон недоступен");
+            download(await r.blob(), "EzArch.xlsx");
           }}
         >
-          Сохранить профиль
+          Скачать шаблон XLSX
         </button>
-        {profiles.map((x) => (
+        <Sheet title={<> Сопоставить колонки и скачать CSV </>}>
+          <p>
+            Задайте заголовки исходного файла. Сохранённые профили доступны под
+            вашей учётной записью.
+          </p>
+          <label>
+            Имя профиля
+            <input
+              value={title}
+              onChange={(e) => name(e.target.value)}
+              maxLength={60}
+            />
+          </label>
           <button
-            key={x.name}
-            onClick={() => {
-              name(x.name);
-              configure(x.settings.profile);
-              source(x.settings.namespace);
-              separate(x.settings.delimiter);
-              localStorage[identity + ":columnProfile"] = JSON.stringify(
-                x.settings.profile,
+            disabled={!title.trim() || title.includes("/")}
+            onClick={async () => {
+              await api(
+                "import-profiles/" + encodeURIComponent(title.trim()),
+                { namespace, profile, delimiter },
+                "",
+                undefined,
+                "PUT",
               );
+              await loadProfiles();
             }}
           >
-            {x.name}
+            Сохранить профиль
           </button>
-        ))}
-        {Object.entries(columns).map(([k, v]) => (
-          <details key={k}>
-            <summary>{k}</summary>
+          {profiles.map((x) => (
             <button
-              onClick={() =>
-                download(
-                  new Blob(["\ufeff" + v.split(" ").join(",") + "\n"], {
-                    type: "text/csv",
-                  }),
-                  k + ".csv",
-                )
-              }
+              key={x.name}
+              onClick={() => {
+                name(x.name);
+                configure(x.settings.profile);
+                source(x.settings.namespace);
+                separate(x.settings.delimiter);
+                localStorage[identity + ":columnProfile"] = JSON.stringify(
+                  x.settings.profile,
+                );
+              }}
             >
-              Шаблон {k}.csv
+              {x.name}
             </button>
-            {v.split(" ").map((key) => (
-              <label key={key}>
-                {key}
-                <input
-                  placeholder={key}
-                  value={profile[k]?.[key] || ""}
-                  onChange={(e) => {
-                    const values = { ...profile[k] };
-                    if (e.target.value) values[key] = e.target.value;
-                    else delete values[key];
-                    const next = { ...profile, [k]: values };
-                    configure(next);
-                    localStorage[identity + ":columnProfile"] =
-                      JSON.stringify(next);
-                  }}
-                />
-              </label>
+          ))}
+          <label>
+            Таблица
+            <select value={group} onChange={(e) => selectGroup(e.target.value)}>
+              {Object.keys(columns).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+          </label>
+          {Object.entries(columns)
+            .filter(([k]) => k === group)
+            .map(([k, v]) => (
+              <section key={k} className="columnsGroup">
+                <h3>{k}</h3>
+                <button
+                  onClick={() =>
+                    download(
+                      new Blob(["\ufeff" + v.split(" ").join(",") + "\n"], {
+                        type: "text/csv",
+                      }),
+                      k + ".csv",
+                    )
+                  }
+                >
+                  Шаблон {k}.csv
+                </button>
+                {v.split(" ").map((key) => (
+                  <label key={key}>
+                    {key}
+                    <input
+                      placeholder={key}
+                      value={profile[k]?.[key] || ""}
+                      onChange={(e) => {
+                        const values = { ...profile[k] };
+                        if (e.target.value) values[key] = e.target.value;
+                        else delete values[key];
+                        const next = { ...profile, [k]: values };
+                        configure(next);
+                        localStorage[identity + ":columnProfile"] =
+                          JSON.stringify(next);
+                      }}
+                    />
+                  </label>
+                ))}
+              </section>
             ))}
-          </details>
-        ))}
-      </details>
+        </Sheet>
+      </div>
       <p>
         systems.csv · flows.csv · fields.csv · mapping.csv или книга XLSX по
         шаблону. Финансовые колонки пропускаются.

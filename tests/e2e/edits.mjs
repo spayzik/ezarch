@@ -34,6 +34,7 @@ try {
   await page.getByText(/Черновик/).waitFor();
   await click("История правок · 1");
   await page.getByText(/Уточнено назначение/).waitFor();
+  await page.keyboard.press("Escape");
   await click("Редактировать и сверить изменения");
   await page.screenshot({ path: "docs/edits.png", fullPage: true });
   assert.equal(

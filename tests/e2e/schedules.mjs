@@ -8,17 +8,20 @@ page.setDefaultTimeout(10000);
 try {
   await page.goto(base + "review");
   await page.getByLabel("Роль", { exact: true }).selectOption("architect");
-  await page.locator("summary").filter({ hasText: "Сроки сверки" }).click();
+  await page
+    .locator("button.sheetButton")
+    .filter({ hasText: "Сроки сверки" })
+    .click();
   await page.locator("select[name=kind]").selectOption("system");
   await page.fill("[name=target]", "ERP");
   await page.fill("[name=owner_group]", "erp");
   await page.getByText("Установить срок").click();
   await page.getByText("Приостановить", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Роль", { exact: true }).selectOption("analyst");
   await page
-    .locator("details")
-    .filter({ hasText: "Запросить подтверждение" })
-    .locator("summary")
+    .locator("button.sheetButton")
+    .filter({ hasText: "Сроки сверки" })
     .click();
   await page
     .getByRole("button", { name: "Запросить подтверждение", exact: true })

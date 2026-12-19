@@ -8,8 +8,9 @@ const base = process.env.TEST_BASE || "http://127.0.0.1:8766/";
 try {
   await page.addInitScript(() => (localStorage.role = "architect"));
   await page.goto(base + "integrations/INT-142?flow=F-A2");
+  await page.getByRole("tab", { name: "Участники" }).click();
   await page.getByText("Ответственный · Илья Волков / bus").waitFor();
-  await page.getByText("Участники и история назначений").click();
+  await page.getByText("Участники и история назначений").waitFor();
   await page.selectOption("[name=duty]", "deputy");
   await page.selectOption("[name=person]", { label: "Анна Соколова · erp" });
   await page.getByText("Назначить", { exact: true }).click();
