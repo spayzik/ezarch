@@ -1,0 +1,51 @@
+{
+  "source": "demo-esb",
+  "observed_at": "2026-12-19T10:34:00+03:00",
+  "environment": "PROD",
+  "routes": [
+    {
+      "flow": "F-A4",
+      "response": {
+        "schema": [
+          {
+            "name": "purchasePrice",
+            "type": "Decimal(18,2)",
+            "required": true,
+            "nullable": false
+          },
+          {
+            "name": "currencyCode",
+            "type": "String(3)",
+            "required": true,
+            "nullable": false
+          },
+          {
+            "name": "effectiveDate",
+            "type": "Date",
+            "required": true,
+            "nullable": false
+          },
+          {
+            "name": "validUntil",
+            "type": "Date",
+            "required": false,
+            "nullable": false
+          }
+        ]
+      }
+    },
+    {
+      "sender": "ERP",
+      "receiver_alias": "Логистика",
+      "label": "Расчёт условий поставки",
+      "state": "unknown"
+    }
+  ],
+  "aliases": [
+    {
+      "candidate": "CRM-Sales",
+      "label": "CRM продаж",
+      "possible_system": "CRM"
+    }
+  ]
+}

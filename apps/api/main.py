@@ -1,0 +1,203 @@
+import os
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, FastAPI, Header
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .core import (
+    Jsonb,
+    advance,
+    catalog,
+    columns,
+    draft,
+    event,
+    parse,
+    require,
+    roles,
+    tx,
+)
+
+if os.getenv("EZ_DEMO") != "1":
+    raise RuntimeError("Нужен локальный профиль EZ_DEMO=1. Production OIDC не настроен")
+app = FastAPI(title="EzArch")
+api = APIRouter(prefix="/api/v1")
+
+
+def role(x_demo: str = Header()):
+    require(x_demo in roles)
+    return x_demo
+
+
+User = Depends(role)
+
+
+def db():
+    with tx() as c:
+        yield c
+
+
+DB = Depends(db, scope="function")
+
+
+@api.get("/ready")
+def ready(c=DB):
+    return c.execute(
+        "select 1 as ok from org right join (select 1) a on true"
+    ).fetchone()
+
+
+def seed(c):
+    c.execute(
+        "insert into org(id,name,domain) values(1,'Север','Продажи') on conflict do nothing"
+    )
+    items = parse({k: Path("fixtures", k + ".csv").read_text() for k in columns})
+    if c.execute("select rev from org").fetchone()["rev"]:
+        return
+    i = draft(c, "analyst", items, 0)["id"]
+    for user, action in zip(
+        ["analyst", "sender", "receiver", "architect"],
+        ["submit", "review", "review", "publish"],
+    ):
+        advance(c, user, i, action)
+
+
+class Setup(BaseModel):
+    name: str = Field(min_length=1)
+    domain: str = Field(min_length=1)
+    demo: bool = False
+
+
+@api.post("/setup")
+def setup(body: Setup, user=User, c=DB):
+    require(user == "analyst")
+    c.execute("lock table org in exclusive mode")
+    require(not c.execute("select 1 from org").fetchone(), "Уже настроено", 409)
+    if body.demo:
+        seed(c)
+    else:
+        c.execute(
+            "insert into org(id,name,domain) values(1,%s,%s)", (body.name, body.domain)
+        )
+    return True
+
+
+@api.get("/state")
+def state(user=User, c=DB):
+    data = catalog(c)
+    admin = user in roles[1:5]
+    if not admin:
+        data.update(fields=[], mapping=[])
+    return dict(
+        **data,
+        org=c.execute("select * from org").fetchone(),
+        changes=c.execute("select * from changes order by id desc limit 50").fetchall()
+        if admin
+        else [],
+        events=c.execute("select * from events order by id desc limit 100").fetchall()
+        if admin
+        else [],
+    )
+
+
+@api.post("/changes")
+def create(kind: str, base: int, record: dict[str, str], user=User, c=DB):
+    require(
+        kind in columns and set(record) <= set(columns[kind].split()),
+        "Неверные поля",
+        422,
+    )
+    return draft(c, user, [[kind, record]], base)
+
+
+@api.post("/changes/{id}/{action}")
+def step(id: int, action: str, user=User, c=DB):
+    return advance(c, user, id, action)
+
+
+@api.post("/comments")
+def comment(field: str, text: str, user=User, c=DB):
+    require(
+        user in roles[1:5]
+        and 0 < len(text) <= 500
+        and c.execute("select 1 from fields where id=%s", (field,)).fetchone()
+    )
+    event(c, user, "comment", {"field": field, "text": text})
+    return True
+
+
+class Files(BaseModel):
+    files: dict[str, str]
+    delimiter: str = ","
+
+
+@api.post("/imports")
+def upload(body: Files, user=User, c=DB):
+    require(user == "analyst")
+    require(sum(map(len, body.files.values())) <= 1000000, "Слишком большой файл", 413)
+    return c.execute(
+        "insert into jobs(actor,payload) values(%s,%s) returning id",
+        (user, Jsonb(body.model_dump())),
+    ).fetchone()
+
+
+@api.get("/jobs/{id}")
+@api.post("/imports/{id}/preview")
+def job(id: int, user=User, c=DB):
+    row = c.execute(
+        "select id,status,result from jobs where id=%s and actor=%s", (id, user)
+    ).fetchone()
+    require(row, "Загрузка не найдена", 404)
+    return row
+
+
+@api.post("/imports/{id}/apply")
+def apply(
+    id: int,
+    base: int,
+    selected: list[int],
+    idempotency_key: str = Header(),
+    user=User,
+    c=DB,
+):
+    c.execute("select rev from org for update")
+    body = [id, base, selected]
+    saved = c.execute(
+        "select * from applied where actor=%s and key=%s", (user, idempotency_key)
+    ).fetchone()
+    if saved:
+        require(body == saved["body"], "Ключ использован", 409)
+        return saved["answer"]
+    result = job(id, user, c)["result"]
+    require(
+        result
+        and result.get("base") == base
+        and all(0 <= i < len(result["items"]) for i in selected),
+        "Проверьте выбор",
+        422,
+    )
+    answer = draft(c, user, [result["items"][i] for i in selected], base)
+    c.execute(
+        "insert into applied values(%s,%s,%s,%s)",
+        (user, idempotency_key, Jsonb(body), Jsonb(answer)),
+    )
+    return answer
+
+
+app.include_router(api)
+
+
+class SPA(StaticFiles):
+    async def get_response(self, path, scope):
+        from starlette.exceptions import HTTPException
+
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as e:
+            if e.status_code != 404 or path.startswith("api/"):
+                raise
+            return await super().get_response("index.html", scope)
+
+
+if Path("apps/web/dist").exists():
+    app.mount("/", SPA(directory="apps/web/dist", html=True))

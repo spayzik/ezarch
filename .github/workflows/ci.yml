@@ -11,15 +11,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run preflight
+      - run: |
+          openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env
+          docker compose --profile local up --build -d
+          docker compose exec -T db createdb -U postgres ezarch_test
+          docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
+          docker compose exec -T api ruff check --isolated apps/api
+          docker compose cp tests api:/tmp/tests
+          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+          node tests/e2e/core.mjs
+          docker compose restart api worker
+          node tests/e2e/core.mjs

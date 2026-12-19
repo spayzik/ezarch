@@ -1,0 +1,6 @@
+﻿external_id,source_field,target_field,rule
+M1,FLD-11,FLD-21,Прямое
+M2,FLD-12,FLD-22,Прямое
+M3,FLD-31,FLD-41,Без округления
+M4,FLD-32,FLD-42,ISO 4217
+M5,FLD-33,FLD-43,ГГГГ-ММ-ДД

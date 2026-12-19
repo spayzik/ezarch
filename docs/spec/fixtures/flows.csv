@@ -1,0 +1,8 @@
+﻿external_id,interaction_id,interaction_name,local_code,sender,receiver,role,reply_to,format,label,environment,transport,owner_group
+F-A1,INT-142,Запрос закупочной цены,A1,CPQ,ESB,request,,JSON,Запрос цены,PROD,HTTP,bus
+F-A2,INT-142,Запрос закупочной цены,A2,ESB,ERP,request,,XML,Запрос в ERP,PROD,HTTP,bus
+F-A3,INT-142,Запрос закупочной цены,A3,ERP,ESB,response,F-A2,XML,Ответ ERP,PROD,HTTP,bus
+F-A4,INT-142,Запрос закупочной цены,A4,ESB,CPQ,response,F-A1,JSON,Ответ в DealSystem,PROD,HTTP,bus
+F-B1,INT-143,Данные сделки,B1,CRM,CPQ,event,,JSON,Данные сделки,PROD,HTTP,bus
+F-C1,INT-144,Справочники,C1,MDM,ESB,event,,JSON,Справочники,PROD,HTTP,bus
+F-D1,INT-145,Остатки,D1,WMS,ERP,event,,JSON,Остатки,PROD,HTTP,bus

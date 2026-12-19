@@ -1,0 +1,32 @@
+{
+  "after_publication": {
+    "systems": 6,
+    "interactions": 4,
+    "flows": 7,
+    "fields": 10,
+    "mappings": 5,
+    "route": [
+      "CPQ",
+      "ESB",
+      "ERP",
+      "ESB",
+      "CPQ"
+    ]
+  },
+  "replay": {
+    "new_records": 0,
+    "pending_changes": 0
+  },
+  "discovery": {
+    "pending": 3,
+    "published_A4_fields": 3,
+    "observed_A4_fields": 4
+  },
+  "portfolio": {
+    "total_plan_rub": 21000000,
+    "inactive_seats": 190,
+    "removable_upper_limit": 100,
+    "potential_rub": 1600000,
+    "confirmed_rub": 0
+  }
+}
