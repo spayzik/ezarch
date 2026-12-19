@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import graph
+from . import discovery, graph
 from .core import (
     Jsonb,
     advance,
@@ -186,6 +186,7 @@ def apply(
 
 
 graph.register(api, User, DB)
+discovery.register(api, User, DB)
 app.include_router(api)
 
 
