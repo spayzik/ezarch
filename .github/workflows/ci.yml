@@ -40,3 +40,9 @@ jobs:
       - run: node tests/e2e/core.mjs
       - run: docker compose run --rm --no-deps api python -m apps.api.seed
       - run: node tests/e2e/demo.mjs
+      - run: npm ci --prefix packages/contracts
+      - name: Check API contract
+        run: |
+          curl -fsS http://127.0.0.1:8766/openapi.json | python -c 'import json,sys; print(json.dumps(json.load(sys.stdin),sort_keys=True,ensure_ascii=False,indent=2))' > packages/contracts/openapi.json
+          packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
+          git diff --exit-code -- packages/contracts

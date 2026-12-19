@@ -151,15 +151,15 @@ def execute(c, user, tool, q):
     elif tool == "propose_change":
         from .discovery import sync
 
-        sync(
-            c,
-            "openapi",
-            {
-                "source": "assistant",
-                "paths": {q: {"post": {"description": "Предложение для проверки"}}},
-            },
-        )
-        facts = [["Предложение передано на сверку", "/review"]]
+        added = sync(c, "assistant", {"source": user, "proposal": q, "revision": rev})
+        facts = [
+            [
+                "Предложение передано на сверку"
+                if added
+                else "Предложение уже зарегистрировано",
+                "/review",
+            ]
+        ]
         gap = "Требуется проверка аналитиком"
     return {"revision": rev, "facts": facts, "gap": gap, "tool": tool}
 

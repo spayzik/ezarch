@@ -37,3 +37,44 @@ def test_tools(monkeypatch):
             in execute(c, "analyst", "trace_field", "PartNumber")["facts"][0][0]
         )
         assert "bus" in execute(c, "analyst", "describe_flow", "A2")["facts"][0][0]
+
+
+def test_proposal_only():
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    for _ in range(2):
+        run("analyst", {"tool": "propose_change", "query": "Проверить формат цены"})
+    with tx() as c:
+        rows = c.execute("select source,status from proposals").fetchall()
+        assert rows == [{"source": "assistant/analyst", "status": "pending"}]
+        assert c.execute("select rev from org").fetchone()["rev"] == 1
+        assert c.execute("select count(*) n from changes").fetchone()["n"] == 1
+
+
+def test_model_protocol(monkeypatch):
+    import json
+
+    import httpx
+
+    from apps.api.assistant import choose
+
+    monkeypatch.setenv("LLM_URL", "http://127.0.0.1:9999/v1")
+    monkeypatch.setenv("LLM_MODEL", "mock")
+
+    def reply(url, **kwargs):
+        assert url.endswith("/v1/chat/completions")
+        names = [t["function"]["name"] for t in kwargs["json"]["tools"]]
+        assert "license_review" not in names
+        call = {
+            "function": {
+                "name": "trace_field",
+                "arguments": json.dumps({"query": "Price"}),
+            }
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"tool_calls": [call]}}]},
+        )
+
+    monkeypatch.setattr(httpx, "post", reply)
+    assert choose("analyst", "Что зависит от Price?") == ("trace_field", "Price")

@@ -12,7 +12,13 @@ def digest(d):
 
 
 def normalize(c, kind, d):
-    if kind == "directory":
+    if kind == "assistant":
+        yield {
+            "kind": "Предложение AI-архитектора",
+            "title": d["proposal"],
+            "fact": f"Ревизия {d['revision']} · требуется проверка",
+        }
+    elif kind == "directory":
         for u in d["users"]:
             c.execute(
                 "insert into directory values(%s,%s,%s,%s) on conflict(directory,guid) do update set account=excluded.account,enabled=excluded.enabled",
@@ -127,6 +133,7 @@ def register(api, User, DB):
     @api.post("/sources/{kind}")
     def ingest(kind: str, data: dict, user=User, c=DB):
         require(user == "analyst")
+        require(kind in ("directory", "openapi", "routes"))
         try:
             return sync(c, kind, data)
         except (TypeError, KeyError, ValueError, AttributeError) as e:

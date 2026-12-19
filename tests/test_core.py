@@ -80,3 +80,23 @@ def test_replay():
     assert "Price" not in client.get("/api/v1/state", headers={"X-Demo": "reader"}).text
     with tx() as c:
         seed(c)
+
+
+def test_expired_import_is_reclaimed():
+    post("setup", data={"name": "Демо", "domain": "D"})
+    source = Path("fixtures/systems.csv").read_text()
+    job = post("imports", data={"files": {"systems.csv": source}}).json()["id"]
+    with tx() as c:
+        c.execute(
+            "update jobs set status='running',attempt=1,lease=now()-interval '1 minute' where id=%s",
+            (job,),
+        )
+    assert work()
+    assert not work()
+    with tx() as c:
+        row = c.execute(
+            "select attempt,status,result from jobs where id=%s", (job,)
+        ).fetchone()
+        assert row["attempt"] == 2 and row["status"] == "done"
+        assert len(row["result"]["items"]) == 6
+        assert c.execute("select count(*) n from changes").fetchone()["n"] == 0

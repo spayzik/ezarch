@@ -1,3 +1,4 @@
+import type { components } from "../../packages/contracts/schema";
 import Assistant from "./Assistant";
 import Monitoring from "./Monitoring";
 import Portfolio from "./Portfolio";
@@ -869,8 +870,8 @@ function Import() {
           msg("Обработка…");
           const { id } = await api("imports", {
             files,
-            delimiter: options.get("delimiter"),
-          });
+            delimiter: String(options.get("delimiter")),
+          } satisfies components["schemas"]["Files"]);
           for (let i = 0; i < 60; i++) {
             await new Promise((r) => setTimeout(r, 500));
             const { result } = await api("jobs/" + id);
