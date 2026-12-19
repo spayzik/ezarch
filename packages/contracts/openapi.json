@@ -285,6 +285,80 @@
         "title": "Contract",
         "type": "object"
       },
+      "Dependency": {
+        "additionalProperties": false,
+        "properties": {
+          "consumer": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Consumer",
+            "type": "string"
+          },
+          "environment": {
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEV"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "evidence": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "fallback": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Fallback",
+            "type": "string"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow"
+          },
+          "process": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Process",
+            "type": "string"
+          },
+          "provider": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Provider",
+            "type": "string"
+          },
+          "service": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "evidence",
+          "provider",
+          "consumer",
+          "service",
+          "process",
+          "fallback"
+        ],
+        "title": "Dependency",
+        "type": "object"
+      },
       "Document": {
         "additionalProperties": false,
         "properties": {
@@ -665,6 +739,57 @@
         "title": "Person",
         "type": "object"
       },
+      "Placement": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEV"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "evidence": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "instance": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Instance",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "database",
+              "server",
+              "queue",
+              "cluster"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "resource": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Resource",
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "evidence",
+          "instance",
+          "resource",
+          "kind"
+        ],
+        "title": "Placement",
+        "type": "object"
+      },
       "Position": {
         "additionalProperties": false,
         "properties": {
@@ -686,49 +811,6 @@
           "y"
         ],
         "title": "Position",
-        "type": "object"
-      },
-      "Proof": {
-        "additionalProperties": false,
-        "properties": {
-          "contract": {
-            "maxLength": 96,
-            "minLength": 1,
-            "title": "Contract",
-            "type": "string"
-          },
-          "document": {
-            "maxLength": 96,
-            "minLength": 1,
-            "title": "Document",
-            "type": "string"
-          },
-          "reference": {
-            "maxLength": 96,
-            "minLength": 1,
-            "title": "Reference",
-            "type": "string"
-          },
-          "transition": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Transition"
-          }
-        },
-        "required": [
-          "contract",
-          "reference",
-          "document",
-          "transition"
-        ],
-        "title": "Proof",
         "type": "object"
       },
       "Question": {
@@ -969,6 +1051,75 @@
           "zoom"
         ],
         "title": "Viewport",
+        "type": "object"
+      },
+      "apps__api__licenses__Proof": {
+        "additionalProperties": false,
+        "properties": {
+          "contract": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Contract",
+            "type": "string"
+          },
+          "document": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "reference": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "transition": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Transition"
+          }
+        },
+        "required": [
+          "contract",
+          "reference",
+          "document",
+          "transition"
+        ],
+        "title": "Proof",
+        "type": "object"
+      },
+      "apps__api__operations__Proof": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "integer"
+          },
+          "proof": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Proof",
+            "type": "string"
+          },
+          "service_id": {
+            "title": "Service Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "service_id",
+          "incident_id",
+          "proof"
+        ],
+        "title": "Proof",
         "type": "object"
       }
     }
@@ -3018,6 +3169,244 @@
         "summary": "Mapping"
       }
     },
+    "/api/v1/operations/dependencies": {
+      "post": {
+        "operationId": "add_api_v1_operations_dependencies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Dependency"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add"
+      }
+    },
+    "/api/v1/operations/effects": {
+      "post": {
+        "operationId": "confirm_api_v1_operations_effects_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__operations__Proof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm"
+      }
+    },
+    "/api/v1/operations/impact": {
+      "get": {
+        "operationId": "dependencies_api_v1_operations_impact_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instance",
+            "required": true,
+            "schema": {
+              "title": "Instance",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "enum": [
+                "PROD",
+                "TEST",
+                "DEV"
+              ],
+              "title": "Environment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "depth",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 8,
+              "minimum": 1,
+              "title": "Depth",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dependencies"
+      }
+    },
+    "/api/v1/operations/placements": {
+      "post": {
+        "operationId": "placement_api_v1_operations_placements_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Placement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Placement"
+      }
+    },
+    "/api/v1/operations/{kind}/{id}/end": {
+      "post": {
+        "operationId": "end_api_v1_operations__kind___id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "placements",
+                "dependencies"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End"
+      }
+    },
     "/api/v1/opportunities": {
       "get": {
         "operationId": "portfolio_api_v1_opportunities_get",
@@ -3365,7 +3754,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Proof"
+                "$ref": "#/components/schemas/apps__api__licenses__Proof"
               }
             }
           },

@@ -212,6 +212,14 @@ def register(api, User, DB):
                 (environment,),
             ).fetchall()
             events = timeline(c, environment)
+            placements = c.execute(
+                "select * from placements where environment=%s and ends is null order by id",
+                (environment,),
+            ).fetchall()
+            effects = c.execute(
+                """select e.proof,i.id as incident_id,i.instance,i.occurred,l.process,l.service,l.consumer,l.id service_id from incident_effects e join incident i on i.id=e.incident_id join operational_links l on l.id=e.service_id where i.environment=%s order by i.occurred""",
+                (environment,),
+            ).fetchall()
             paths = c.execute(
                 """select p.instance,p.evidence,f.data from incident_paths p join flows f on f.id=p.flow
                where p.environment=%s and f.data->>'environment'=p.environment order by f.data->>'local_code'""",
@@ -227,5 +235,7 @@ def register(api, User, DB):
                 for x in rows
             ],
             "events": events,
+            "placements": placements,
+            "effects": effects,
             "paths": paths,
         }

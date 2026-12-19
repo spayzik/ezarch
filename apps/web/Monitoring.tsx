@@ -1,8 +1,11 @@
+import { DependencyForm, Impact, type Effect, type Placement } from "./Impact";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { api } from "./main";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 type Health = {
+  effects: Effect[];
+  placements: Placement[];
   instances: {
     id: string;
     ttl: number;
@@ -30,14 +33,28 @@ type Health = {
   }[];
 };
 export default function Monitoring() {
-  const [env, change] = useState("PROD"),
-    [data, set] = useState<Health>(),
+  const [params, update] = useSearchParams();
+  const env = params.get("env") || "PROD";
+  const [snapshot, set] = useState<{ env: string; data: Health }>(),
     [tick, refresh] = useState(0);
+  const data = snapshot?.env === env ? snapshot.data : undefined;
+  const reload = () => refresh((n) => n + 1);
+  const eventId = params.get("event");
+  const incident = data?.events.find((e) => e.id === Number(eventId));
+  const instance = incident?.instance || params.get("instance");
+  const selected =
+    instance && data?.instances.some((i) => i.id === instance)
+      ? { instance, incident }
+      : undefined;
+  useEffect(() => {
+    if (selected)
+      document.getElementById("impact")?.scrollIntoView({ block: "start" });
+  }, [instance, eventId, data]);
   useEffect(() => {
     let active = true;
     set(undefined);
-    api("health/instances?environment=" + env).then((d) => {
-      if (active) set(d);
+    api("health/instances?environment=" + encodeURIComponent(env)).then((d) => {
+      if (active) set({ env, data: d });
     });
     return () => {
       active = false;
@@ -50,7 +67,9 @@ export default function Monitoring() {
         <button
           key={x}
           className={x === env ? "chosen" : ""}
-          onClick={() => change(x)}
+          onClick={() => {
+            update({ env: x });
+          }}
         >
           {x}
         </button>
@@ -109,6 +128,13 @@ export default function Monitoring() {
           </form>
         </details>
       )}
+      {data && (
+        <DependencyForm
+          environment={env}
+          instances={data.instances.map((x) => x.id)}
+          refresh={reload}
+        />
+      )}
       {data?.instances.length === 0 && (
         <p>В этом окружении нет настроенных экземпляров</p>
       )}
@@ -120,6 +146,32 @@ export default function Monitoring() {
           <p>
             {i.metric_label} · {i.status} · порог свежести {i.ttl} с
           </p>
+          <button onClick={() => update({ env, instance: i.id })}>
+            Зависимости {i.id}
+          </button>
+          {data.placements
+            .filter((p) => p.instance === i.id)
+            .map((p) => (
+              <p key={p.id}>
+                Ресурс · {p.resource} · {p.evidence}{" "}
+                {role === "ops" && (
+                  <button
+                    onClick={async () => {
+                      if (
+                        confirm(
+                          "Завершить привязку ресурса? История сохранится.",
+                        )
+                      ) {
+                        await api("operations/placements/" + p.id + "/end", {});
+                        reload();
+                      }
+                    }}
+                  >
+                    Отвязать
+                  </button>
+                )}
+              </p>
+            ))}
           {i.grafana && (
             <a href={i.grafana} rel="noreferrer" target="_blank">
               Показать интервал в Grafana ↗
@@ -133,6 +185,16 @@ export default function Monitoring() {
           ))}
         </section>
       ))}
+      {data && eventId && !incident && <p>Нет события в выбранном окружении</p>}
+      {data && selected && (
+        <Impact
+          key={env + selected.instance + selected.incident?.id + tick}
+          environment={env}
+          {...selected}
+          effects={data.effects}
+          refresh={reload}
+        />
+      )}
       <h2>Лента инцидента</h2>
       {data?.events.length === 0 && <p>Нет событий в этом окружении</p>}
       {data?.events.map((e) => (
@@ -140,6 +202,11 @@ export default function Monitoring() {
           {new Date(e.occurred).toLocaleString("ru")}
           <b>{e.classification}</b>
           {e.instance} · {e.fact} · {e.team}
+          {e.classification === "Факт" && (
+            <button onClick={() => update({ env, event: String(e.id) })}>
+              Проверить влияние
+            </button>
+          )}
         </div>
       ))}
       {!!data?.paths.length && (

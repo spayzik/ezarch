@@ -657,6 +657,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_operations_dependencies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_v1_operations_effects_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dependencies */
+        get: operations["dependencies_api_v1_operations_impact_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/placements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Placement */
+        post: operations["placement_api_v1_operations_placements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/{kind}/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End */
+        post: operations["end_api_v1_operations__kind___id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/opportunities": {
         parameters: {
             query?: never;
@@ -1133,6 +1218,28 @@ export interface components {
             /** System */
             system: string;
         };
+        /** Dependency */
+        Dependency: {
+            /** Consumer */
+            consumer: string;
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "PROD" | "TEST" | "DEV";
+            /** Evidence */
+            evidence: string;
+            /** Fallback */
+            fallback: string;
+            /** Flow */
+            flow?: string | null;
+            /** Process */
+            process: string;
+            /** Provider */
+            provider: string;
+            /** Service */
+            service: string;
+        };
         /** Document */
         Document: {
             /** Body */
@@ -1265,23 +1372,31 @@ export interface components {
             /** Team */
             team: string;
         };
+        /** Placement */
+        Placement: {
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "PROD" | "TEST" | "DEV";
+            /** Evidence */
+            evidence: string;
+            /** Instance */
+            instance: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "database" | "server" | "queue" | "cluster";
+            /** Resource */
+            resource: string;
+        };
         /** Position */
         Position: {
             /** X */
             x: number;
             /** Y */
             y: number;
-        };
-        /** Proof */
-        Proof: {
-            /** Contract */
-            contract: string;
-            /** Document */
-            document: string;
-            /** Reference */
-            reference: string;
-            /** Transition */
-            transition: number | string;
         };
         /** Question */
         Question: {
@@ -1380,6 +1495,26 @@ export interface components {
             y: number;
             /** Zoom */
             zoom: number;
+        };
+        /** Proof */
+        apps__api__licenses__Proof: {
+            /** Contract */
+            contract: string;
+            /** Document */
+            document: string;
+            /** Reference */
+            reference: string;
+            /** Transition */
+            transition: number | string;
+        };
+        /** Proof */
+        apps__api__operations__Proof: {
+            /** Incident Id */
+            incident_id: number;
+            /** Proof */
+            proof: string;
+            /** Service Id */
+            service_id: number;
         };
     };
     responses: never;
@@ -2806,6 +2941,171 @@ export interface operations {
             };
         };
     };
+    add_api_v1_operations_dependencies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Dependency"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_operations_effects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["apps__api__operations__Proof"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dependencies_api_v1_operations_impact_get: {
+        parameters: {
+            query: {
+                instance: string;
+                environment: "PROD" | "TEST" | "DEV";
+                at?: string | null;
+                depth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    placement_api_v1_operations_placements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Placement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_api_v1_operations__kind___id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "placements" | "dependencies";
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     portfolio_api_v1_opportunities_get: {
         parameters: {
             query?: {
@@ -3024,7 +3324,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Proof"];
+                "application/json": components["schemas"]["apps__api__licenses__Proof"];
             };
         };
         responses: {

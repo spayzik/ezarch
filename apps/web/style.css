@@ -539,3 +539,11 @@ textarea {
     width: auto;
   }
 }
+.possibleImpact {
+  color: #945000;
+  background: #fff3dd;
+}
+.verifiedImpact {
+  color: #a32235;
+  background: #fff0f1;
+}

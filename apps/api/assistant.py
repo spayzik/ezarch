@@ -190,8 +190,11 @@ def execute(c, user, tool, q):
             gap = "Потенциал требует проверки условий"
     elif tool == "incident_timeline":
         facts = [
-            [x["classification"] + " · " + x["fact"], "/monitoring"]
-            for x in timeline(c, q)
+            [
+                x["classification"] + " · " + x["fact"],
+                "/monitoring?" + urlencode({"env": q.upper(), "event": x["id"]}),
+            ]
+            for x in timeline(c, q.upper())
         ]
     elif tool == "propose_change":
         from .discovery import sync

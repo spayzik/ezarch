@@ -21,6 +21,7 @@ from . import (
     licenses,
     lineage,
     monitoring,
+    operations,
     portfolio,
     scenarios,
     systems,
@@ -109,6 +110,7 @@ def seed(c, dataset="north", include_routes=False):
         assignments.seed(c)
         portfolio.seed(c)
         monitoring.seed(c)
+        operations.seed(c)
         if include_routes:
             discovery.sync(
                 c, "routes", json.loads(Path("fixtures/routes.json").read_text())
@@ -286,6 +288,7 @@ documents.register(api, User, DB)
 views.register(api, User, DB)
 registry.register(api, User, DB)
 assignments.register(api, User, DB)
+operations.register(api, User, DB)
 app.include_router(api)
 
 
