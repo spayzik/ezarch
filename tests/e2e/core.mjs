@@ -38,6 +38,12 @@ async function load(count) {
       ),
     );
   await click("Проверить");
+  await page.waitForURL(/imports\?job=\d+$/);
+  const jobId = new URL(page.url()).searchParams.get("job");
+  await open("systems");
+  await open("imports");
+  await click("Журнал загрузок");
+  await click("№ " + jobId);
   await page.getByText("Изменений · " + count, { exact: true }).waitFor();
 }
 try {

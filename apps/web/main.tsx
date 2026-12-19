@@ -1,3 +1,4 @@
+import JobHistory from "./JobHistory";
 import Versions from "./Versions";
 import type { components } from "../../packages/contracts/schema";
 import Assistant from "./Assistant";
@@ -929,9 +930,39 @@ function Import() {
   const [items, set] = useState<Items>([]),
     [message, msg] = useState(""),
     [job, save] = useState({ id: 0, base: 0 });
+  const nav = useNavigate();
+  const current = Number(new URLSearchParams(useLocation().search).get("job"));
+  const select = (id: number) => nav("/imports?job=" + id);
+  useEffect(() => {
+    let active = true,
+      timer: number | undefined;
+    set([]);
+    msg(current ? "Обработка…" : "");
+    async function poll() {
+      const { result } = await api("jobs/" + current);
+      if (!active) return;
+      if (!result) {
+        timer = window.setTimeout(poll, 750);
+        return;
+      }
+      if (result.error || !result.items) {
+        msg(result.error || "Нет данных загрузки");
+        return;
+      }
+      save({ id: current, base: result.base });
+      set(result.items);
+      msg("Изменений · " + result.items.length);
+    }
+    if (current) poll();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [current]);
   return (
     <>
       <h1>Загрузка реестра</h1>
+      <JobHistory current={current} onSelect={select} />
       <button
         onClick={async () => {
           const r = await fetch("/api/v1/templates", {
@@ -1009,22 +1040,16 @@ function Import() {
           }
           set([]);
           msg("Обработка…");
-          const { id } = await api("imports", {
-            files,
-            profile,
-            delimiter: String(options.get("delimiter")),
-          } satisfies components["schemas"]["Files"]);
-          for (let i = 0; i < 60; i++) {
-            await new Promise((r) => setTimeout(r, 500));
-            const { result } = await api("jobs/" + id);
-            if (result) {
-              if (result.error) return msg(result.error);
-              save({ id, base: result.base });
-              set(result.items);
-              return msg("Изменений · " + result.items.length);
-            }
-          }
-          msg("Задание № " + id + " ещё обрабатывается");
+          const { id } = await api(
+            "imports",
+            {
+              files,
+              profile,
+              delimiter: String(options.get("delimiter")),
+            } satisfies components["schemas"]["Files"],
+            crypto.randomUUID(),
+          );
+          select(id);
         }}
       >
         <label>

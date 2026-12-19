@@ -8,11 +8,14 @@ from apps.api.worker import work
 client = TestClient(app)
 
 
-def post(path, role="analyst", data=None):
+def post(path, role="analyst", data=None, key=None):
     return client.post(
         "/api/v1/" + path,
         json=data,
-        headers={"X-Demo": role, "Idempotency-Key": "test"},
+        headers={
+            "X-Demo": role,
+            "Idempotency-Key": key or ("test" if path.startswith("imports/") else ""),
+        },
     )
 
 

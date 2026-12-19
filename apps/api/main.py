@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import assistant, contracts, discovery, graph, monitoring, portfolio
+from . import assistant, contracts, discovery, graph, jobs, monitoring, portfolio
 from .core import (
     Jsonb,
     advance,
@@ -151,13 +151,12 @@ class Files(BaseModel):
 
 
 @api.post("/imports")
-def upload(body: Files, user=User, c=DB):
+def upload(
+    body: Files, idempotency_key: str | None = Header(default=None), user=User, c=DB
+):
     require(user == "analyst")
     require(sum(map(len, body.files.values())) <= 1000000, "Слишком большой файл", 413)
-    return c.execute(
-        "insert into jobs(actor,payload) values(%s,%s) returning id",
-        (user, Jsonb(body.model_dump())),
-    ).fetchone()
+    return jobs.enqueue(c, user, "import", body.model_dump(), idempotency_key)
 
 
 @api.get("/jobs/{id}")
@@ -209,6 +208,7 @@ portfolio.register(api, User, DB)
 monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
+jobs.register(api, User, DB)
 app.include_router(api)
 
 

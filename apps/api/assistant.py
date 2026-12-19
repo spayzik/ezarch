@@ -1,9 +1,11 @@
 import os
 
 import httpx
+from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
-from .core import Jsonb, event, require, roles, tx, visible
+from .core import event, require, roles, tx, visible
+from .jobs import enqueue
 from .monitoring import timeline
 from .portfolio import report
 
@@ -186,9 +188,13 @@ def register(api, User, DB):
         }
 
     @api.post("/assistant")
-    def ask(question: Question, user=User, c=DB):
+    def ask(
+        question: Question,
+        idempotency_key: str | None = Header(default=None),
+        user=User,
+        c=DB,
+    ):
         require(not question.tool or question.tool in tools(user))
-        return c.execute(
-            "insert into jobs(actor,payload) values(%s,%s) returning id",
-            (user, Jsonb({"assistant": question.model_dump()})),
-        ).fetchone()
+        return enqueue(
+            c, user, "assistant", {"assistant": question.model_dump()}, idempotency_key
+        )

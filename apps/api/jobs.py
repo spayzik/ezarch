@@ -1,0 +1,51 @@
+import json
+from hashlib import sha256
+
+from .core import Jsonb, require
+
+
+def enqueue(c, actor, kind, payload, key):
+    digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    require(not key or len(key) <= 128, "Слишком длинный ключ", 422)
+    row = c.execute(
+        """insert into jobs(actor,kind,payload,request_key,fingerprint)
+        values(%s,%s,%s,%s,%s) on conflict(actor,kind,request_key) do nothing returning id""",
+        (actor, kind, Jsonb(payload), key or None, digest),
+    ).fetchone()
+    if row:
+        return row
+    saved = c.execute(
+        "select id,fingerprint from jobs where actor=%s and kind=%s and request_key=%s",
+        (actor, kind, key),
+    ).fetchone()
+    require(saved["fingerprint"] == digest, "Ключ использован с другим содержимым", 409)
+    return {"id": saved["id"]}
+
+
+def register(api, User, DB):
+    @api.get("/jobs")
+    def list_jobs(kind: str = "import", before: int = 2147483647, user=User, c=DB):
+        return c.execute(
+            """select id,kind,status,attempt,created,finished,heartbeat,available
+           from jobs where actor=%s and kind=%s and id<%s order by id desc limit 25""",
+            (user, kind, before),
+        ).fetchall()
+
+    @api.get("/jobs/{id}/log")
+    def log(id: int, user=User, c=DB):
+        return c.execute(
+            """select l.status,l.attempt,l.created from jobs j join job_log l on j.id=l.job
+                           where j.id=%s and j.actor=%s order by l.id""",
+            (id, user),
+        ).fetchall()
+
+    @api.post("/jobs/{id}/cancel")
+    def cancel(id: int, user=User, c=DB):
+        row = c.execute(
+            """update jobs set status='cancelled',finished=now(),payload='{}',lease=null,result=%s
+           where actor=%s and id=%s and (status in ('queued','retry') or (kind='import' and status='running'))
+           returning status""",
+            (Jsonb({"error": "Задание отменено"}), user, id),
+        ).fetchone()
+        require(row, "Задание недоступно для отмены", 409)
+        return row
