@@ -44,10 +44,29 @@ def normalize(c, kind, d):
             "survey": d,
         }
     elif kind == "directory":
+        require(
+            isinstance(d["source"], str)
+            and d["source"].strip()
+            and d.get("observed_at")
+            and isinstance(d["users"], list),
+            "Укажите каталог, дату наблюдения и пользователей",
+            422,
+        )
+        seen = set()
         for u in d["users"]:
+            guid = UUID(u["objectGUID"])
+            require(
+                guid not in seen
+                and type(u["enabled"]) is bool
+                and isinstance(u["account"], str)
+                and u["account"].strip(),
+                "Дублирующийся GUID или неверная запись",
+                422,
+            )
+            seen.add(guid)
             c.execute(
                 "insert into directory values(%s,%s,%s,%s) on conflict(directory,guid) do update set account=excluded.account,enabled=excluded.enabled",
-                (d["source"], UUID(u["objectGUID"]), u["account"], u["enabled"]),
+                (d["source"], guid, u["account"], u["enabled"]),
             )
     elif kind == "openapi":
         require(
@@ -155,9 +174,18 @@ def register(api, User, DB):
             "sources": c.execute("select * from sources").fetchall(),
         }
 
+    @api.get("/directory")
+    def directory_status(user=User, c=DB):
+        require(user == "security")
+        return c.execute("""select d.directory,s.synced,s.observed,count(*) as accounts,
+         count(*) filter(where not d.enabled) as disabled,count(p.id) as linked
+         from directory d left join principals p on p.directory_name=d.directory and p.object_guid=d.guid
+         left join sources s on s.name='directory/'||d.directory group by d.directory,s.synced,s.observed
+         order by d.directory""").fetchall()
+
     @api.post("/sources/{kind}")
     def ingest(kind: str, data: dict, user=User, c=DB):
-        require(user == "analyst")
+        require(user == ("security" if kind == "directory" else "analyst"))
         require(kind in ("directory", "openapi", "routes", "survey"))
         if kind == "openapi" and "yaml" in data:
             try:

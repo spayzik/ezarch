@@ -37,7 +37,6 @@ export default function Review() {
         <div className="row">
           <select value={kind} onChange={(x) => choose(x.target.value)}>
             <option value="routes">Маршруты ESB</option>
-            <option value="directory">Каталог AD</option>
             <option value="openapi">OpenAPI JSON / YAML</option>
           </select>
           <input

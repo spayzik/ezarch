@@ -149,3 +149,49 @@ def test_disabled_reviewer(login):
     with tx() as c:
         c.execute("update principals set enabled=false where subject='receiver'")
     assert login("publisher", "architect").post(path + "publish").status_code == 409
+
+
+def test_directory_revocation(login, monkeypatch):
+    from uuid import uuid4
+
+    first = login("first", "analyst")
+    other = login("second", "analyst")
+    security = login("admin", "security")
+    guid = str(uuid4())
+    data = {
+        "source": "local-directory",
+        "observed_at": "2026-01-01T10:00:00Z",
+        "users": [{"account": "second", "objectGUID": guid, "enabled": True}],
+    }
+    url = "/api/v1/sources/directory"
+    assert first.post(url, json=data).status_code == 403
+    assert security.post(url, json=data).is_success
+    with tx() as c:
+        assert (
+            c.execute(
+                "select count(*) n from principals where object_guid is not null"
+            ).fetchone()["n"]
+            == 0
+        )
+    from apps.api import provision
+
+    answers = iter(["first", "local-directory", guid])
+    monkeypatch.setenv("EZ_DEMO", "0")
+    monkeypatch.setattr("sys.argv", ["provision", "analyst", "--bind-directory"])
+    monkeypatch.setattr(provision, "getpass", lambda prompt: next(answers))
+    provision.main()
+    assert first.get("/api/v1/state").status_code == 401
+    first = login("first", None)
+    data["users"][0]["enabled"] = False
+    data["observed_at"] = "2025-01-01T10:00:00Z"
+    assert security.post(url, json=data).is_success
+    assert first.get("/api/v1/state").is_success
+    data["observed_at"] = "2026-02-01T10:00:00Z"
+    assert security.post(url, json=data).is_success
+    assert first.get("/api/v1/state").status_code == 401
+    assert other.get("/api/v1/state").is_success
+    assert security.get("/api/v1/directory").json()[0]["disabled"] == 1
+    data["users"][0]["enabled"] = True
+    data["observed_at"] = "2026-03-01T10:00:00Z"
+    assert security.post(url, json=data).is_success
+    login("first", None, True)

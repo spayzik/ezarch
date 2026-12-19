@@ -983,6 +983,22 @@
         "summary": "Add"
       }
     },
+    "/api/v1/directory": {
+      "get": {
+        "operationId": "directory_status_api_v1_directory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Directory Status"
+      }
+    },
     "/api/v1/fields": {
       "get": {
         "operationId": "fields_api_v1_fields_get",

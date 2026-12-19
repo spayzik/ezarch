@@ -1,3 +1,4 @@
+import Directory from "./Directory";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Policy = {
@@ -44,8 +45,8 @@ export default function Access() {
     <>
       <h1>Права аудитора</h1>
       <p>
-        Профиль демо · версия {policy.version}. Без выбранных доменов доступ к
-        реестру закрыт. Поток виден только при доступе к обеим сторонам.
+        Область доступа · версия {policy.version}. Без выбранных доменов доступ
+        к реестру закрыт. Поток виден только при доступе к обеим сторонам.
       </p>
       <div className="split">
         <section>
@@ -108,6 +109,7 @@ export default function Access() {
       </button>
       <button onClick={() => reload()}>Загрузить сохранённые</button>
       <p role="status">{message}</p>
+      <Directory />
       <h2>История доступа</h2>
       {policy.log.map((e) => (
         <div key={e.detail.version} className="row">
