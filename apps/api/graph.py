@@ -48,7 +48,6 @@ def register(api, User, DB):
         return result
 
     @api.get("/audit")
-    @api.get("/revisions")
     def history(user=User, c=DB):
         require(user in roles[1:5])
         return c.execute("select * from events order by id desc limit 100").fetchall()

@@ -437,6 +437,116 @@
         "summary": "Comment"
       }
     },
+    "/api/v1/contracts": {
+      "get": {
+        "operationId": "versions_api_v1_contracts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions"
+      }
+    },
+    "/api/v1/contracts/restore": {
+      "post": {
+        "operationId": "restore_api_v1_contracts_restore_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "title": "Revision",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "base",
+            "required": true,
+            "schema": {
+              "title": "Base",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore"
+      }
+    },
     "/api/v1/costs": {
       "get": {
         "operationId": "portfolio_api_v1_costs_get",
@@ -1432,8 +1542,18 @@
     },
     "/api/v1/revisions": {
       "get": {
-        "operationId": "history_api_v1_revisions_get",
+        "operationId": "revisions_api_v1_revisions_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": 2147483647,
+              "title": "Before",
+              "type": "integer"
+            }
+          },
           {
             "in": "header",
             "name": "x-demo",
@@ -1464,7 +1584,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "History"
+        "summary": "Revisions"
       }
     },
     "/api/v1/search": {

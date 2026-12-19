@@ -40,6 +40,7 @@ jobs:
       - run: node tests/e2e/core.mjs
       - run: docker compose run --rm --no-deps api python -m apps.api.seed
       - run: node tests/e2e/demo.mjs
+      - run: node tests/e2e/versions.mjs
       - run: npm ci --prefix packages/contracts
       - name: Check API contract
         run: |

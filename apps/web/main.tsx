@@ -1,3 +1,4 @@
+import Versions from "./Versions";
 import type { components } from "../../packages/contracts/schema";
 import Assistant from "./Assistant";
 import Monitoring from "./Monitoring";
@@ -53,6 +54,7 @@ type State = {
     status: string;
     body: Items;
     votes: string[];
+    removed_fields: string[];
     rev: number;
   }[];
   events: { actor: string; action: string; detail: Row; created: string }[];
@@ -475,6 +477,14 @@ function App() {
                   </div>
                 ))}
               </div>
+              {technical && (
+                <Versions
+                  key={focus.external_id}
+                  flow={focus.external_id}
+                  base={s.org.rev}
+                  author={author}
+                />
+              )}
               <h2>Соответствие полей</h2>
               {technical ? table(focus.external_id) : "Нет доступа"}
               <h2>Поля</h2>
@@ -609,6 +619,12 @@ function App() {
                 }
               </h2>
               <p>{r.votes.map((v) => roles[v]).join(" · ")}</p>
+              {!!r.removed_fields?.length && (
+                <p role="alert">
+                  Удаление полей при восстановлении ·{" "}
+                  {r.removed_fields.join(", ")}
+                </p>
+              )}
               <details>
                 <summary>Записи · {r.body.length}</summary>
                 {r.body.map(([k, d]) => (

@@ -155,7 +155,10 @@ def draft(c, user, items, base):
         "Версия изменилась",
         412,
     )
+    from .contracts import validate_versions
+
     diff = validate(c, items)
+    validate_versions(c, diff)
     if not diff:
         return {"count": 0}
     id = c.execute(
@@ -169,10 +172,14 @@ def draft(c, user, items, base):
 def advance(c, user, id, action):
     row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
     require(row, "Нет проекта", 404)
+    from .contracts import capture, signature, touched, validate_versions
+
+    digest = signature(row)
     status = row["status"]
     votes = row["votes"]
     if action == "submit":
         require(user == row["author"] and status == "draft")
+        c.execute("update changes set signed_digest=%s where id=%s", (digest, id))
         status = "in_review"
     elif action in ("review", "reject", "return"):
         require(
@@ -181,6 +188,7 @@ def advance(c, user, id, action):
             and user not in votes
             and status == "in_review"
         )
+        require(row["signed_digest"] == digest, "Состав изменился", 409)
         votes.append(user)
         if action != "review":
             status, votes = ("draft" if action == "return" else "rejected"), []
@@ -193,10 +201,21 @@ def advance(c, user, id, action):
             "Нет согласований",
             409,
         )
+        require(row["signed_digest"] == digest, "Состав изменился", 409)
         rev = c.execute(
             "update org set rev=rev+1 where rev=%s returning rev", (row["base"],)
         ).fetchone()
         require(rev, "Нужна повторная сверка", 409)
+        versions = validate_versions(c, row["body"])
+        affected = touched(c, row["body"])
+        if row["removed_fields"]:
+            affected.update(
+                r["flow"]
+                for r in c.execute(
+                    "delete from fields where id=any(%s) returning flow",
+                    (row["removed_fields"],),
+                ).fetchall()
+            )
         for k in columns:
             for t, d in row["body"]:
                 if k == t:
@@ -204,7 +223,10 @@ def advance(c, user, id, action):
                         f"insert into {k}(id,data) values(%s,%s) on conflict(id) do update set data=excluded.data",
                         (d["external_id"], Jsonb(d)),
                     )
-        c.execute("update changes set rev=%s where id=%s", (rev["rev"], id))
+        c.execute(
+            "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
+        )
+        capture(c, versions, affected | touched(c, row["body"]), rev["rev"])
         status = "published"
     else:
         raise HTTPException(404)
