@@ -36,8 +36,37 @@ def report(c, period=2026, kind="plan", minimum=None, domain=""):
         ),
         None,
     )
+    comparison = []
+    for year in (period - 1, period):
+        for mode in ("plan", "actual"):
+            point = (
+                data
+                if (year, mode) == (period, kind)
+                else breakdown(c, year, mode, domain)
+            )
+            comparison.append(
+                {
+                    "year": year,
+                    "kind": mode,
+                    "total": point["total"],
+                    "covered": sum(x["amount"] is not None for x in point["rows"]),
+                }
+            )
+    vendors = {}
+    for line in data["expenses"]:
+        vendor = line["vendor"]
+        vendors[vendor] = vendors.get(vendor, Decimal(0)) + line["rub_net"]
     return {
         **data,
+        "comparison": comparison,
+        "vendors": [
+            {
+                "vendor": k,
+                "amount": v,
+                "percent": round(100 * v / data["total"], 2) if data["total"] else None,
+            }
+            for k, v in sorted(vendors.items())
+        ],
         "confirmed": sum(x["terms"]["confirmed_savings_rub"] for x in ledger)
         if ledger
         else None,

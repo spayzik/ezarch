@@ -17,3 +17,5 @@ R6.1 · alembic upgrade head на заполненной 023 и пустой eza
 R7 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py::test_group_direction tests/test_contracts.py 5 PASS. Направление группы проверено на ERP и ограниченной роли. Далее HTTP и worker.
 
 R8 · DB_NAME=ezarch_test python -m pytest -q tests/test_feeds.py tests/test_discovery.py 7 PASS. HTTP 503 → retry → 200, повтор, изменение счётчика, неполное чтение. Время следующей попытки в тесте ускорено SQL. Два образца, одна заявка, количество опубликованных потоков не менялось. Далее условия договора и сценарий.
+
+R9 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_portfolio.py tests/test_finance_import.py 6 PASS. Потенциал 1 600 000 ₽ при разрешённом сокращении, 0 при запрете. Старые записи без флага сохраняют расчёт R6. Далее инструменты и проверки AI.

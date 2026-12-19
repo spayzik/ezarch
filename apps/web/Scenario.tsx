@@ -20,6 +20,12 @@ export type Plan = {
   owners: Record<string, string>;
   before: string | null;
   after: string | null;
+  economics?: {
+    once: string;
+    annual: string;
+    months: number | null;
+    net: string;
+  };
   delta: string | null;
   unresolved: string[];
   unique: string[];
@@ -68,6 +74,17 @@ function Comparison({ plan }: { plan: Plan }) {
         прекращение затрат на {plan.system}. Разница не входит в подтверждённую
         экономию.
       </p>
+      {plan.economics && (
+        <p>
+          Разовые расходы · {rub(plan.economics.once)}. Годовой эффект ·{" "}
+          {rub(plan.economics.annual)}. За {plan.inputs.horizon} г. без
+          дисконтирования · {rub(plan.economics.net)}. Окупаемость при
+          равномерном эффекте ·{" "}
+          {plan.economics.months == null
+            ? "не определена"
+            : plan.economics.months + " мес."}
+        </p>
+      )}
       <table>
         <thead>
           <tr>
@@ -82,7 +99,9 @@ function Comparison({ plan }: { plan: Plan }) {
           {plan.affected.map((f) => (
             <tr key={f.external_id}>
               <td>
-                {f.local_code} · {f.interaction_name}
+                <a href={"/map?flow=" + encodeURIComponent(f.external_id)}>
+                  {f.local_code} · {f.interaction_name}
+                </a>
               </td>
               <td style={{ textDecoration: "underline dashed" }}>
                 {f.sender} → {f.receiver}
@@ -175,6 +194,28 @@ export default function Scenario({
         }}
       >
         <fieldset disabled={busy} style={{ border: 0 }}>
+          <label>
+            Горизонт, лет
+            <input
+              name="horizon"
+              type="number"
+              min="1"
+              max="10"
+              defaultValue="3"
+              required
+            />
+          </label>
+          <label>
+            Параллельная эксплуатация, ₽ без НДС
+            <input
+              name="parallel"
+              type="number"
+              min="0"
+              step=".01"
+              defaultValue="0"
+              required
+            />
+          </label>
           {Object.entries({
             migration: "Перенос данных и пользователей",
             retirement: "Вывод из эксплуатации",

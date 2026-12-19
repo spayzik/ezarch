@@ -19,6 +19,7 @@ class Contract(BaseModel):
     integrator: Label | None = None
     metric: Literal["named", "concurrent", "server"]
     metric_unit: Label | None = None
+    can_reduce: bool = True
     paid_seats: Units
     min_seats: Units | None = None
     reserved_seats: Units = 0
@@ -57,6 +58,8 @@ def estimate(t, minimum=None):
     require(0 <= floor <= paid, "Проверьте минимум", 422)
     unused = max(0, paid - used)
     seats = max(0, min(unused - t["reserved_seats"], paid - floor))
+    if not t.get("can_reduce", True):
+        seats = 0
     unit = Decimal(t["annual_unit_price_rub"])
     return {
         "used": used,

@@ -8,6 +8,13 @@ import { useEffect, useState } from "react";
 import { api } from "./main";
 import Scenario, { type Plan } from "./Scenario";
 type Data = {
+  comparison: {
+    year: number;
+    kind: string;
+    total: number | null;
+    covered: number;
+  }[];
+  vendors: { vendor: string; amount: number; percent: number | null }[];
   confirmed: number | null;
   total: number | null;
   rows: {
@@ -97,11 +104,17 @@ export default function Portfolio() {
             <option key={d}>{d}</option>
           ))}
         </select>
-        <select aria-label="Год" onChange={(x) => period(x.target.value)}>
+        <select
+          value={year}
+          aria-label="Год"
+          onChange={(x) => period(x.target.value)}
+        >
+          <option>2025</option>
           <option>2026</option>
           <option>2027</option>
         </select>
         <select
+          value={kind}
           aria-label="Вид расходов"
           onChange={(x) => mode(x.target.value)}
         >
@@ -151,6 +164,54 @@ export default function Portfolio() {
           </h2>
         </div>
       </section>
+      <div className="toolbar">
+        <Sheet title="План и факт за два года">
+          <p>
+            Покрытие по системам · {rows.length} всего. Выберите сумму для
+            разбора статей.
+          </p>
+          {data.comparison.map((x) => (
+            <p key={x.year + x.kind}>
+              <button
+                disabled={x.total == null || x.year < 2025}
+                onClick={(e) => {
+                  period(String(x.year));
+                  mode(x.kind);
+                  open("*");
+                  e.currentTarget.closest("dialog")?.close();
+                }}
+              >
+                {x.year} · {x.kind === "plan" ? "План" : "Факт"} ·{" "}
+                {money(x.total)} · {x.covered}/{rows.length}
+              </button>
+            </p>
+          ))}
+        </Sheet>
+        {!domain && (
+          <Sheet title="Доли поставщиков">
+            <p>
+              Доля в известных расходах за {year} год. Базовые суммы без
+              разбивки по поставщикам входят только в знаменатель.
+            </p>
+            {!data.vendors.length && <Empty>Нет статей с поставщиками</Empty>}
+            {data.vendors.map((v) => (
+              <section key={v.vendor}>
+                <h3>
+                  {v.vendor} · {money(v.amount)} ·{" "}
+                  {v.percent == null ? "—" : v.percent + "%"}
+                </h3>
+                {data.expenses
+                  .filter((x) => x.vendor === v.vendor)
+                  .map((x) => (
+                    <p key={x.reference}>
+                      {x.reference} · {money(x.rub_net)}
+                    </p>
+                  ))}
+              </section>
+            ))}
+          </Sheet>
+        )}
+      </div>
       <div className="money">
         <div>
           <h2>Расходы по системам</h2>

@@ -1,3 +1,4 @@
+from decimal import Decimal, ROUND_CEILING
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -10,6 +11,8 @@ from .licenses import Money
 
 class Inputs(BaseModel):
     period: int = Field(default=2026, ge=2000, le=2100)
+    horizon: int = Field(default=3, ge=1, le=10)
+    parallel: Money = Decimal(0)
     migration: Money | None = None
     retirement: Money | None = None
     extra_annual: Money | None = None
@@ -56,10 +59,25 @@ def compare(c, system, replacement, revision, inputs):
             after = (
                 costs[replacement]
                 + inputs.migration
+                + inputs.parallel
                 + inputs.retirement
                 + inputs.extra_annual
             )
             delta = before - after
+    economics = None
+    if delta is not None:
+        once = inputs.migration + inputs.parallel + inputs.retirement
+        annual = delta + once
+        economics = {
+            "once": str(once),
+            "annual": str(annual),
+            "net": str(annual * inputs.horizon - once),
+            "months": int(
+                (once * 12 / annual).to_integral_value(rounding=ROUND_CEILING)
+            )
+            if annual > 0
+            else None,
+        }
     affected = []
     for row in routes:
         f = row["data"]
@@ -80,6 +98,8 @@ def compare(c, system, replacement, revision, inputs):
         "Проверить срок прекращения договоров",
         "Согласовать откат и контрольный запуск",
     ]
+    if not all(capabilities.values()):
+        unresolved.append("Попросить владельцев привязать процессы и функции")
     if any(not f["fields"] for f in affected):
         unresolved.append("Есть потоки без описания полей")
     if delta is None:
@@ -89,6 +109,7 @@ def compare(c, system, replacement, revision, inputs):
         "replacement": replacement,
         "base": revision,
         "affected": affected,
+        "economics": economics,
         "total": routes[0]["total"] if routes else 0,
         "owners": {s["id"]: s["data"]["owner_group"] for s in systems},
         "unique": sorted(set(capabilities[system]) - set(capabilities[replacement])),

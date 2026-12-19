@@ -155,6 +155,10 @@ def test_scenario_costs_and_snapshot():
     plan = post(url, "director", form).json()
     assert float(plan["before"]) == 12000000 and float(plan["after"]) == 6250000
     assert float(plan["delta"]) == 5750000
+    assert (
+        plan["economics"]["months"] == 4
+        and float(plan["economics"]["annual"]) == 7750000
+    )
     assert plan["affected"][0]["internal"] is True
     assert plan["affected"][0]["fields"] == 0
     assert post(
@@ -175,3 +179,19 @@ def test_scenario_costs_and_snapshot():
             == "CRM"
         )
     assert post(url, "director", {"period": 2027}).json()["delta"] is None
+
+
+def test_renewal_right_and_growth():
+    t = dict(
+        coverage="complete",
+        paid_seats=500,
+        min_seats=400,
+        reserved_seats=0,
+        active_unique_90d=310,
+        annual_unit_price_rub="16000",
+    )
+    assert estimate(t)["potential"] == 1600000 and estimate(t)["confirmed"] == 0
+    assert estimate(dict(t, can_reduce=False))["potential"] == 0
+    assert estimate(dict(t, active_unique_90d=480))["potential"] == 320000
+    assert estimate(dict(t, active_unique_90d=510))["potential"] == 0
+    assert estimate(dict(t, coverage="partial")) is None
