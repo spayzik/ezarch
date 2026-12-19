@@ -10,6 +10,7 @@ from . import (
     attestation,
     contracts,
     discovery,
+    documents,
     expenses,
     graph,
     identity,
@@ -242,6 +243,7 @@ access.register(api, User, DB)
 attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
+documents.register(api, User, DB)
 app.include_router(api)
 
 

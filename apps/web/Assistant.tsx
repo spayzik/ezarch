@@ -3,6 +3,7 @@ import { api } from "./main";
 import { Link } from "react-router-dom";
 const names: Record<string, string> = {
   search_catalog: "Поиск системы",
+  search_documents: "Поиск по документам",
   describe_flow: "Описание потока",
   trace_field: "Путь поля",
   impact_analysis: "Связанные поля",

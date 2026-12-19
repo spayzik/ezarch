@@ -5,6 +5,7 @@ import httpx
 from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import documents
 from .core import event, field_roles, require, roles, tx, visible
 from .jobs import enqueue
 from .lineage import walk
@@ -15,6 +16,7 @@ technical = field_roles
 finance = ["finance", "director"]
 permissions = {
     "search_catalog": roles,
+    "search_documents": documents.READERS,
     "describe_flow": roles,
     "trace_field": technical,
     "impact_analysis": technical,
@@ -94,6 +96,15 @@ def execute(c, user, tool, q):
                 ]
             )
         gap = "SLA и фактическую доступность из этой карточки определить нельзя"
+    elif tool == "search_documents":
+        facts = [
+            [
+                f"{r['system_id']} · {r['title']} · {r['snippet']}",
+                "/documents/" + str(r["id"]),
+            ]
+            for r in documents.search(c, user, q)
+        ]
+        gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
     elif tool == "describe_flow":
         for r in c.execute(
             f"select data from {visible(user, 'flows')} where data->>'local_code'=%s or id=%s limit 10",

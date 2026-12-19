@@ -453,3 +453,11 @@ header select {
   border-radius: 8px;
   background: white;
 }
+textarea {
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+  min-width: 0;
+}

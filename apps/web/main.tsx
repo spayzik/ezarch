@@ -1,3 +1,4 @@
+import { DocumentPage } from "./Documents";
 import Licenses from "./Licenses";
 import { session, role, identity, headers, logout } from "./auth";
 import Access from "./Access";
@@ -472,6 +473,12 @@ function App() {
     costs: ["finance", "director"].includes(role) && <Licenses />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
     review: (author || role === "architect") && <Review />,
+    documents:
+      technical && role !== "auditor" ? (
+        <DocumentPage key={id} id={id} />
+      ) : (
+        <p>Нет доступа</p>
+      ),
     systems: id ? (
       <SystemCard key={id} code={decodeURIComponent(id)} author={author} />
     ) : (

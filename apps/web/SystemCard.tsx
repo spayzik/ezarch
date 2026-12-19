@@ -1,3 +1,5 @@
+import { Documents } from "./Documents";
+import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -81,6 +83,9 @@ export default function SystemCard({
           ))}
         </div>
         <div>
+          {["analyst", "sender", "receiver", "architect"].includes(role) && (
+            <Documents code={code} />
+          )}
           <h2>Потоки · {card.total}</h2>
           {card.flows.map((f) => (
             <Link
