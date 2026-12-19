@@ -425,6 +425,91 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Inputs": {
+        "properties": {
+          "decision": {
+            "default": "study",
+            "enum": [
+              "study",
+              "hold",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "extra_annual": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra Annual"
+          },
+          "migration": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Migration"
+          },
+          "period": {
+            "default": 2026,
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Period",
+            "type": "integer"
+          },
+          "rationale": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "retirement": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retirement"
+          }
+        },
+        "title": "Inputs",
+        "type": "object"
+      },
       "Instance": {
         "properties": {
           "dashboard": {
@@ -1686,6 +1771,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Inputs"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Inputs"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

@@ -966,6 +966,33 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Inputs */
+        Inputs: {
+            /**
+             * Decision
+             * @default study
+             * @enum {string}
+             */
+            decision: "study" | "hold" | "reject";
+            /** Expected */
+            expected?: string | null;
+            /** Extra Annual */
+            extra_annual?: number | string | null;
+            /** Migration */
+            migration?: number | string | null;
+            /**
+             * Period
+             * @default 2026
+             */
+            period: number;
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
+            /** Retirement */
+            retirement?: number | string | null;
+        };
         /** Instance */
         Instance: {
             /**
@@ -1773,7 +1800,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Inputs"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

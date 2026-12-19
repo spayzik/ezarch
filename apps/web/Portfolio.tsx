@@ -4,11 +4,7 @@ import { role } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
-type Plan = {
-  system: string;
-  replacement: string;
-  affected: { local_code: string; owner_group: string }[];
-};
+import Scenario, { type Plan } from "./Scenario";
 type Data = {
   confirmed: number | null;
   total: number | null;
@@ -60,7 +56,7 @@ export default function Portfolio() {
     [kind, mode] = useState("plan"),
     [min, limit] = useState(""),
     [detail, open] = useState(""),
-    [plan, preview] = useState<Plan>();
+    [pair, preview] = useState<string[]>();
   useEffect(() => {
     let active = true;
     api(
@@ -81,21 +77,6 @@ export default function Portfolio() {
   if (!data) return <p>Загрузка…</p>;
   const { total, rows, estimate: e, terms: t } = data;
   const full = rows.filter((r) => r.amount !== null).length;
-  async function impact(system: string, replacement: string, save = false) {
-    const result = await api(
-      "impact/preview?system=" +
-        encodeURIComponent(system) +
-        "&replacement=" +
-        encodeURIComponent(replacement) +
-        "&revision=" +
-        data!.revision +
-        "&save=" +
-        save,
-      {},
-    );
-    if (save) location.reload();
-    else preview(result);
-  }
   return (
     <>
       <h1>ИТ-портфель</h1>
@@ -254,28 +235,47 @@ export default function Portfolio() {
       {data.overlaps.map((o) => (
         <div key={o.capability} className="row">
           {o.capability} · {o.systems.join(" и ")}
-          <button onClick={() => impact(o.systems[1], o.systems[0])}>
-            Сравнить замену {o.systems[1]}
-          </button>
+          {o.systems.map((id) => (
+            <button
+              key={id}
+              onClick={() => preview([id, o.systems.find((x) => x !== id)!])}
+            >
+              Сравнить замену {id}
+            </button>
+          ))}
         </div>
       ))}
-      {plan && (
-        <section>
-          {plan.affected.map((f) => (
-            <p key={f.local_code}>
-              {f.local_code} · команда {f.owner_group}
-            </p>
-          ))}
-          <button onClick={() => impact(plan.system, plan.replacement, true)}>
-            Сохранить вариант
-          </button>
-        </section>
+      {pair && (
+        <Scenario
+          key={JSON.stringify([pair, year, data.revision])}
+          year={year}
+          system={pair[0]}
+          replacement={pair[1]}
+          revision={data.revision}
+          onSave={() => {
+            preview(undefined);
+            refresh(tick + 1);
+          }}
+        />
       )}
       {data.plans.map((r) => (
-        <p key={r.id}>
-          {r.plan.system} → {r.plan.replacement} · ревизия {r.base}{" "}
-          {r.base !== data.revision ? "Нужна сверка" : ""}
-        </p>
+        <details key={r.id} className="versions">
+          <summary>
+            Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} · ревизия{" "}
+            {r.base}{" "}
+            {r.base !== data.revision ? "· Нужна повторная сверка" : ""}
+          </summary>
+          <Scenario
+            system={r.plan.system}
+            replacement={r.plan.replacement}
+            revision={r.base}
+            year={year}
+            saved={r.plan}
+          />
+          <button onClick={() => preview([r.plan.system, r.plan.replacement])}>
+            Пересчитать на текущих данных
+          </button>
+        </details>
       ))}
     </>
   );

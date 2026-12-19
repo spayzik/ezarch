@@ -18,6 +18,7 @@ from . import (
     lineage,
     monitoring,
     portfolio,
+    scenarios,
     systems,
     topology,
 )
@@ -240,6 +241,7 @@ systems.register(api, User, DB)
 access.register(api, User, DB)
 attestation.register(api, User, DB)
 licenses.register(api, User, DB)
+scenarios.register(api, User, DB)
 app.include_router(api)
 
 

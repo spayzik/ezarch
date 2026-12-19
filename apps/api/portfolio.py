@@ -3,7 +3,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
-from .core import Jsonb, event, require, who
+from .core import Jsonb, require
 from .expenses import breakdown
 from .licenses import contracts, estimate
 
@@ -46,7 +46,10 @@ def report(c, period=2026, kind="plan", minimum=None, domain=""):
         "overlaps": c.execute(
             "select capability,array_agg(system order by system) systems from functions group by capability having count(*)>1"
         ).fetchall(),
-        "plans": c.execute("select * from scenarios order by id desc").fetchall(),
+        "plans": c.execute(
+            "select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s order by id desc limit 25",
+            (str(period),),
+        ).fetchall(),
         "revision": c.execute("select rev from org").fetchone()["rev"],
     }
 
@@ -65,46 +68,3 @@ def register(api, User, DB):
     ):
         require(user in ("director", "finance"))
         return report(c, period, kind, minimum, domain)
-
-    @api.post("/impact/preview")
-    def impact(
-        revision: int,
-        system: str,
-        replacement: str,
-        save: bool = False,
-        user=User,
-        c=DB,
-    ):
-        require(user in ("director", "finance"))
-        require(
-            c.execute("select rev from org for share").fetchone()["rev"] == revision,
-            "База изменилась",
-            409,
-        )
-        require(
-            c.execute(
-                "select count(*) n from systems where id in (%s,%s)",
-                (system, replacement),
-            ).fetchone()["n"]
-            == 2,
-            "Проверьте выбор",
-            422,
-        )
-        plan = {
-            "system": system,
-            "replacement": replacement,
-            "affected": [
-                x["data"]
-                for x in c.execute(
-                    "select data from flows where sender=%s or receiver=%s",
-                    (system, system),
-                )
-            ],
-        }
-        if save:
-            c.execute(
-                "insert into scenarios(base,actor,plan) values(%s,%s,%s)",
-                (revision, who(user), Jsonb(plan)),
-            )
-            event(c, user, "scenario", system)
-        return plan

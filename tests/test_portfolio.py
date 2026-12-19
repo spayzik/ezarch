@@ -139,3 +139,39 @@ def test_license_metrics_and_proof():
         )
         == 450
     )
+
+
+def test_scenario_costs_and_snapshot():
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    url = "impact/preview?system=CRM&replacement=CPQ&revision=1"
+    form = {
+        "period": 2026,
+        "migration": "1500000",
+        "retirement": "500000",
+        "extra_annual": "250000",
+        "decision": "study",
+        "rationale": "Проверить B1",
+    }
+    plan = post(url, "director", form).json()
+    assert float(plan["before"]) == 12000000 and float(plan["after"]) == 6250000
+    assert float(plan["delta"]) == 5750000
+    assert plan["affected"][0]["internal"] is True
+    assert plan["affected"][0]["fields"] == 0
+    assert post(
+        url + "&save=true", "director", {**form, "expected": plan["fingerprint"]}
+    ).is_success
+    assert (
+        post(
+            url + "&save=true",
+            "director",
+            {**form, "migration": "0", "expected": plan["fingerprint"]},
+        ).status_code
+        == 409
+    )
+    with tx() as c:
+        assert c.execute("select count(*) n from scenarios").fetchone()["n"] == 1
+        assert (
+            c.execute("select sender from flows where id='F-B1'").fetchone()["sender"]
+            == "CRM"
+        )
+    assert post(url, "director", {"period": 2027}).json()["delta"] is None
