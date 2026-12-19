@@ -1,4 +1,12 @@
-import { Sheet, Mark, EntityIcon, Tabs, Feedback, Empty } from "./Workspace";
+import {
+  DraftScope,
+  Sheet,
+  Mark,
+  EntityIcon,
+  Tabs,
+  Feedback,
+  Empty,
+} from "./Workspace";
 import FilePicker from "./FilePicker";
 import Observations from "./Observations";
 import Discussion from "./Discussion";
@@ -924,10 +932,18 @@ function App() {
                       ) : (
                         <Empty>Нет подтверждённых преобразований</Empty>
                       )}
-                      <h2>Поля потока {focus.local_code}</h2>
+                      {fields.some(
+                        (r) =>
+                          r.flow_id === focus.external_id &&
+                          !pairs.some(({ a, b }) => a === r || b === r),
+                      ) && <h2>Поля без соответствия</h2>}
                       <div className="fieldList">
                         {fields
-                          .filter((r) => r.flow_id === focus.external_id)
+                          .filter(
+                            (r) =>
+                              r.flow_id === focus.external_id &&
+                              !pairs.some(({ a, b }) => a === r || b === r),
+                          )
                           .map((r) => (
                             <Link
                               key={r.external_id}
@@ -1194,557 +1210,577 @@ function App() {
           )}
         </footer>
       </aside>
-      <main className={"route-" + page} key={page}>
-        <header className="topbar">
-          <button
-            className="iconButton mobileMenu"
-            aria-expanded={small}
-            aria-label="Навигация"
-            onClick={() => toggle(!small)}
-          >
-            <Menu />
-          </button>
-          <span className="crumbOrg">{s.org.name}</span>
-          <ChevronRight />
-          {id && links.some((l) => l[0] === page) ? (
-            <>
-              <Link
-                to={origin?.startsWith("/" + page + "?") ? origin : "/" + page}
-              >
-                {currentLabel}
-              </Link>
-              <ChevronRight />
-              <b>{id}</b>
-            </>
-          ) : (
-            <b>{currentLabel}</b>
-          )}
-          <div className="spacer" />
-          {session.demo && <span className="demoLabel">Демо</span>}
-          {page !== "assistant" && (
-            <Sheet
-              title="AI-архитектор"
-              className="aiButton"
-              trigger={
-                <>
-                  <Sparkles />
-                  AI-архитектор
-                </>
-              }
+      <DraftScope key={JSON.stringify([s.org.name, s.org.domain, s.org.rev])}>
+        <main className={"route-" + page} key={page}>
+          <header className="topbar">
+            <button
+              className="iconButton mobileMenu"
+              aria-expanded={small}
+              aria-label="Навигация"
+              onClick={() => toggle(!small)}
             >
-              <Assistant context={contextValue} tool={contextTool} embedded />
-            </Sheet>
-          )}
-        </header>
-        {search && (
-          <section
-            className="results"
-            aria-label="Результаты поиска"
-            onClick={() => {
-              q("");
-              if (window.innerWidth <= 800) toggle(false);
-            }}
-          >
-            {hint && <p role="status">{hint}</p>}
-            {!hint && !hits.length && <Feedback kind="loading" text="Поиск…" />}
-            {hits
-              .filter((x) => x.kind === "impact")
-              .map(({ data: r }, i) => (
+              <Menu />
+            </button>
+            <span className="crumbOrg">{s.org.name}</span>
+            <ChevronRight />
+            {id && links.some((l) => l[0] === page) ? (
+              <>
                 <Link
-                  key={i}
                   to={
-                    "/monitoring?" +
-                    new URLSearchParams({ env: r.environment, event: r.event })
+                    origin?.startsWith("/" + page + "?") ? origin : "/" + page
                   }
                 >
-                  {r.status} · {r.label}
-                  <p>
-                    {r.environment} · {r.instance} ·{" "}
-                    {new Date(r.occurred).toLocaleString("ru")}
-                  </p>
+                  {currentLabel}
                 </Link>
-              ))}
-            {hits
-              .filter((x) => x.kind === "systems")
-              .map((x) => x.data)
-              .map((r) => (
-                <Link key={r.external_id} to={"/systems/" + r.external_id}>
-                  {r.name}
-                </Link>
-              ))}
-            {hits
-              .filter((x) => x.kind === "flows")
-              .map((x) => x.data)
-              .map(info)}
-            {hits
-              .filter((x) => x.kind === "fields")
-              .map((x) => x.data)
-              .map((r) => (
-                <Link key={r.external_id} to={"/data/" + r.external_id}>
-                  {r.path} · {r.flow_id}
-                </Link>
-              ))}
-          </section>
-        )}
-        {page === "map" &&
-        new URLSearchParams(params).get("layer") === "observations" &&
-        ["analyst", "architect", "receiver"].includes(role) ? (
-          <Observations />
-        ) : page === "map" && s.hub && !selected ? (
-          <Neighborhood hub={s.hub} />
-        ) : requestRoute && route?.key !== routeKey ? (
-          <Feedback text="Загрузка маршрута…" kind="loading" />
-        ) : requestRoute && route?.error ? (
-          <Feedback
-            text={route.error}
-            kind="error"
-            retry={() => location.reload()}
-          />
-        ) : page === "map" && active ? (
-          <>
-            <header>
-              {!s.hub && (
-                <MapFilters
-                  systems={s.systems}
-                  flows={s.flows}
-                  filtered={filtered}
-                />
-              )}
-              {s.hub && <Link to="/map">К группам</Link>}
-              <h2>{active.interaction_name}</h2>
-              <div className="spacer" />
-              {["analyst", "architect", "receiver"].includes(role) && (
-                <Link
-                  className="observationLink"
-                  aria-label="Наблюдения"
-                  title="Предполагаемые маршруты"
-                  to="/map?layer=observations"
-                >
-                  <Waypoints />
-                  <span>Наблюдения</span>
-                </Link>
-              )}
-              <label className="controlLabel">
-                <Layers3 />
-                <select
-                  aria-label="Слои"
-                  value={layer}
-                  onChange={(e) => {
-                    inspectNode("");
-                    setLayer(e.target.value);
-                  }}
-                >
-                  <option value="all">Все связи</option>
-                  <option value="path">Только маршрут</option>
-                </select>
-              </label>
-              {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
-              <button onClick={() => display(!canvas)}>
-                {canvas ? <Rows3 /> : <LayoutGrid />}
-                {canvas ? "Список" : "Карта"}
-              </button>
-              <select
-                aria-label="Маршрут"
-                value={active.external_id}
-                onChange={(e) => activate(e.target.value)}
-              >
-                {flows.map((f) => (
-                  <option key={f.external_id} value={f.external_id}>
-                    {f.local_code} · {f.environment}
-                  </option>
-                ))}
-              </select>
-              <span className="mapCount">
-                Системы · {diagram.length}　Потоки · {shown.length}
-              </span>
-            </header>
-            <div className="canvas">
-              {!canvas ? (
-                <article className="list">
-                  {shown.map((f) => (
-                    <button
-                      key={f.external_id}
-                      className={f === active ? "chosen" : ""}
-                      onClick={() => activate(f.external_id)}
-                    >
-                      {f.local_code} · {name(f.sender)} → {name(f.receiver)}
-                    </button>
-                  ))}
-                </article>
-              ) : (
-                <div
-                  className="graph"
-                  onKeyDownCapture={(e) => {
-                    const target = (
-                      e.target as HTMLElement
-                    ).closest<HTMLElement>(".react-flow__node");
-                    if (e.key === "Enter" && target?.dataset.id) {
-                      e.stopPropagation();
-                      inspectNode(target.dataset.id);
-                    }
-                  }}
-                >
-                  <ReactFlow
-                    nodeTypes={nodeTypes}
-                    edgeTypes={edgeTypes}
-                    defaultViewport={camera || undefined}
-                    fitView={!camera}
-                    onMoveEnd={(_, view) =>
-                      (sessionStorage[cameraKey] = JSON.stringify(view))
-                    }
-                    onNodesChange={(changes) => {
-                      for (const change of changes)
-                        if (change.type === "position" && change.position)
-                          move((prev) => ({
-                            ...prev,
-                            [change.id]: change.position!,
-                          }));
-                    }}
-                    nodes={diagram.map((r) => {
-                      const j = (
-                          publication
-                            ? ["ERP", "ESB", "CPQ", "", "PORTAL", "CRM"]
-                            : ["CRM", "MDM", "WMS", "CPQ", "ESB", "ERP"]
-                        ).indexOf(r.external_id),
-                        n = j < 0 ? 6 + source.systems.indexOf(r) : j;
-                      return {
-                        type: "box",
-                        className:
-                          node?.external_id === r.external_id
-                            ? "isNode"
-                            : path.some((f) =>
-                                  [f.sender, f.receiver].includes(
-                                    r.external_id,
-                                  ),
-                                )
-                              ? "onPath"
-                              : "",
-                        ariaLabel: r.name + " · " + r.purpose,
-                        id: r.external_id,
-                        position:
-                          positions[r.external_id] ||
-                          JSON.parse(
-                            localStorage[identity + ":" + r.external_id] ||
-                              JSON.stringify({
-                                x: (n % 3) * 295,
-                                y: Math.floor(n / 3) * 180,
-                              }),
-                          ),
-                        sourcePosition:
-                          n < 3 ? Position.Bottom : Position.Right,
-                        targetPosition: n < 3 ? Position.Top : Position.Left,
-                        data: {
-                          label: (
-                            <>
-                              <EntityIcon code={r.external_id} />
-                              <div className="nodeCopy">
-                                <b title={r.name}>{r.name}</b>
-                                <p>
-                                  {r.zone ? r.zone + " · " : ""}
-                                  {r.lifecycle === "archived" ? "Архив · " : ""}
-                                  {r.purpose}
-                                </p>
-                              </div>
-                            </>
-                          ),
-                        },
-                      };
-                    })}
-                    edges={shown.map((f) => ({
-                      id: f.external_id,
-                      source: f.sender,
-                      target: f.receiver,
-                      sourceHandle: publication
-                        ? f.local_code === "P3"
-                          ? "bottoms"
-                          : f.local_code === "P4"
-                            ? "lefts"
-                            : "rights"
-                        : f.role === "event"
-                          ? "bottoms"
-                          : f.role === "response"
-                            ? "lefts"
-                            : "rights",
-                      targetHandle: publication
-                        ? f.local_code === "P3"
-                          ? "topt"
-                          : f.local_code === "P4"
-                            ? "rightt"
-                            : "leftt"
-                        : f.role === "event"
-                          ? "topt"
-                          : f.role === "response"
-                            ? "rightt"
-                            : "leftt",
-                      type: f.role === "event" ? "straight" : "line",
-                      label: f.local_code,
-                      interactionWidth: 24,
-                      style: {
-                        stroke:
-                          active === f
-                            ? "#155bc6"
-                            : path.includes(f)
-                              ? "#6a8ab1"
-                              : "#aabbcf",
-                        strokeWidth: active === f ? 3 : 1.5,
-                      },
-                      markerEnd: {
-                        type: MarkerType.ArrowClosed,
-                        color: active === f ? "#155bc6" : "#7f92ab",
-                        width: 13,
-                        height: 13,
-                      },
-                      labelBgPadding: [7, 4] as [number, number],
-                      labelBgBorderRadius: 5,
-                      labelBgStyle: {
-                        stroke: active === f ? "#155bc6" : "#d2dbe7",
-                        fill: active === f ? "#155bc6" : "white",
-                      },
-                      labelStyle: { fill: active === f ? "white" : "#152030" },
-                    }))}
-                    onNodeDragStop={(_, n) =>
-                      (localStorage[identity + ":" + n.id] = JSON.stringify(
-                        n.position,
-                      ))
-                    }
-                    onNodeClick={(_, n) => inspectNode(n.id)}
-                    onPaneClick={() => inspectNode("")}
-                    onEdgeClick={(_, e) => activate(e.id)}
-                  >
-                    <MapViews flow={active.external_id} move={move} />
-                    <Controls />
-                    <Background gap={19} />
-                  </ReactFlow>
-                  <section className="steps">
-                    <div className="sequenceTitle">
-                      <b>{active.interaction_name}</b>
-                      <span>
-                        Шаг {path.indexOf(active) + 1} из {path.length}
-                      </span>
-                    </div>
-                    <div>
-                      {path.map((f) => (
-                        <button
-                          aria-current={active === f ? "step" : undefined}
-                          className={active === f ? "chosen" : ""}
-                          key={f.external_id}
-                          onClick={() => activate(f.external_id)}
-                        >
-                          <b>{f.local_code}</b>
-                          <span>{f.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                </div>
-              )}
-              <article className="inspector">
-                {node ? (
+                <ChevronRight />
+                <b>{id}</b>
+              </>
+            ) : (
+              <b>{currentLabel}</b>
+            )}
+            <div className="spacer" />
+            {session.demo && <span className="demoLabel">Демо</span>}
+            {page !== "assistant" && (
+              <Sheet
+                title="AI-архитектор"
+                className="aiButton"
+                trigger={
                   <>
-                    <div className="eyebrow">
-                      {node.external_id}
-                      <button
-                        aria-label="Вернуться к потоку"
-                        className="iconButton"
-                        onClick={() => inspectNode("")}
-                      >
-                        <X />
-                      </button>
-                    </div>
-                    <h2>
-                      <EntityIcon code={node.external_id} />
-                      {node.name}
-                    </h2>
-                    <p>{node.purpose}</p>
-                    <dl>
-                      <dt>Домен</dt>
-                      <dd>{node.domain}</dd>
-                      <dt>Владелец</dt>
-                      <dd>{node.owner_group}</dd>
-                    </dl>
-                    <h3>Связанные потоки</h3>
-                    {flows
-                      .filter((f) =>
-                        [f.sender, f.receiver].includes(node.external_id),
-                      )
-                      .map((f) => (
-                        <button
-                          className="flat"
-                          key={f.external_id}
-                          onClick={() => activate(f.external_id)}
-                        >
-                          {f.local_code} · {f.sender} → {f.receiver}
-                        </button>
-                      ))}
-                    <Link
-                      className="primary"
-                      to={"/systems/" + encodeURIComponent(node.external_id)}
-                    >
-                      Открыть систему <ArrowRight />
-                    </Link>
+                    <Sparkles />
+                    AI-архитектор
                   </>
+                }
+              >
+                <Assistant context={contextValue} tool={contextTool} embedded />
+              </Sheet>
+            )}
+          </header>
+          {search && (
+            <section
+              className="results"
+              aria-label="Результаты поиска"
+              onClick={() => {
+                q("");
+                if (window.innerWidth <= 800) toggle(false);
+              }}
+            >
+              {hint && <p role="status">{hint}</p>}
+              {!hint && !hits.length && (
+                <Feedback kind="loading" text="Поиск…" />
+              )}
+              {hits
+                .filter((x) => x.kind === "impact")
+                .map(({ data: r }, i) => (
+                  <Link
+                    key={i}
+                    to={
+                      "/monitoring?" +
+                      new URLSearchParams({
+                        env: r.environment,
+                        event: r.event,
+                      })
+                    }
+                  >
+                    {r.status} · {r.label}
+                    <p>
+                      {r.environment} · {r.instance} ·{" "}
+                      {new Date(r.occurred).toLocaleString("ru")}
+                    </p>
+                  </Link>
+                ))}
+              {hits
+                .filter((x) => x.kind === "systems")
+                .map((x) => x.data)
+                .map((r) => (
+                  <Link key={r.external_id} to={"/systems/" + r.external_id}>
+                    {r.name}
+                  </Link>
+                ))}
+              {hits
+                .filter((x) => x.kind === "flows")
+                .map((x) => x.data)
+                .map(info)}
+              {hits
+                .filter((x) => x.kind === "fields")
+                .map((x) => x.data)
+                .map((r) => (
+                  <Link key={r.external_id} to={"/data/" + r.external_id}>
+                    {r.path} · {r.flow_id}
+                  </Link>
+                ))}
+            </section>
+          )}
+          {page === "map" &&
+          new URLSearchParams(params).get("layer") === "observations" &&
+          ["analyst", "architect", "receiver"].includes(role) ? (
+            <Observations />
+          ) : page === "map" && s.hub && !selected ? (
+            <Neighborhood hub={s.hub} />
+          ) : requestRoute && route?.key !== routeKey ? (
+            <Feedback text="Загрузка маршрута…" kind="loading" />
+          ) : requestRoute && route?.error ? (
+            <Feedback
+              text={route.error}
+              kind="error"
+              retry={() => location.reload()}
+            />
+          ) : page === "map" && active ? (
+            <>
+              <header>
+                {!s.hub && (
+                  <MapFilters
+                    systems={s.systems}
+                    flows={s.flows}
+                    filtered={filtered}
+                  />
+                )}
+                {s.hub && <Link to="/map">К группам</Link>}
+                <h2>{active.interaction_name}</h2>
+                <div className="spacer" />
+                {["analyst", "architect", "receiver"].includes(role) && (
+                  <Link
+                    className="observationLink"
+                    aria-label="Наблюдения"
+                    title="Предполагаемые маршруты"
+                    to="/map?layer=observations"
+                  >
+                    <Waypoints />
+                    <span>Наблюдения</span>
+                  </Link>
+                )}
+                <label className="controlLabel">
+                  <Layers3 />
+                  <select
+                    aria-label="Слои"
+                    value={layer}
+                    onChange={(e) => {
+                      inspectNode("");
+                      setLayer(e.target.value);
+                    }}
+                  >
+                    <option value="all">Все связи</option>
+                    <option value="path">Только маршрут</option>
+                  </select>
+                </label>
+                {s.hub && route?.truncated && <span>Маршрут ограничен</span>}
+                <button onClick={() => display(!canvas)}>
+                  {canvas ? <Rows3 /> : <LayoutGrid />}
+                  {canvas ? "Список" : "Карта"}
+                </button>
+                <select
+                  aria-label="Маршрут"
+                  value={active.external_id}
+                  onChange={(e) => activate(e.target.value)}
+                >
+                  {flows.map((f) => (
+                    <option key={f.external_id} value={f.external_id}>
+                      {f.local_code} · {f.environment}
+                    </option>
+                  ))}
+                </select>
+                <span className="mapCount">
+                  Системы · {diagram.length}　Потоки · {shown.length}
+                </span>
+              </header>
+              <div className="canvas">
+                {!canvas ? (
+                  <article className="list">
+                    {shown.map((f) => (
+                      <button
+                        key={f.external_id}
+                        className={f === active ? "chosen" : ""}
+                        onClick={() => activate(f.external_id)}
+                      >
+                        {f.local_code} · {name(f.sender)} → {name(f.receiver)}
+                      </button>
+                    ))}
+                  </article>
                 ) : (
-                  <>
-                    <div className="eyebrow">
-                      <span>
-                        {active.interaction_id}　/　{active.local_code}
-                      </span>
-                      <span className="env">{active.environment}</span>
-                    </div>
-                    <h2>{active.label}</h2>
-                    <div className="toolbar">
-                      <strong>Опубликовано</strong>
-                      {version && (
-                        <span className="version">Версия {version}</span>
-                      )}
-                    </div>
-                    <Tabs
-                      name="inspect"
-                      label="Инспектор потока"
-                      items={[
-                        {
-                          label: "Обзор",
-                          key: "overview",
-                          body: (
-                            <>
-                              <dl>
-                                <dt>Откуда</dt>
-                                <dd>{name(active.sender)}</dd>
-                                <dt>Куда</dt>
-                                <dd>{name(active.receiver)}</dd>
-                                {[
-                                  ...new Set(
-                                    fields
-                                      .filter(
-                                        (f) => f.flow_id === active.external_id,
+                  <div
+                    className="graph"
+                    onKeyDownCapture={(e) => {
+                      const target = (
+                        e.target as HTMLElement
+                      ).closest<HTMLElement>(".react-flow__node");
+                      if (e.key === "Enter" && target?.dataset.id) {
+                        e.stopPropagation();
+                        inspectNode(target.dataset.id);
+                      }
+                    }}
+                  >
+                    <ReactFlow
+                      nodeTypes={nodeTypes}
+                      edgeTypes={edgeTypes}
+                      defaultViewport={camera || undefined}
+                      fitView={!camera}
+                      onMoveEnd={(_, view) =>
+                        (sessionStorage[cameraKey] = JSON.stringify(view))
+                      }
+                      onNodesChange={(changes) => {
+                        for (const change of changes)
+                          if (change.type === "position" && change.position)
+                            move((prev) => ({
+                              ...prev,
+                              [change.id]: change.position!,
+                            }));
+                      }}
+                      nodes={diagram.map((r) => {
+                        const j = (
+                            publication
+                              ? ["ERP", "ESB", "CPQ", "", "PORTAL", "CRM"]
+                              : ["CRM", "MDM", "WMS", "CPQ", "ESB", "ERP"]
+                          ).indexOf(r.external_id),
+                          n = j < 0 ? 6 + source.systems.indexOf(r) : j;
+                        return {
+                          type: "box",
+                          className:
+                            node?.external_id === r.external_id
+                              ? "isNode"
+                              : path.some((f) =>
+                                    [f.sender, f.receiver].includes(
+                                      r.external_id,
+                                    ),
+                                  )
+                                ? "onPath"
+                                : "",
+                          ariaLabel: r.name + " · " + r.purpose,
+                          id: r.external_id,
+                          position:
+                            positions[r.external_id] ||
+                            JSON.parse(
+                              localStorage[identity + ":" + r.external_id] ||
+                                JSON.stringify({
+                                  x: (n % 3) * 295,
+                                  y: Math.floor(n / 3) * 180,
+                                }),
+                            ),
+                          sourcePosition:
+                            n < 3 ? Position.Bottom : Position.Right,
+                          targetPosition: n < 3 ? Position.Top : Position.Left,
+                          data: {
+                            label: (
+                              <>
+                                <EntityIcon code={r.external_id} />
+                                <div className="nodeCopy">
+                                  <b title={r.name}>{r.name}</b>
+                                  <p>
+                                    {r.zone ? r.zone + " · " : ""}
+                                    {r.lifecycle === "archived"
+                                      ? "Архив · "
+                                      : ""}
+                                    {r.purpose}
+                                  </p>
+                                </div>
+                              </>
+                            ),
+                          },
+                        };
+                      })}
+                      edges={shown.map((f) => ({
+                        id: f.external_id,
+                        source: f.sender,
+                        target: f.receiver,
+                        sourceHandle: publication
+                          ? f.local_code === "P3"
+                            ? "bottoms"
+                            : f.local_code === "P4"
+                              ? "lefts"
+                              : "rights"
+                          : f.role === "event"
+                            ? "bottoms"
+                            : f.role === "response"
+                              ? "lefts"
+                              : "rights",
+                        targetHandle: publication
+                          ? f.local_code === "P3"
+                            ? "topt"
+                            : f.local_code === "P4"
+                              ? "rightt"
+                              : "leftt"
+                          : f.role === "event"
+                            ? "topt"
+                            : f.role === "response"
+                              ? "rightt"
+                              : "leftt",
+                        type: f.role === "event" ? "straight" : "line",
+                        label: f.local_code,
+                        interactionWidth: 24,
+                        style: {
+                          stroke:
+                            active === f
+                              ? "#155bc6"
+                              : path.includes(f)
+                                ? "#6a8ab1"
+                                : "#aabbcf",
+                          strokeWidth: active === f ? 3 : 1.5,
+                        },
+                        markerEnd: {
+                          type: MarkerType.ArrowClosed,
+                          color: active === f ? "#155bc6" : "#7f92ab",
+                          width: 13,
+                          height: 13,
+                        },
+                        labelBgPadding: [7, 4] as [number, number],
+                        labelBgBorderRadius: 5,
+                        labelBgStyle: {
+                          stroke: active === f ? "#155bc6" : "#d2dbe7",
+                          fill: active === f ? "#155bc6" : "white",
+                        },
+                        labelStyle: {
+                          fill: active === f ? "white" : "#152030",
+                        },
+                      }))}
+                      onNodeDragStop={(_, n) =>
+                        (localStorage[identity + ":" + n.id] = JSON.stringify(
+                          n.position,
+                        ))
+                      }
+                      onNodeClick={(_, n) => inspectNode(n.id)}
+                      onPaneClick={() => inspectNode("")}
+                      onEdgeClick={(_, e) => activate(e.id)}
+                    >
+                      <MapViews flow={active.external_id} move={move} />
+                      <Controls />
+                      <Background gap={19} />
+                    </ReactFlow>
+                    <section className="steps">
+                      <div className="sequenceTitle">
+                        <b>{active.interaction_name}</b>
+                        <span>
+                          Шаг {path.indexOf(active) + 1} из {path.length}
+                        </span>
+                      </div>
+                      <div>
+                        {path.map((f) => (
+                          <button
+                            aria-current={active === f ? "step" : undefined}
+                            className={active === f ? "chosen" : ""}
+                            key={f.external_id}
+                            onClick={() => activate(f.external_id)}
+                          >
+                            <b>{f.local_code}</b>
+                            <span>{f.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+                )}
+                <article className="inspector">
+                  {node ? (
+                    <>
+                      <div className="eyebrow">
+                        {node.external_id}
+                        <button
+                          aria-label="Вернуться к потоку"
+                          className="iconButton"
+                          onClick={() => inspectNode("")}
+                        >
+                          <X />
+                        </button>
+                      </div>
+                      <h2>
+                        <EntityIcon code={node.external_id} />
+                        {node.name}
+                      </h2>
+                      <p>{node.purpose}</p>
+                      <dl>
+                        <dt>Домен</dt>
+                        <dd>{node.domain}</dd>
+                        <dt>Владелец</dt>
+                        <dd>{node.owner_group}</dd>
+                      </dl>
+                      <h3>Связанные потоки</h3>
+                      {flows
+                        .filter((f) =>
+                          [f.sender, f.receiver].includes(node.external_id),
+                        )
+                        .map((f) => (
+                          <button
+                            className="flat"
+                            key={f.external_id}
+                            onClick={() => activate(f.external_id)}
+                          >
+                            {f.local_code} · {f.sender} → {f.receiver}
+                          </button>
+                        ))}
+                      <Link
+                        className="primary"
+                        to={"/systems/" + encodeURIComponent(node.external_id)}
+                      >
+                        Открыть систему <ArrowRight />
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <div className="eyebrow">
+                        <span>
+                          {active.interaction_id}　/　{active.local_code}
+                        </span>
+                        <span className="env">{active.environment}</span>
+                      </div>
+                      <h2>{active.label}</h2>
+                      <div className="toolbar">
+                        <strong>Опубликовано</strong>
+                        {version && (
+                          <span className="version">Версия {version}</span>
+                        )}
+                      </div>
+                      <Tabs
+                        name="inspect"
+                        label="Инспектор потока"
+                        items={[
+                          {
+                            label: "Обзор",
+                            key: "overview",
+                            body: (
+                              <>
+                                <dl>
+                                  <dt>Откуда</dt>
+                                  <dd>{name(active.sender)}</dd>
+                                  <dt>Куда</dt>
+                                  <dd>{name(active.receiver)}</dd>
+                                  {[
+                                    ...new Set(
+                                      fields
+                                        .filter(
+                                          (f) =>
+                                            f.flow_id === active.external_id,
+                                        )
+                                        .map((f) => f.master_id),
+                                    ),
+                                  ].map((i) => (
+                                    <React.Fragment key={i}>
+                                      <dt>Мастер данных</dt>
+                                      <dd>{name(i)}</dd>
+                                    </React.Fragment>
+                                  ))}
+                                  <dt>Интерфейс</dt>
+                                  <dd>
+                                    {active.transport} · {active.format}
+                                  </dd>
+                                  <dt>Команда</dt>
+                                  <dd>{active.owner_group}</dd>
+                                </dl>
+                                {technical && role !== "auditor" && (
+                                  <Assignments
+                                    compact
+                                    key={active.interaction_id}
+                                    interaction={active.interaction_id}
+                                  />
+                                )}
+                                {technical && (
+                                  <div className="mapping">
+                                    <h3>Преобразование полей</h3>
+                                    {pairs
+                                      .filter(({ a, b }) =>
+                                        [a!.flow_id, b!.flow_id].includes(
+                                          active.external_id,
+                                        ),
                                       )
-                                      .map((f) => f.master_id),
-                                  ),
-                                ].map((i) => (
-                                  <React.Fragment key={i}>
-                                    <dt>Мастер данных</dt>
-                                    <dd>{name(i)}</dd>
-                                  </React.Fragment>
-                                ))}
-                                <dt>Интерфейс</dt>
-                                <dd>
-                                  {active.transport} · {active.format}
-                                </dd>
-                                <dt>Команда</dt>
-                                <dd>{active.owner_group}</dd>
-                              </dl>
-                              {technical && role !== "auditor" && (
-                                <Assignments
-                                  compact
-                                  key={active.interaction_id}
-                                  interaction={active.interaction_id}
-                                />
-                              )}
-                              {technical && (
-                                <div className="mapping">
-                                  <h3>Преобразование полей</h3>
-                                  {pairs
-                                    .filter(({ a, b }) =>
+                                      .map(({ a, b, m }) => (
+                                        <Link
+                                          key={m.external_id}
+                                          to={"/data/" + b!.external_id}
+                                        >
+                                          <span>{a!.path}</span>
+                                          <ArrowRight />
+                                          <b>{b!.path}</b>
+                                        </Link>
+                                      ))}
+                                    {!pairs.some(({ a, b }) =>
                                       [a!.flow_id, b!.flow_id].includes(
                                         active.external_id,
                                       ),
-                                    )
-                                    .map(({ a, b, m }) => (
-                                      <Link
-                                        key={m.external_id}
-                                        to={"/data/" + b!.external_id}
-                                      >
-                                        <span>{a!.path}</span>
-                                        <ArrowRight />
-                                        <b>{b!.path}</b>
-                                      </Link>
-                                    ))}
-                                  {!pairs.some(({ a, b }) =>
-                                    [a!.flow_id, b!.flow_id].includes(
-                                      active.external_id,
-                                    ),
-                                  ) && <Empty>Нет подтверждённых правил</Empty>}
-                                </div>
-                              )}
-                            </>
-                          ),
-                        },
-                        technical && {
-                          label: "Поля",
-                          key: "fields",
-                          body: (
-                            <>
-                              {fields
-                                .filter((r) => r.flow_id === active.external_id)
-                                .map((r) => (
-                                  <Link
-                                    key={r.external_id}
-                                    to={"/data/" + r.external_id}
+                                    ) && (
+                                      <Empty>Нет подтверждённых правил</Empty>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            ),
+                          },
+                          technical && {
+                            label: "Поля",
+                            key: "fields",
+                            body: (
+                              <>
+                                {fields
+                                  .filter(
+                                    (r) => r.flow_id === active.external_id,
+                                  )
+                                  .map((r) => (
+                                    <Link
+                                      key={r.external_id}
+                                      to={"/data/" + r.external_id}
+                                    >
+                                      {r.path} · {r.type}
+                                    </Link>
+                                  ))}
+                                {!fields.some(
+                                  (r) => r.flow_id === active.external_id,
+                                ) && <Empty>Поля не описаны</Empty>}
+                              </>
+                            ),
+                          },
+                          {
+                            label: "Маршрут",
+                            key: "path",
+                            body: (
+                              <>
+                                {path.map((f) => (
+                                  <button
+                                    key={f.external_id}
+                                    className="flat"
+                                    onClick={() => activate(f.external_id)}
                                   >
-                                    {r.path} · {r.type}
-                                  </Link>
+                                    {f.local_code} · {f.sender} → {f.receiver}
+                                  </button>
                                 ))}
-                              {!fields.some(
-                                (r) => r.flow_id === active.external_id,
-                              ) && <Empty>Поля не описаны</Empty>}
-                            </>
-                          ),
-                        },
-                        {
-                          label: "Маршрут",
-                          key: "path",
-                          body: (
-                            <>
-                              {path.map((f) => (
-                                <button
-                                  key={f.external_id}
-                                  className="flat"
-                                  onClick={() => activate(f.external_id)}
-                                >
-                                  {f.local_code} · {f.sender} → {f.receiver}
-                                </button>
-                              ))}
-                            </>
-                          ),
-                        },
-                      ]}
-                    />
-                    <Link
-                      className="primary"
-                      state={{ back: pathname + params }}
-                      to={
-                        "/integrations/" +
-                        encodeURIComponent(active.interaction_id) +
-                        "?flow=" +
-                        encodeURIComponent(active.external_id)
-                      }
-                    >
-                      Открыть интеграцию →
-                    </Link>
+                              </>
+                            ),
+                          },
+                        ]}
+                      />
+                      <Link
+                        className="primary"
+                        state={{ back: pathname + params }}
+                        to={
+                          "/integrations/" +
+                          encodeURIComponent(active.interaction_id) +
+                          "?flow=" +
+                          encodeURIComponent(active.external_id)
+                        }
+                      >
+                        Открыть интеграцию →
+                      </Link>
+                    </>
+                  )}
+                </article>
+              </div>
+            </>
+          ) : (
+            <article>
+              {page === "map" ? (
+                filtered ? (
+                  <>
+                    <Empty>Нет доступных потоков для выбранных фильтров</Empty>
+                    <Link to="/map">Сбросить фильтры</Link>
                   </>
-                )}
-              </article>
-            </div>
-          </>
-        ) : (
-          <article>
-            {page === "map" ? (
-              filtered ? (
-                <>
-                  <Empty>Нет доступных потоков для выбранных фильтров</Empty>
-                  <Link to="/map">Сбросить фильтры</Link>
-                </>
-              ) : systems.length ? (
-                <Link to="/integrations">Добавьте первый обмен</Link>
+                ) : systems.length ? (
+                  <Link to="/integrations">Добавьте первый обмен</Link>
+                ) : (
+                  <Link to="/systems">Добавьте первую систему</Link>
+                )
               ) : (
-                <Link to="/systems">Добавьте первую систему</Link>
-              )
-            ) : (
-              pages[page] || <Feedback text="Раздел недоступен" kind="error" />
-            )}
-          </article>
-        )}
-      </main>
+                pages[page] || (
+                  <Feedback text="Раздел недоступен" kind="error" />
+                )
+              )}
+            </article>
+          )}
+        </main>
+      </DraftScope>
     </div>
   );
 }

@@ -33,7 +33,8 @@ export default function Catalog({
   const sort = params.get("sort") || "";
   const desc = params.get("dir") === "desc";
   const query = new URLSearchParams(params);
-  for (const name of ["row", "sort", "dir"]) query.delete(name);
+  query.delete("row");
+  const [filters, showFilters] = useState(false);
   const key = query.toString();
   const columns =
     kind === "systems"
@@ -69,12 +70,6 @@ export default function Catalog({
         : "В эксплуатации"
       : r[k] || "—";
   const rows = [...(data?.rows || [])];
-  if (sort)
-    rows.sort(
-      (a, b) =>
-        value(a, sort).localeCompare(value(b, sort), "ru", { numeric: true }) *
-        (desc ? -1 : 1),
-    );
   const item = rows.find((x) => x.external_id === selected);
   useEffect(() => {
     if (item && matchMedia("(max-width:1100px)").matches)
@@ -147,8 +142,15 @@ export default function Catalog({
   }
   return (
     <>
+      <button
+        className="mobileFilters"
+        aria-expanded={filters}
+        onClick={() => showFilters(!filters)}
+      >
+        Фильтры
+      </button>
       <form
-        className="filters"
+        className={"filters catalogFilters" + (filters ? " open" : "")}
         key={key}
         onSubmit={(e) => {
           e.preventDefault();
@@ -159,6 +161,7 @@ export default function Catalog({
             values.set("sort", sort);
             values.set("dir", desc ? "desc" : "asc");
           }
+          showFilters(false);
           change(values);
         }}
       >
@@ -229,7 +232,7 @@ export default function Catalog({
             {data.total}
           </span>
         )}
-        {sort && <span>Сортировка на странице</span>}
+        {sort && <span>Сортировка по всей выборке</span>}
         <div className="spacer" />
         {kind === "systems" && (
           <>
@@ -258,7 +261,7 @@ export default function Catalog({
           }}
         >
           <div className="tableFrame">
-            <table className="registry">
+            <table className="registry" data-kind={kind}>
               <thead>
                 <tr>
                   {kind === "systems" && (
@@ -296,6 +299,8 @@ export default function Catalog({
                       <button
                         onClick={() => {
                           const next = new URLSearchParams(params);
+                          for (const field of ["before", "after", "row"])
+                            next.delete(field);
                           next.set("sort", k);
                           next.set("dir", sort === k && !desc ? "desc" : "asc");
                           change(next, { replace: true });
@@ -341,7 +346,7 @@ export default function Catalog({
                       </td>
                     )}
                     {labels.map(([k], i) => (
-                      <td key={k} title={value(r, k)}>
+                      <td key={k} data-col={k} title={value(r, k)}>
                         {i === 0 ? (
                           <button
                             className="rowSelect"

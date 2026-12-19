@@ -1,0 +1,15 @@
+# Журнал кандидата
+
+База PR 6 OPEN aad5073da583e0771b7bad1cc348fef8cc93d3c5, git status чист, AGENTS.md отсутствует. STATUS и ACCEPTANCE описывают R5, REPORT R6 точнее. MODEL не гарантирует выбор инструмента, OIDC отделён от выгрузки AD, PILOT требует независимых пар.
+
+| Уже работает | Пробел | Изменение в плане | Проверка |
+|---|---|---|---|
+| Каталог с курсорами ID, Tabs | сортировка страницы, потеря ввода | ICU, память сеанса | pytest и Chromium |
+| Группы и lineage | рёбра без направления, предел путей | стрелки и продолжение | hub, pytest |
+| Ручной sync и очередь | нет опроса HTTP | расписание worker | локальный HTTP |
+| Decimal и документы | нет запрета сокращения | условие договора | граничные примеры |
+| Реестр tools | нет инструмента сверки | свидетельства и контекст | матрица ролей |
+
+npm ci, npm ci --prefix packages/contracts, uv venv, uv pip install -r requirements.txt, npm run build, CHROMIUM_PATH=/usr/bin/chromium npm run preflight PASS. Первый preflight без пути не нашёл браузер. docker compose up -d db, source scripts/local.sh, alembic upgrade head, python -m apps.api.seed, pg_dump -Fc и pg_restore в ezarch_restore_test выполнены. Chromium на R6 после Обсуждение → Обзор → Обсуждение вернул пустую строку. Далее сортировка и ввод.
+
+R6.1 · alembic upgrade head на заполненной 023 и пустой ezarch_test PASS. DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py 3 PASS, 3000/3000 в каждом порядке и возврат, 0 дублей. npm run build и node tests/e2e/draft.mjs PASS. Далее направление групп и пути.

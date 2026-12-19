@@ -1890,3 +1890,68 @@ aside:not(:has(.profile)) footer button {
     max-height: none;
   }
 }
+.mobileFilters {
+  display: none;
+}
+@media (max-width: 640px) {
+  .mobileFilters {
+    display: inline-flex;
+  }
+  .catalogFilters:not(.open),
+  .catalogSplit:has(.rowInspector) > .tableFrame {
+    display: none;
+  }
+  .registry[data-kind="flows"],
+  .mappingTable {
+    min-width: 0;
+    width: 100%;
+    display: block;
+  }
+  :is(.registry[data-kind="flows"], .mappingTable) tbody {
+    display: block;
+  }
+  :is(.registry[data-kind="flows"], .mappingTable) tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 8px;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  :is(.registry[data-kind="flows"], .mappingTable) :is(td, th) {
+    display: block;
+    padding: 0;
+    border: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  .registry[data-kind="flows"]
+    td:is([data-col="transport"], [data-col="owner_group"]),
+  .registry[data-kind="flows"] th:nth-child(n + 5),
+  .mappingTable thead {
+    display: none;
+  }
+  .registry[data-kind="flows"] td[data-col="interaction_name"] {
+    width: 100%;
+    color: var(--muted);
+  }
+  [data-col="sender"]::after,
+  .mappingTable td:first-child::after {
+    content: " →";
+    color: var(--blue);
+  }
+  .mappingTable td:nth-child(3) {
+    width: 100%;
+  }
+  .mappingTable td:nth-child(4)::before {
+    content: "Обязательное · ";
+  }
+  .mappingTable td:last-child::before {
+    content: "Правило · ";
+  }
+  .comparison {
+    max-height: none;
+    position: static;
+  }
+}
