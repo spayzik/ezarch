@@ -1,3 +1,4 @@
+from . import graph
 import os
 from pathlib import Path
 
@@ -184,6 +185,7 @@ def apply(
     return answer
 
 
+graph.register(api, User, DB)
 app.include_router(api)
 
 

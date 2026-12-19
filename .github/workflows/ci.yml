@@ -31,6 +31,8 @@ jobs:
           docker compose exec -T api ruff check --isolated apps/api
           docker compose cp tests api:/tmp/tests
           docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
           node tests/e2e/core.mjs
           docker compose restart api worker
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
           node tests/e2e/core.mjs

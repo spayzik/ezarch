@@ -28,7 +28,10 @@ roles = [
 
 @contextmanager
 def tx():
-    with engine.begin() as c, c.connection.driver_connection.cursor(row_factory=dict_row) as cur:
+    with (
+        engine.begin() as c,
+        c.connection.driver_connection.cursor(row_factory=dict_row) as cur,
+    ):
         yield cur
 
 
