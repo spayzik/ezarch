@@ -4,7 +4,7 @@ from hashlib import sha256
 from uuid import UUID
 
 import yaml
-from fastapi import HTTPException
+from fastapi import Body, HTTPException
 
 from .core import Jsonb, draft, event, require, who
 
@@ -258,7 +258,7 @@ def register(api, User, DB):
     def decide(
         id: int,
         action: str,
-        note: str = "",
+        note: str = Body(default="", embed=True, max_length=1000),
         target: str = "",
         master: str = "",
         version: str = "",

@@ -1,3 +1,4 @@
+import Discussion from "./Discussion";
 import ChangeEditor from "./ChangeEditor";
 import { Diff, Evidence, Issues, type Summary } from "./Evidence";
 import { project, mapLink } from "./projection";
@@ -123,7 +124,13 @@ export async function api(
   if (!r.ok)
     throw Error(
       typeof data.detail === "string"
-        ? data.detail
+        ? [
+            data.detail,
+            ...(data.fields || []),
+            data.request_id && "Запрос " + data.request_id,
+          ]
+            .filter(Boolean)
+            .join(" · ")
         : "Проверьте значения полей",
     );
   return data;
@@ -636,6 +643,11 @@ function App() {
                   interaction={focus.interaction_id}
                 />
               )}
+              <Discussion
+                key={"flow" + focus.external_id}
+                kind="flows"
+                target={focus.external_id}
+              />
               <h2>Соответствие полей</h2>
               {requestRoute && route?.more_fields && (
                 <Link to="/data">Показана часть полей. Открыть реестр →</Link>
@@ -732,30 +744,7 @@ function App() {
           <p>Поле недоступно</p>
         )}
         <p>Передача за пределы указанных правил не подтверждена</p>
-        {field && role !== "auditor" && (
-          <>
-            <h2>Обсуждение</h2>
-            {(detail?.comments || s.events)
-              .filter((e) => e.action === "comment" && e.detail.field === id)
-              .map((e) => (
-                <p key={e.created}>
-                  {roles[e.actor] || "Участник"} · {e.detail.text}
-                </p>
-              ))}
-            <form
-              onSubmit={async (e) => {
-                await api(
-                  "comments?" + new URLSearchParams({ field: id, ...form(e) }),
-                  {},
-                );
-                location.reload();
-              }}
-            >
-              <input name="text" required />
-              <button>Добавить комментарий</button>
-            </form>
-          </>
-        )}
+        {field && <Discussion key={id} kind="fields" target={id} />}
       </>
     ),
     imports: author && <Import />,

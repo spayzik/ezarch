@@ -11,10 +11,12 @@ from . import (
     assignments,
     assistant,
     attestation,
+    comments,
     contracts,
     discovery,
     documents,
     edits,
+    errors,
     expenses,
     graph,
     identity,
@@ -37,7 +39,6 @@ from .core import (
     catalog,
     columns,
     draft,
-    event,
     parse,
     require,
     roles,
@@ -48,7 +49,8 @@ from .core import (
 
 app = FastAPI(title="EzArch")
 identity.register(app)
-api = APIRouter(prefix="/api/v1")
+errors.register(app)
+api = APIRouter(prefix="/api/v1", responses=errors.responses)
 User = Depends(identity.role)
 
 
@@ -217,17 +219,6 @@ def step(
     return advance(c, user, id, action, if_match)
 
 
-@api.post("/comments")
-def comment(field: str, text: str, user=User, c=DB):
-    require(
-        user in roles[1:5]
-        and 0 < len(text) <= 500
-        and c.execute("select 1 from fields where id=%s", (field,)).fetchone()
-    )
-    event(c, user, "comment", {"field": field, "text": text})
-    return True
-
-
 @api.get("/templates")
 def templates(user=User):
     from fastapi.responses import Response
@@ -339,6 +330,7 @@ assignments.register(api, User, DB)
 operations.register(api, User, DB)
 imports.register(api, User, DB)
 edits.register(api, User, DB)
+comments.register(api, User, DB)
 app.include_router(api)
 
 

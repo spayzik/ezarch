@@ -29,7 +29,9 @@ def test_scope_and_revocation():
     domains = read("access", "security").json()["available"]
     assert policy(domains, [], 2).is_success
     assert len(read("fields").json()) == 10
-    assert post("comments?field=FLD-31&text=private-note").is_success
+    assert post(
+        "comments", data={"kind": "fields", "target": "FLD-31", "text": "private-note"}
+    ).is_success
     q = {"tool": "trace_field", "query": "Price"}
     job = post("assistant", "auditor", q).json()["id"]
     assert work()
@@ -66,7 +68,14 @@ def test_scope_and_revocation():
         "portfolio",
     ]:
         assert read(endpoint).status_code == 403
-    assert post("comments?field=FLD-31&text=test", "auditor").status_code == 403
+    assert (
+        post(
+            "comments",
+            "auditor",
+            {"kind": "fields", "target": "FLD-31", "text": "test"},
+        ).status_code
+        == 403
+    )
     with tx() as c:
         assert not execute(c, "auditor", "trace_field", "Price")["facts"]
         assert not execute(c, "auditor", "trace_field", "purchasePrice")["facts"]

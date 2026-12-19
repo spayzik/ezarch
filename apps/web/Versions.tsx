@@ -1,3 +1,4 @@
+import Discussion from "./Discussion";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
@@ -135,6 +136,12 @@ export default function Versions({
               })}
             </tbody>
           </table>
+          <Discussion
+            key={selected.revision}
+            kind="contracts"
+            target={flow}
+            revision={selected.revision}
+          />
           <h3>Правила на момент публикации</h3>
           {selected.mappings.map((m) => (
             <p key={m.rule.external_id}>

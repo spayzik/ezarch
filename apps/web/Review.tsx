@@ -225,7 +225,9 @@ export default function Review() {
                       "value",
                     )!,
                   );
-                  const id = await api("review/" + r.id + "?" + p, {});
+                  const note = p.get("note") || "";
+                  p.delete("note");
+                  const id = await api("review/" + r.id + "?" + p, { note });
                   if (id) location.assign("/changes/" + id);
                   else update();
                 }}

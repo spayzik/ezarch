@@ -1,3 +1,4 @@
+import Discussion from "./Discussion";
 import { Documents } from "./Documents";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
@@ -92,6 +93,7 @@ export default function SystemCard({
           {["analyst", "sender", "receiver", "architect"].includes(role) && (
             <Documents code={code} />
           )}
+          <Discussion kind="systems" target={code} />
           <h2>Потоки · {card.total}</h2>
           {card.flows.map((f) => (
             <Link
