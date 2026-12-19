@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from . import (
     access,
+    assignments,
     assistant,
     attestation,
     contracts,
@@ -67,6 +68,7 @@ def seed(c):
     )
     items = parse({k: Path("fixtures", k + ".csv").read_text() for k in columns})
     if c.execute("select rev from org").fetchone()["rev"]:
+        assignments.seed(c)
         return
     i = draft(c, "analyst", items, 0)["id"]
     for user, action in zip(
@@ -74,6 +76,7 @@ def seed(c):
         ["submit", "review", "review", "publish"],
     ):
         advance(c, user, i, action)
+    assignments.seed(c)
 
 
 class Setup(BaseModel):
@@ -248,6 +251,7 @@ scenarios.register(api, User, DB)
 documents.register(api, User, DB)
 views.register(api, User, DB)
 registry.register(api, User, DB)
+assignments.register(api, User, DB)
 app.include_router(api)
 
 

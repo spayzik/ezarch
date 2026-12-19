@@ -12,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("role", choices=roles + ["disable"])
     parser.add_argument("--bind-directory", action="store_true")
+    parser.add_argument("--person", action="store_true")
     args = parser.parse_args()
     if os.getenv("EZ_DEMO") != "0":
         raise SystemExit("Требуется профиль OIDC")
@@ -27,6 +28,13 @@ def main():
             getpass("Идентификатор каталога: "),
             UUID(getpass("Подтверждённый objectGUID: ")),
         )
+    contact = None
+    if args.person:
+        name = getpass("Отображаемое имя: ").strip()
+        team = getpass("Группа: ").strip()
+        if not (0 < len(name) <= 120 and 0 < len(team) <= 96) or args.role == "disable":
+            raise SystemExit("Проверьте имя и группу")
+        contact = (name, team)
     with tx() as c:
         if args.role == "disable":
             row = c.execute(
@@ -62,6 +70,12 @@ def main():
                     "update principals set directory_name=%s,object_guid=%s where id=%s",
                     (*binding, row["id"]),
                 )
+        if contact:
+            c.execute(
+                """insert into people(principal,display_name,team) values(%s,%s,%s)
+                on conflict(principal) do update set display_name=excluded.display_name,team=excluded.team""",
+                (row["id"], *contact),
+            )
         event(
             c, "operator", "provision", {"principal": str(row["id"]), "role": args.role}
         )

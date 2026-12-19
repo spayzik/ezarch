@@ -5,7 +5,7 @@ import httpx
 from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import documents
+from . import assignments, documents
 from .core import event, field_roles, require, roles, tx, visible
 from .jobs import enqueue
 from .lineage import walk
@@ -106,21 +106,28 @@ def execute(c, user, tool, q):
         ]
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
     elif tool == "describe_flow":
-        for r in c.execute(
+        rows = c.execute(
             f"select data from {visible(user, 'flows')} where data->>'local_code'=%s or id=%s limit 10",
             (q, q),
-        ):
+        ).fetchall()
+        for r in rows:
             f = r["data"]
+            people = (
+                assignments.current(c, f["interaction_id"])
+                if user in roles[1:5]
+                else []
+            )
+            lead = " · Ответственный: " + people[0]["display_name"] if people else ""
             facts.append(
                 [
-                    f"{f['sender']} → {f['receiver']} · команда {f['owner_group']}",
+                    f"{f['sender']} → {f['receiver']} · команда {f['owner_group']}{lead}",
                     "/integrations/"
                     + f["interaction_id"]
                     + "?flow="
                     + f["external_id"],
                 ]
             )
-        gap = "Персональный согласующий не установлен"
+        gap = "Для публикации нужны решения отправителя и получателя. Ответственный за обмен не заменяет их подписи."
     elif tool in ("trace_field", "impact_analysis"):
         hits = c.execute(
             f"select id from {visible(user, 'fields')} where lower(data->>'path')=lower(%s) order by id limit 11",

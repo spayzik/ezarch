@@ -1,6 +1,34 @@
 {
   "components": {
     "schemas": {
+      "Assignment": {
+        "properties": {
+          "duty": {
+            "enum": [
+              "lead",
+              "deputy"
+            ],
+            "title": "Duty",
+            "type": "string"
+          },
+          "interaction": {
+            "title": "Interaction",
+            "type": "string"
+          },
+          "person": {
+            "format": "uuid",
+            "title": "Person",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interaction",
+          "duty",
+          "person"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
       "Card": {
         "additionalProperties": false,
         "properties": {
@@ -597,6 +625,35 @@
         "title": "Instance",
         "type": "object"
       },
+      "Person": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "principal": {
+            "format": "uuid",
+            "title": "Principal",
+            "type": "string"
+          },
+          "team": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "principal",
+          "display_name",
+          "team"
+        ],
+        "title": "Person",
+        "type": "object"
+      },
       "Position": {
         "additionalProperties": false,
         "properties": {
@@ -1010,6 +1067,77 @@
           }
         },
         "summary": "Version"
+      }
+    },
+    "/api/v1/assignments": {
+      "get": {
+        "operationId": "read_api_v1_assignments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "interaction",
+            "required": true,
+            "schema": {
+              "title": "Interaction",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read"
+      },
+      "post": {
+        "operationId": "assign_api_v1_assignments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Assignment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign"
       }
     },
     "/api/v1/assistant": {
@@ -2937,6 +3065,42 @@
           }
         },
         "summary": "Portfolio"
+      }
+    },
+    "/api/v1/people": {
+      "post": {
+        "operationId": "add_person_api_v1_people_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Person"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Person"
       }
     },
     "/api/v1/portfolio": {

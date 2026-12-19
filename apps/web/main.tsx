@@ -1,3 +1,4 @@
+import Assignments from "./Assignments";
 import Catalog from "./Catalog";
 import MapViews from "./MapViews";
 import { DocumentPage } from "./Documents";
@@ -601,6 +602,12 @@ function App() {
                   author={author}
                 />
               )}
+              {technical && role !== "auditor" && (
+                <Assignments
+                  key={focus.interaction_id}
+                  interaction={focus.interaction_id}
+                />
+              )}
               <h2>Соответствие полей</h2>
               {requestRoute && route?.more_fields && (
                 <Link to="/data">Показана часть полей. Открыть реестр →</Link>
@@ -1019,6 +1026,13 @@ function App() {
                   Интерфейс　{active.transport} · {active.format}
                 </p>
                 <p>Команда　{active.owner_group}</p>
+                {technical && role !== "auditor" && (
+                  <Assignments
+                    compact
+                    key={active.interaction_id}
+                    interaction={active.interaction_id}
+                  />
+                )}
                 {pairs
                   .filter(({ a, b }) =>
                     [a!.flow_id, b!.flow_id].includes(active.external_id),
