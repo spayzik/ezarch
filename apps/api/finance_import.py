@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .core import event, require
 from .discovery import digest
+from .expenses import baseline_detail
 
 
 class LedgerFile(BaseModel):
@@ -70,6 +71,12 @@ def reconcile(c, data):
     require(
         len(known) == len(records), "Сначала опубликуйте все указанные системы", 422
     )
+    used = baseline_detail(c, data.period, data.kind, records)
+    require(
+        all(records[k] >= v for k, v in used.items()),
+        "Годовая сумма меньше уже учтённой детализации",
+        422,
+    )
     diff = [
         {
             "system": k,
@@ -79,7 +86,15 @@ def reconcile(c, data):
         for k, v in sorted(records.items())
         if known[k] != v
     ]
-    checksum = digest([data.period, data.kind, data.filename, diff])
+    checksum = digest(
+        [
+            data.period,
+            data.kind,
+            data.filename,
+            {k: str(v) for k, v in records.items()},
+            diff,
+        ]
+    )
     if data.expected and diff:
         require(
             data.expected == checksum, "Суммы изменились. Сверьте файл повторно", 409

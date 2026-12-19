@@ -104,6 +104,11 @@ def compare(c, system, replacement, revision, inputs):
         "Проверить срок прекращения договоров",
         "Согласовать откат и контрольный запуск",
     ]
+    owners = {s["id"]: (s["data"].get("owner_group") or "").strip() for s in systems}
+    for code, team in owners.items():
+        if not team:
+            owners[code] = "Владелец не назначен"
+            unresolved.append("Назначить владельца для " + code)
     if inputs.retained:
         unresolved.append(
             "Определить сохраняемые потоки и подтвердить остаточные расходы"
@@ -121,7 +126,7 @@ def compare(c, system, replacement, revision, inputs):
         "affected": affected,
         "economics": economics,
         "total": routes[0]["total"] if routes else 0,
-        "owners": {s["id"]: s["data"]["owner_group"] for s in systems},
+        "owners": owners,
         "unique": sorted(set(capabilities[system]) - set(capabilities[replacement])),
         "shared": sorted(set(capabilities[system]) & set(capabilities[replacement])),
         "costs": {k: str(v) if v is not None else None for k, v in costs.items()},
@@ -148,6 +153,7 @@ def register(api, User, DB):
         settings = inputs or Inputs()
         if save:
             c.execute("lock table costs,allocations,expenses in share mode")
+            c.execute("lock table scenarios in share row exclusive mode")
         plan = compare(c, system, replacement, revision, settings)
         fingerprint = digest(plan)
         if save:
@@ -158,9 +164,16 @@ def register(api, User, DB):
                     409,
                 )
                 require(settings.rationale.strip(), "Укажите основание решения", 422)
+            previous = c.execute(
+                "select id from scenarios where base=%s and actor=%s and plan=%s limit 1",
+                (revision, who(user), Jsonb(plan)),
+            ).fetchone()
+            if previous:
+                return {**plan, "fingerprint": fingerprint, **previous}
             saved = c.execute(
                 "insert into scenarios(base,actor,plan) values(%s,%s,%s) returning id",
                 (revision, who(user), Jsonb(plan)),
             ).fetchone()
             event(c, user, "scenario", saved["id"])
+            return {**plan, "fingerprint": fingerprint, **saved}
         return {**plan, "fingerprint": fingerprint}

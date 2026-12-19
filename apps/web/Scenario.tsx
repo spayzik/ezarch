@@ -17,6 +17,7 @@ export type Plan = {
     interaction_name: string;
   }[];
   total: number;
+  costs?: Record<string, string | null>;
   owners: Record<string, string>;
   before: string | null;
   after: string | null;
@@ -33,8 +34,23 @@ export type Plan = {
   inputs?: Inputs;
   fingerprint: string;
 };
-const rub = (n: string | null) =>
-  n === null ? "Нет расчёта" : Number(n).toLocaleString("ru") + " ₽";
+// Exact SQL decimals stay strings until formatting, including beyond MAX_SAFE_INTEGER.
+export function money(
+  value: string | number | null | undefined,
+  empty = "Нет данных",
+) {
+  if (value == null) return empty;
+  const [whole, cents] = String(value).split(".");
+  if (!/^-?\d+$/.test(whole)) return empty;
+  const amount = BigInt(whole).toLocaleString("ru");
+  return (
+    (whole === "-0" ? "−" : "") +
+    amount +
+    (cents && /[1-9]/.test(cents) ? "," + cents.padEnd(2, "0") : "") +
+    " ₽"
+  );
+}
+const rub = (n: string | null) => money(n, "Нет расчёта");
 const decisions: Inputs = {
   study: "Проверить",
   hold: "Отложить",
@@ -78,6 +94,17 @@ function Comparison({ plan }: { plan: Plan }) {
           : "Полная замена " + plan.system + "."}{" "}
         Разница не входит в подтверждённую экономию.
       </p>
+      <p>
+        План {plan.system} · {rub(plan.costs?.[plan.system] ?? null)}. План{" "}
+        {plan.replacement} · {rub(plan.costs?.[plan.replacement] ?? null)}.{" "}
+        <a
+          target="_blank"
+          rel="noopener"
+          href={"/portfolio?period=" + plan.inputs.period}
+        >
+          Проверить текущие статьи
+        </a>
+      </p>
       {plan.economics && (
         <p>
           Разовые расходы · {rub(plan.economics.once)}. Годовой эффект ·{" "}
@@ -89,38 +116,49 @@ function Comparison({ plan }: { plan: Plan }) {
             : plan.economics.months + " мес."}
         </p>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>Обмен</th>
-            <th>Сейчас</th>
-            <th>Предложение</th>
-            <th>Поля</th>
-            <th>Команда</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plan.affected.map((f) => (
-            <tr key={f.external_id}>
-              <td>
-                <a href={"/map?flow=" + encodeURIComponent(f.external_id)}>
-                  {f.local_code} · {f.interaction_name}
-                </a>
-              </td>
-              <td style={{ textDecoration: "underline dashed" }}>
-                {f.sender} → {f.receiver}
-              </td>
-              <td>
-                {f.internal
-                  ? "Проверить внутреннюю операцию"
-                  : " + " + f.next_sender + " → " + f.next_receiver}
-              </td>
-              <td>{f.fields || "Не описаны"}</td>
-              <td>{f.owner_group}</td>
+      <div
+        className="tableFrame"
+        tabIndex={0}
+        role="region"
+        aria-label="Последствия замены"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>Обмен</th>
+              <th>Сейчас</th>
+              <th>Предложение</th>
+              <th>Поля</th>
+              <th>Команда</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {plan.affected.map((f) => (
+              <tr key={f.external_id}>
+                <td>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href={"/map?flow=" + encodeURIComponent(f.external_id)}
+                  >
+                    {f.local_code} · {f.interaction_name}
+                  </a>
+                </td>
+                <td style={{ textDecoration: "underline dashed" }}>
+                  {f.sender} → {f.receiver}
+                </td>
+                <td>
+                  {f.internal
+                    ? "Проверить внутреннюю операцию"
+                    : " + " + f.next_sender + " → " + f.next_receiver}
+                </td>
+                <td>{f.fields || "Не описаны"}</td>
+                <td>{f.owner_group?.trim() || "Владелец не назначен"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {plan.total > plan.affected.length && (
         <p>Показаны первые {plan.affected.length} потоков</p>
       )}
@@ -201,7 +239,7 @@ export default function Scenario({
           }
         }}
       >
-        <fieldset disabled={busy} style={{ border: 0 }}>
+        <fieldset disabled={busy} style={{ border: 0, minWidth: 0 }}>
           <label>
             Горизонт, лет
             <input

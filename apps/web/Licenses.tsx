@@ -2,6 +2,7 @@ import { Feedback, Empty, Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
+import { money as rub } from "./Scenario";
 import { role } from "./auth";
 type Row = {
   terms: {
@@ -12,6 +13,8 @@ type Row = {
     publisher?: string;
     integrator?: string;
     can_reduce?: boolean;
+    as_of: string;
+    included_in_plan?: boolean;
     paid_seats: number;
     reserved_seats: number;
     min_seats: number | null;
@@ -25,7 +28,18 @@ type Row = {
     gross: number;
     seats: number;
     potential: number;
+    exact_potential: string;
+    exact_gross: string;
   } | null;
+  exact: {
+    net: string;
+    baseline: string;
+    paid: string;
+    transition: string;
+    confirmed: string;
+  };
+  needs_review: boolean;
+  owner: string;
   document?: string;
   reference?: string;
   baseline: number;
@@ -38,8 +52,9 @@ const metrics: Record<string, string> = {
   concurrent: "Пик одновременных сессий",
   server: "Развёрнутые единицы",
 };
-const rub = (v: number | string) => Number(v).toLocaleString("ru") + " ₽";
+
 export default function Licenses() {
+  const domain = new URLSearchParams(location.search).get("domain");
   const filter = new URLSearchParams(location.search).get("contract");
   const [year, period] = useState(
     new URLSearchParams(location.search).get("period") || "2026",
@@ -50,13 +65,20 @@ export default function Licenses() {
   const [error, warn] = useState("");
   useEffect(() => {
     let mounted = true;
-    api("licenses?period=" + year).then((x) => {
-      if (mounted) show(x);
-    });
+    show(undefined);
+    api(
+      "licenses?" + new URLSearchParams({ period: year, domain: domain || "" }),
+    )
+      .then((x) => {
+        if (mounted) show(x);
+      })
+      .catch((e) => {
+        if (mounted) warn(e.message);
+      });
     return () => {
       mounted = false;
     };
-  }, [year, tick]);
+  }, [year, tick, domain]);
   async function send(
     e: React.FormEvent<HTMLFormElement>,
     endpoint: string,
@@ -80,8 +102,11 @@ export default function Licenses() {
   }
   return (
     <>
-      <Link to="/portfolio">← Портфель и статьи расходов</Link>
+      <Link to={"/portfolio?period=" + year}>← Портфель и статьи расходов</Link>
       <h1>Лицензии и продления</h1>
+      {(filter || domain) && (
+        <Link to={"/costs?period=" + year}>Все договоры за год</Link>
+      )}
       <label>
         Год сравнения
         <select value={year} onChange={(x) => period(x.target.value)}>
@@ -202,6 +227,10 @@ export default function Licenses() {
                 <option value="true">Разрешено</option>
               </select>
             </label>
+            <label>
+              <input type="checkbox" name="included_in_plan" value="true" />
+              Включён в годовую сумму плана
+            </label>
             <p>
               Регистрация договора не добавляет расходы к плану. Статьи вносятся
               отдельно.
@@ -212,7 +241,9 @@ export default function Licenses() {
         </Sheet>
       )}
 
-      {!rows ? (
+      {error && !rows ? (
+        <p role="alert">{error}</p>
+      ) : !rows ? (
         <Feedback kind="loading" text="Загрузка договоров…" />
       ) : (
         !rows.some((x) => !filter || x.terms.contract === filter) && (
@@ -231,6 +262,7 @@ export default function Licenses() {
               {t.integrator || "Интегратор не указан"}
             </p>
             <p>
+              Ответственный · {r.owner || "Не назначен"}. Срез на {t.as_of}.
               Решение до {t.review_by} · Продление {t.renewal || "не указано"}
             </p>
             <div className="metrics">
@@ -247,16 +279,25 @@ export default function Licenses() {
                 </h2>
               </div>
               <div>
-                Потенциал<h2>{e ? rub(e.potential) : "Не определён"}</h2>
+                Потенциал
+                <h2>
+                  {r.needs_review
+                    ? "На проверке"
+                    : r.net !== null
+                      ? "Сверено"
+                      : e
+                        ? rub(e.exact_potential)
+                        : "Не определён"}
+                </h2>
               </div>
               <div>
-                Подтверждено<h2>{rub(Math.max(0, Number(r.net)))}</h2>
+                Подтверждено<h2>{rub(r.exact.confirmed)}</h2>
               </div>
             </div>
             {e ? (
               <p>
-                Без ограничений {rub(e.gross)} · Резерв {t.reserved_seats} ·
-                {t.can_reduce === false && "Сокращение запрещено · "}Минимум{" "}
+                Без ограничений {rub(e.exact_gross)} · Резерв {t.reserved_seats}{" "}
+                · {t.can_reduce === false && "Сокращение запрещено · "}Минимум{" "}
                 {t.min_seats} · К сокращению не более {e.seats}
               </p>
             ) : (
@@ -264,12 +305,18 @@ export default function Licenses() {
             )}
             {r.net !== null ? (
               <div>
+                {r.needs_review && (
+                  <p role="alert">
+                    Требует повторной проверки. Сумма исключена из
+                    подтверждённой экономии.
+                  </p>
+                )}
                 <b>
                   Документ {r.document} · статья {r.reference}
                 </b>
                 <p>
-                  База {rub(r.baseline)} − факт {rub(r.paid)} − переход{" "}
-                  {rub(r.transition)} = {rub(r.net)}
+                  База {rub(r.exact.baseline)} − факт {rub(r.exact.paid)} −
+                  переход {rub(r.exact.transition)} = {rub(r.exact.net)}
                 </p>
               </div>
             ) : (
@@ -295,8 +342,9 @@ export default function Licenses() {
                       />
                     </label>
                     <p>
-                      Подтверждение фиксирует строку один раз. Проверьте
-                      соответствие договора, периода и затрат.
+                      Нужна полная годовая статья этого договора. Подтверждение
+                      фиксирует строку один раз. Проверьте соответствие
+                      договора, периода и затрат.
                     </p>
                     <button>Зафиксировать расчёт</button>
                   </form>
