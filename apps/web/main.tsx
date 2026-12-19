@@ -1,3 +1,4 @@
+import SystemCard from "./SystemCard";
 import Lineage from "./Lineage";
 import Neighborhood from "./Neighborhood";
 import JobHistory from "./JobHistory";
@@ -77,13 +78,19 @@ const roles: Row = {
 const role = localStorage.role || "analyst";
 const author = role === "analyst";
 const technical = ["analyst", "sender", "receiver", "architect"].includes(role);
-export async function api(url: string, body?: unknown, key = "") {
+export async function api(
+  url: string,
+  body?: unknown,
+  key = "",
+  match?: string,
+) {
   const r = await fetch("/api/v1/" + url, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       "X-Demo": role,
       "Content-Type": "application/json",
       "Idempotency-Key": key,
+      ...(match ? { "If-Match": match } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -401,7 +408,9 @@ function App() {
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
     review: (author || role === "architect") && <Review />,
-    systems: (
+    systems: id ? (
+      <SystemCard key={id} code={decodeURIComponent(id)} author={author} />
+    ) : (
       <>
         <h1>{record?.name || "Системы"}</h1>
         {author &&
@@ -461,7 +470,8 @@ function App() {
                 />
               )}
               <Link to={"/systems/" + r.external_id}>{r.name}</Link>
-              {r.domain} · {r.purpose} · {r.owner_group}
+              {r.domain} · {r.purpose} · {r.owner_group}{" "}
+              {r.lifecycle === "archived" && <b>Архив</b>}
             </div>
           ))}
         {id &&
@@ -838,7 +848,10 @@ function App() {
                           label: (
                             <>
                               <b>{r.name}</b>
-                              <p>{r.purpose}</p>
+                              <p>
+                                {r.lifecycle === "archived" ? "Архив · " : ""}
+                                {r.purpose}
+                              </p>
                             </>
                           ),
                         },

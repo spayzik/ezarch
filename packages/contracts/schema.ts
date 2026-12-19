@@ -619,6 +619,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/systems/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Details */
+        get: operations["details_api_v1_systems__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/systems/{code}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Modify */
+        post: operations["modify_api_v1_systems__code__changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates": {
         parameters: {
             query?: never;
@@ -640,6 +674,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Card */
+        Card: {
+            /**
+             * Criticality
+             * @default
+             * @enum {string}
+             */
+            criticality: "" | "low" | "medium" | "high";
+            /**
+             * Deputy
+             * @default
+             */
+            deputy: string;
+            /** Domain */
+            domain: string;
+            /** Name */
+            name: string;
+            /** Owner Group */
+            owner_group: string;
+            /** Purpose */
+            purpose: string;
+            /**
+             * Sla
+             * @default
+             */
+            sla: string;
+            /**
+             * Support
+             * @default
+             */
+            support: string;
+            /**
+             * Vendor
+             * @default
+             */
+            vendor: string;
+        };
         /** Expense */
         Expense: {
             /**
@@ -2076,6 +2147,80 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_v1_systems__code__get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-demo": string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modify_api_v1_systems__code__changes_post: {
+        parameters: {
+            query: {
+                action: "edit" | "archive" | "restore" | "copy";
+                new_code?: string;
+            };
+            header: {
+                "if-match": string;
+                "x-demo": string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Card"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

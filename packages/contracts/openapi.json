@@ -1,6 +1,78 @@
 {
   "components": {
     "schemas": {
+      "Card": {
+        "additionalProperties": false,
+        "properties": {
+          "criticality": {
+            "default": "",
+            "enum": [
+              "",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Criticality",
+            "type": "string"
+          },
+          "deputy": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Deputy",
+            "type": "string"
+          },
+          "domain": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Domain",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_group": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Owner Group",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "sla": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Sla",
+            "type": "string"
+          },
+          "support": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Support",
+            "type": "string"
+          },
+          "vendor": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "domain",
+          "owner_group"
+        ],
+        "title": "Card",
+        "type": "object"
+      },
       "Expense": {
         "additionalProperties": false,
         "properties": {
@@ -2509,6 +2581,149 @@
           }
         },
         "summary": "Systems"
+      }
+    },
+    "/api/v1/systems/{code}": {
+      "get": {
+        "operationId": "details_api_v1_systems__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Details"
+      }
+    },
+    "/api/v1/systems/{code}/changes": {
+      "post": {
+        "operationId": "modify_api_v1_systems__code__changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "edit",
+                "archive",
+                "restore",
+                "copy"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_code",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "New Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Card"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Card"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Modify"
       }
     },
     "/api/v1/templates": {

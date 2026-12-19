@@ -125,6 +125,19 @@ def validate(c, items):
         require(i not in ids[k], "Повтор кода " + i, 422)
         ids[k].add(i)
         old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
+        if old and k == "systems":
+            # Imports own only their declared columns, never lifecycle or manual metadata.
+            for key, value in old["data"].items():
+                d.setdefault(key, value)
+        if k == "flows" and not old:
+            require(
+                not c.execute(
+                    "select 1 from systems where id=any(%s) and data->>'lifecycle'='archived'",
+                    ([d["sender"], d["receiver"]],),
+                ).fetchone(),
+                "Нельзя создавать потоки с архивной системой",
+                409,
+            )
         if not old or old["data"] != d:
             diff.append([k, d])
     for k, d in items:

@@ -15,6 +15,7 @@ from . import (
     lineage,
     monitoring,
     portfolio,
+    systems,
     topology,
 )
 from .core import (
@@ -230,6 +231,7 @@ assistant.register(api, User, DB)
 contracts.register(api, User, DB)
 jobs.register(api, User, DB)
 expenses.register(api, User, DB)
+systems.register(api, User, DB)
 app.include_router(api)
 
 
