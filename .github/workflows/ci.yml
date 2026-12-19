@@ -34,6 +34,8 @@ jobs:
       - run: docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
       - run: docker compose exec -T api ruff check --no-cache --isolated apps/api
       - run: docker compose cp tests api:/tmp/tests
+      - run: docker compose exec -T db createdb -U postgres ezarch_upgrade_test
+      - run: docker compose exec -T -e DB_NAME=ezarch_upgrade_test -e PYTHONPATH=/src api python /tmp/tests/check_upgrade.py
       - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs
@@ -56,6 +58,17 @@ jobs:
       - run: node tests/e2e/import-preview.mjs
       - run: node tests/e2e/edits.mjs
       - run: node tests/e2e/discussion.mjs
+      - name: Restore into a separate database
+        shell: bash
+        run: |
+          set -eo pipefail
+          docker compose exec -T db createdb -U postgres ezarch_restore_test
+          docker compose exec -T db pg_dump -U postgres -Fc ezarch | docker compose exec -T db pg_restore -U postgres -d ezarch_restore_test --exit-on-error
+          for database in ezarch ezarch_restore_test; do
+            docker compose exec -T db psql -U postgres -d "$database" -At -v ON_ERROR_STOP=1 -c "select rev,(select count(*) from systems),(select count(*) from flows),(select count(*) from fields),(select count(*) from contract_versions),(select count(*) from changes),(select count(*) from import_evidence) from org" > "$RUNNER_TEMP/$database.txt"
+          done
+          test -s "$RUNNER_TEMP/ezarch.txt"
+          diff -u "$RUNNER_TEMP/ezarch.txt" "$RUNNER_TEMP/ezarch_restore_test.txt"
       - run: npm ci --prefix packages/contracts
       - name: Check API contract
         run: |
