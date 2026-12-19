@@ -1,3 +1,4 @@
+import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Plan = {
@@ -7,7 +8,26 @@ type Plan = {
 };
 type Data = {
   total: number | null;
-  rows: { id: string; name: string; amount: number | null; source: string }[];
+  rows: {
+    id: string;
+    name: string;
+    amount: number | null;
+    lines: { source: string; amount: number; share: number }[] | null;
+  }[];
+  domains: string[];
+  remaining: number;
+  expenses: {
+    reference: string;
+    vendor: string;
+    amount: number;
+    currency: string;
+    rate: string;
+    rated: string;
+    rub_net: number;
+    remaining: number;
+    account: string;
+    vat_percent: string;
+  }[];
   estimate: {
     inactive: number;
     seats: number;
@@ -30,6 +50,8 @@ const money = (n: number | null) =>
   n == null ? "Нет данных" : Number(n).toLocaleString("ru") + " ₽";
 export default function Portfolio() {
   const [data, set] = useState<Data>(),
+    [domain, scope] = useState(""),
+    [tick, refresh] = useState(0),
     [year, period] = useState("2026"),
     [kind, mode] = useState("plan"),
     [min, limit] = useState(""),
@@ -42,6 +64,8 @@ export default function Portfolio() {
         year +
         "&kind=" +
         kind +
+        "&domain=" +
+        encodeURIComponent(domain) +
         (min ? "&minimum=" + min : ""),
     ).then((d) => {
       if (active) set(d);
@@ -49,7 +73,7 @@ export default function Portfolio() {
     return () => {
       active = false;
     };
-  }, [year, kind, min]);
+  }, [year, kind, min, domain, tick]);
   if (!data) return <p>Загрузка…</p>;
   const { total, rows, estimate: e, terms: t } = data;
   const full = rows.filter((r) => r.amount !== null).length;
@@ -71,7 +95,20 @@ export default function Portfolio() {
   return (
     <>
       <h1>ИТ-портфель</h1>
-      <p>Все подразделения　 /　 ₽ без НДС　 /　 Демо</p>
+      <p>₽ без НДС　 /　 Демо</p>
+      <select
+        aria-label="Домен"
+        value={domain}
+        onChange={(e) => {
+          open("");
+          scope(e.target.value);
+        }}
+      >
+        <option value="">Все домены</option>
+        {data.domains.map((d) => (
+          <option key={d}>{d}</option>
+        ))}
+      </select>
       <select onChange={(x) => period(x.target.value)}>
         <option>2026</option>
         <option>2027</option>
@@ -80,12 +117,25 @@ export default function Portfolio() {
         <option value="plan">План</option>
         <option value="actual">Факт</option>
       </select>
+      {localStorage.role === "finance" && !domain && (
+        <CostEntry
+          key={year + kind}
+          year={year}
+          kind={kind}
+          systems={rows}
+          onSaved={() => refresh(tick + 1)}
+        />
+      )}
+      {Number(data.remaining) > 0 && (
+        <p>Включено в общий итог без распределения · {money(data.remaining)}</p>
+      )}
       <section className="metrics">
         <div>
           Системы<h1>{rows.length}</h1>
         </div>
         <div>
-          За год · покрытие {full}/{rows.length}
+          {full < rows.length ? "Неполные данные" : "За год"} · покрытие {full}/
+          {rows.length}
           <h2>
             <button onClick={() => open("*")}>{money(total)}</button>
           </h2>
@@ -147,11 +197,51 @@ export default function Portfolio() {
           {rows
             .filter((r) => detail === "*" || detail === r.id)
             .map((r) => (
-              <p key={r.id}>
-                {r.id} · {year} · {r.source} · {money(r.amount)}
-              </p>
+              <div key={r.id}>
+                <b>
+                  {r.id} · {year} · {money(r.amount)}
+                </b>
+                {r.lines?.map((l, i) => (
+                  <p key={i}>
+                    {l.source} · {l.share}% · {money(l.amount)}
+                  </p>
+                ))}
+              </div>
             ))}
         </section>
+      )}
+      {data.expenses.length > 0 && (
+        <>
+          <h2>Статьи расходов</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Источник</th>
+                <th>Сумма с НДС</th>
+                <th>Курс</th>
+                <th>Без НДС</th>
+                <th>Остаток</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.expenses.map((x) => (
+                <tr key={x.reference}>
+                  <td>
+                    {x.reference} · {x.vendor} · {x.account}
+                  </td>
+                  <td>
+                    {x.amount} {x.currency} · {x.vat_percent}%
+                  </td>
+                  <td>
+                    {x.rate} {x.rated}
+                  </td>
+                  <td>{money(x.rub_net)}</td>
+                  <td>{money(x.remaining)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <h2>Пересечения функций</h2>
       {data.overlaps.map((o) => (

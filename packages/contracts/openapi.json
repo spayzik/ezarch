@@ -1,6 +1,141 @@
 {
   "components": {
     "schemas": {
+      "Expense": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "enum": [
+              "CAPEX",
+              "OPEX"
+            ],
+            "title": "Account",
+            "type": "string"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "enum": [
+              "license",
+              "support",
+              "service",
+              "infra"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "plan",
+              "actual"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "period": {
+            "maximum": 2100.0,
+            "minimum": 2000.0,
+            "title": "Period",
+            "type": "integer"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Rate"
+          },
+          "rated": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rated"
+          },
+          "reference": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Reference",
+            "type": "string"
+          },
+          "shares": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 100.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 500,
+            "title": "Shares",
+            "type": "object"
+          },
+          "vat_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Vat Percent"
+          },
+          "vendor": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "period",
+          "kind",
+          "amount",
+          "currency",
+          "rate",
+          "category",
+          "account",
+          "vendor",
+          "vat_percent",
+          "shares"
+        ],
+        "title": "Expense",
+        "type": "object"
+      },
       "Files": {
         "properties": {
           "delimiter": {
@@ -579,6 +714,16 @@
           },
           {
             "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "kind",
             "required": false,
             "schema": {
@@ -634,6 +779,51 @@
           }
         },
         "summary": "Portfolio"
+      },
+      "post": {
+        "operationId": "add_api_v1_costs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Expense"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add"
       }
     },
     "/api/v1/fields": {
@@ -1615,6 +1805,16 @@
           },
           {
             "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "kind",
             "required": false,
             "schema": {
@@ -1684,6 +1884,16 @@
               "default": 2026,
               "title": "Period",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
             }
           },
           {

@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .core import Jsonb, event, require
+from .expenses import breakdown
 
 
 def seed(c):
@@ -39,18 +40,19 @@ def estimate(t, minimum=None):
     }
 
 
-def report(c, period=2026, kind="plan", minimum=None):
-    rows = c.execute(
-        """select s.id,s.data->>'name' as name,amount,source from systems s left join costs on s.id=system and period=%s and kind=%s order by amount desc nulls last""",
-        (period, kind),
-    ).fetchall()
+def report(c, period=2026, kind="plan", minimum=None, domain=""):
+    data = breakdown(c, period, kind, domain)
     terms = c.execute("select terms from licenses where contract='CRM-24'").fetchone()
-    terms = terms["terms"] if terms and period == 2026 and kind == "plan" else None
+    terms = (
+        terms["terms"]
+        if terms
+        and period == 2026
+        and kind == "plan"
+        and any(r["id"] == "CRM" for r in data["rows"])
+        else None
+    )
     return {
-        "rows": rows,
-        "total": sum(r["amount"] for r in rows if r["amount"] is not None)
-        if any(r["amount"] is not None for r in rows)
-        else None,
+        **data,
         "terms": terms,
         "estimate": estimate(terms, minimum) if terms else None,
         "overlaps": c.execute(
@@ -67,13 +69,14 @@ def register(api, User, DB):
     @api.get("/opportunities")
     def portfolio(
         period: int = 2026,
+        domain: str = "",
         kind: str = "plan",
         minimum: int | None = None,
         user=User,
         c=DB,
     ):
         require(user in ("director", "finance"))
-        return report(c, period, kind, minimum)
+        return report(c, period, kind, minimum, domain)
 
     @api.post("/impact/preview")
     def impact(

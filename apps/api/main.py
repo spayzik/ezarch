@@ -9,6 +9,7 @@ from . import (
     assistant,
     contracts,
     discovery,
+    expenses,
     graph,
     jobs,
     monitoring,
@@ -226,6 +227,7 @@ monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
 jobs.register(api, User, DB)
+expenses.register(api, User, DB)
 app.include_router(api)
 
 

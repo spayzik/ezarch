@@ -134,7 +134,8 @@ export interface paths {
         /** Portfolio */
         get: operations["portfolio_api_v1_costs_get"];
         put?: never;
-        post?: never;
+        /** Add */
+        post: operations["add_api_v1_costs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -638,6 +639,44 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Expense */
+        Expense: {
+            /**
+             * Account
+             * @enum {string}
+             */
+            account: "CAPEX" | "OPEX";
+            /** Amount */
+            amount: number | string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "license" | "support" | "service" | "infra";
+            /** Currency */
+            currency: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plan" | "actual";
+            /** Period */
+            period: number;
+            /** Rate */
+            rate: number | string;
+            /** Rated */
+            rated?: string | null;
+            /** Reference */
+            reference: string;
+            /** Shares */
+            shares: {
+                [key: string]: number | string;
+            };
+            /** Vat Percent */
+            vat_percent: number | string;
+            /** Vendor */
+            vendor: string;
+        };
         /** Files */
         Files: {
             /**
@@ -983,6 +1022,7 @@ export interface operations {
         parameters: {
             query?: {
                 period?: number;
+                domain?: string;
                 kind?: string;
                 minimum?: number | null;
             };
@@ -993,6 +1033,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_costs_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-demo": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Expense"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1601,6 +1676,7 @@ export interface operations {
         parameters: {
             query?: {
                 period?: number;
+                domain?: string;
                 kind?: string;
                 minimum?: number | null;
             };
@@ -1636,6 +1712,7 @@ export interface operations {
         parameters: {
             query?: {
                 period?: number;
+                domain?: string;
                 kind?: string;
                 minimum?: number | null;
             };
