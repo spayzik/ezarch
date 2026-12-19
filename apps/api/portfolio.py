@@ -3,7 +3,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
-from .core import Jsonb, event, require
+from .core import Jsonb, event, require, who
 from .expenses import breakdown
 
 
@@ -116,7 +116,7 @@ def register(api, User, DB):
         if save:
             c.execute(
                 "insert into scenarios(base,actor,plan) values(%s,%s,%s)",
-                (revision, user, Jsonb(plan)),
+                (revision, who(user), Jsonb(plan)),
             )
             event(c, user, "scenario", system)
         return plan

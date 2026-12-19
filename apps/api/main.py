@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, Header
@@ -12,6 +11,7 @@ from . import (
     discovery,
     expenses,
     graph,
+    identity,
     jobs,
     lineage,
     monitoring,
@@ -31,20 +31,13 @@ from .core import (
     roles,
     tx,
     visible,
+    who,
 )
 
-if os.getenv("EZ_DEMO") != "1":
-    raise RuntimeError("Нужен локальный профиль EZ_DEMO=1. Production OIDC не настроен")
 app = FastAPI(title="EzArch")
+identity.register(app)
 api = APIRouter(prefix="/api/v1")
-
-
-def role(x_demo: str = Header()):
-    require(x_demo in roles)
-    return x_demo
-
-
-User = Depends(role)
+User = Depends(identity.role)
 
 
 def db():
@@ -89,6 +82,7 @@ def setup(body: Setup, user=User, c=DB):
     c.execute("lock table org in exclusive mode")
     require(not c.execute("select 1 from org").fetchone(), "Уже настроено", 409)
     if body.demo:
+        require(identity.DEMO)
         seed(c)
         from . import portfolio
 
@@ -190,7 +184,7 @@ def upload(
 @api.post("/imports/{id}/preview")
 def job(id: int, user=User, c=DB):
     row = c.execute(
-        "select id,status,result from jobs where id=%s and actor=%s", (id, user)
+        "select id,status,result from jobs where id=%s and actor=%s", (id, who(user))
     ).fetchone()
     require(row, "Загрузка не найдена", 404)
     return row
@@ -209,7 +203,7 @@ def apply(
     c.execute("select rev from org for update")
     body = [id, base, selected]
     saved = c.execute(
-        "select * from applied where actor=%s and key=%s", (user, idempotency_key)
+        "select * from applied where actor=%s and key=%s", (who(user), idempotency_key)
     ).fetchone()
     if saved:
         require(body == saved["body"], "Ключ использован", 409)
@@ -225,7 +219,7 @@ def apply(
     answer = draft(c, user, [result["items"][i] for i in selected], base)
     c.execute(
         "insert into applied values(%s,%s,%s,%s)",
-        (user, idempotency_key, Jsonb(body), Jsonb(answer)),
+        (who(user), idempotency_key, Jsonb(body), Jsonb(answer)),
     )
     return answer
 

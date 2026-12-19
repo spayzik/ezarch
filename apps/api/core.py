@@ -38,10 +38,14 @@ def tx():
         yield cur
 
 
+def who(user):
+    return getattr(user, "actor", user)
+
+
 def event(c, user, action, detail):
     c.execute(
         "insert into events(actor,action,detail) values(%s,%s,%s)",
-        (user, action, Jsonb(detail)),
+        (who(user), action, Jsonb(detail)),
     )
 
 
@@ -183,7 +187,7 @@ def draft(c, user, items, base):
         return {"count": 0}
     id = c.execute(
         "insert into changes(base,author,body) values(%s,%s,%s) returning id",
-        (base, user, Jsonb(diff)),
+        (base, who(user), Jsonb(diff)),
     ).fetchone()["id"]
     event(c, user, "draft", id)
     return {"id": id, "count": len(diff)}
@@ -198,30 +202,50 @@ def advance(c, user, id, action):
     status = row["status"]
     votes = row["votes"]
     if action == "submit":
-        require(user == row["author"] and status == "draft")
+        require(user == "analyst" and who(user) == row["author"] and status == "draft")
         c.execute("update changes set signed_digest=%s where id=%s", (digest, id))
         status = "in_review"
     elif action in ("review", "reject", "return"):
         require(
             user in ("sender", "receiver")
-            and user != row["author"]
+            and who(user) != row["author"]
             and user not in votes
             and status == "in_review"
         )
         require(row["signed_digest"] == digest, "Состав изменился", 409)
-        votes.append(user)
+        if action == "review":
+            signed = c.execute(
+                "insert into signatures values(%s,%s,%s,%s) on conflict do nothing returning role",
+                (id, str(user), who(user), digest),
+            ).fetchone()
+            require(signed, "Нужен другой согласующий", 409)
+        else:
+            c.execute("delete from signatures where change_id=%s", (id,))
+        votes.append(str(user))
         if action != "review":
             status, votes = ("draft" if action == "return" else "rejected"), []
         elif len(votes) == 2:
             status = "approved"
     elif action == "publish":
-        require(user == "architect" and user != row["author"])
+        require(user == "architect" and who(user) != row["author"])
         require(
             status == "approved" and set(votes) == {"sender", "receiver"},
             "Нет согласований",
             409,
         )
         require(row["signed_digest"] == digest, "Состав изменился", 409)
+        if hasattr(user, "actor"):
+            reviewers = c.execute(
+                """select s.role from signatures s join principals p on s.signer=p.id::text
+               where s.change_id=%s and s.digest=%s and p.enabled and p.role=s.role and s.signer<>%s
+               and p.issuer=(select issuer from principals where id::text=%s) for share of p""",
+                (id, digest, who(user), who(user)),
+            ).fetchall()
+            require(
+                {r["role"] for r in reviewers} == {"sender", "receiver"},
+                "Требуется повторное согласование",
+                409,
+            )
         rev = c.execute(
             "update org set rev=rev+1 where rev=%s returning rev", (row["base"],)
         ).fetchone()

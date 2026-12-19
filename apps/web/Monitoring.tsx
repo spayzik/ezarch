@@ -1,3 +1,4 @@
+import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 import { Link } from "react-router-dom";
@@ -56,7 +57,7 @@ export default function Monitoring() {
       ))}
       <button onClick={() => refresh(tick + 1)}>Обновить</button>
       <h2>Экземпляры</h2>
-      {localStorage.role === "ops" && (
+      {role === "ops" && (
         <details className="versions" key={env}>
           <summary>Настроить экземпляр</summary>
           <form

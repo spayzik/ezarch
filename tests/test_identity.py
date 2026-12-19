@@ -1,0 +1,151 @@
+import secrets
+import time
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from joserfc import jwt
+from joserfc.jwk import RSAKey
+
+from apps.api import identity
+from apps.api.core import tx
+from apps.api.main import api
+
+issuer = "https://identity.test"
+origin = "https://catalog.test"
+
+
+@pytest.fixture
+def login(monkeypatch):
+    monkeypatch.setattr(identity, "DEMO", False)
+    for k, v in {
+        "OIDC_ISSUER": issuer,
+        "EZ_ORIGIN": origin,
+        "OIDC_CLIENT_ID": "catalog",
+        "OIDC_CLIENT_SECRET": secrets.token_urlsafe(32),
+        "SESSION_SECRET": secrets.token_urlsafe(32),
+    }.items():
+        monkeypatch.setenv(k, v)
+    app = FastAPI()
+    identity.register(app)
+    app.include_router(api)
+    key = RSAKey.generate_key(parameters={"kid": "fixture"})
+    claims = {}
+
+    async def transport(self, req):
+        assert req.url.host == "identity.test"
+        if req.url.path == "/.well-known/openid-configuration":
+            data = {
+                "issuer": issuer,
+                "authorization_endpoint": issuer + "/authorize",
+                "token_endpoint": issuer + "/token",
+                "jwks_uri": issuer + "/keys",
+                "id_token_signing_alg_values_supported": ["RS256"],
+            }
+        elif req.url.path == "/keys":
+            data = {"keys": [key.as_dict(private=False)]}
+        else:
+            assert req.url.path == "/token" and b"code_verifier=" in req.content
+            token = jwt.encode({"alg": "RS256", "kid": "fixture"}, claims, key)
+            data = {
+                "id_token": token,
+                "access_token": secrets.token_urlsafe(20),
+                "token_type": "Bearer",
+            }
+        return httpx.Response(200, json=data)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", transport)
+
+    def enter(subject, role="reader", deny=False):
+        if role:
+            with tx() as c:
+                c.execute(
+                    "insert into principals(issuer,subject,role) values(%s,%s,%s)",
+                    (issuer, subject, role),
+                )
+        client = TestClient(app, base_url=origin, follow_redirects=False)
+        auth = client.get("/auth/login")
+        params = parse_qs(urlsplit(auth.headers["location"]).query)
+        assert params["code_challenge_method"] == ["S256"]
+        now = int(time.time())
+        claims.update(
+            iss=issuer,
+            aud="catalog",
+            sub=subject,
+            exp=now + 120,
+            iat=now,
+            nonce=params["nonce"][0],
+        )
+        callback = client.get(
+            "/auth/callback", params={"state": params["state"][0], "code": "test-only"}
+        )
+        if deny:
+            assert callback.status_code == 403
+            return
+        assert callback.status_code == 303, callback.text
+        assert (
+            "HttpOnly" in callback.headers["set-cookie"]
+            and "Secure" in callback.headers["set-cookie"]
+        )
+        client.headers.update(
+            {"Origin": origin, "X-CSRF": client.get("/auth/session").json()["csrf"]}
+        )
+        return client
+
+    return enter
+
+
+def test_login_logout_and_disable(login):
+    login("unassigned", None, True)
+    client = login("first", "analyst")
+    assert (
+        client.get("/api/v1/state", headers={"X-Demo": "director"}).status_code == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/setup",
+            json={"name": "Test", "domain": "D"},
+            headers={"X-CSRF": "wrong"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/v1/setup", json={"name": "Test", "domain": "D", "demo": True}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post("/api/v1/setup", json={"name": "Test", "domain": "D"}).status_code
+        == 200
+    )
+    other = login("second", "analyst")
+    job = client.post("/api/v1/imports", json={"files": {}}).json()["id"]
+    assert other.get(f"/api/v1/jobs/{job}").status_code == 404
+    assert other.post("/auth/logout").status_code == 204
+    assert other.get("/api/v1/state").status_code == 401
+    with tx() as c:
+        c.execute("update principals set enabled=false where subject='first'")
+    assert client.get("/api/v1/state").status_code == 401
+
+
+def test_disabled_reviewer(login):
+    analyst = login("author", "analyst")
+    analyst.post("/api/v1/setup", json={"name": "Test", "domain": "D"})
+    record = {
+        "external_id": "A",
+        "name": "Demo",
+        "purpose": "test",
+        "domain": "D",
+        "owner_group": "test",
+    }
+    result = analyst.post("/api/v1/changes?kind=systems&base=0", json=record)
+    path = f"/api/v1/changes/{result.json()['id']}/"
+    assert analyst.post(path + "submit").is_success
+    assert login("sender", "sender").post(path + "review").is_success
+    assert login("receiver", "receiver").post(path + "review").is_success
+    with tx() as c:
+        c.execute("update principals set enabled=false where subject='receiver'")
+    assert login("publisher", "architect").post(path + "publish").status_code == 409

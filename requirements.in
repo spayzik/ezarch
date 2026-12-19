@@ -9,3 +9,5 @@ ruff
 pyyaml
 openpyxl
 defusedxml
+authlib
+itsdangerous

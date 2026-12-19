@@ -1649,6 +1649,18 @@
     },
     {
       "type": "library",
+      "name": "authlib",
+      "version": "1.9.12",
+      "purl": "pkg:pypi/authlib@1.9.12",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "certifi",
       "version": "2026.11.20",
       "purl": "pkg:pypi/certifi@2026.11.20",
@@ -1661,6 +1673,18 @@
     },
     {
       "type": "library",
+      "name": "cffi",
+      "version": "2.1.1",
+      "purl": "pkg:pypi/cffi@2.1.1",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "MIT-0"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "click",
       "version": "8.5.1",
       "purl": "pkg:pypi/click@8.5.1",
@@ -1668,6 +1692,18 @@
         {
           "name": "declared-license",
           "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cryptography",
+      "version": "51.0.1",
+      "purl": "pkg:pypi/cryptography@51.0.1",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "Apache-2.0 OR BSD-3-Clause"
         }
       ]
     },
@@ -1769,6 +1805,30 @@
     },
     {
       "type": "library",
+      "name": "itsdangerous",
+      "version": "2.2.0",
+      "purl": "pkg:pypi/itsdangerous@2.2.0",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "joserfc",
+      "version": "1.8.0",
+      "purl": "pkg:pypi/joserfc@1.8.0",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "mako",
       "version": "1.4.3",
       "purl": "pkg:pypi/mako@1.4.3",
@@ -1860,6 +1920,18 @@
         {
           "name": "declared-license",
           "value": "LGPL-3.0-only"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pycparser",
+      "version": "3.12",
+      "purl": "pkg:pypi/pycparser@3.12",
+      "properties": [
+        {
+          "name": "declared-license",
+          "value": "BSD-3-Clause"
         }
       ]
     },

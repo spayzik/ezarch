@@ -13,7 +13,7 @@ def invalidate(c):
     # A completed response can contain fields that have just been withdrawn.
     # Cancellation also fences off late writes by in-flight workers.
     c.execute("""update jobs set status='cancelled',payload='{}',result='{"error":"Права или данные изменились. Повторите запрос."}',
-                 lease=null,finished=now() where actor in ('auditor','sales_reader') and status<>'cancelled'""")
+                 lease=null,finished=now() where (actor in ('auditor','sales_reader') or actor in (select id::text from principals where role in ('auditor','sales_reader'))) and status<>'cancelled'""")
 
 
 def register(api, User, DB):

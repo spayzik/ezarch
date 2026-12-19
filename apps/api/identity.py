@@ -1,0 +1,220 @@
+"""Confidential OIDC client. Demo mode is a separate authentication backend."""
+
+import os
+import secrets
+from hashlib import sha256
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import HTTPException, Request
+from fastapi.responses import RedirectResponse
+from joserfc.errors import JoseError
+from starlette.middleware.sessions import SessionMiddleware
+
+from .core import event, require, roles, tx
+
+COOKIE = "__Host-ezarch"
+DEMO = os.getenv("EZ_DEMO") == "1"
+
+
+class Principal(str):
+    def __new__(cls, role, identifier):
+        p = super().__new__(cls, role)
+        p.actor = str(identifier)
+        return p
+
+
+def digest(token):
+    return sha256(token.encode()).hexdigest()
+
+
+def config():
+    values = {}
+    for name in (
+        "OIDC_ISSUER",
+        "OIDC_CLIENT_ID",
+        "OIDC_CLIENT_SECRET",
+        "EZ_ORIGIN",
+        "SESSION_SECRET",
+    ):
+        value = os.getenv(name)
+        if not value:
+            raise RuntimeError("Не задана переменная " + name)
+        values[name] = value
+    for key in ("OIDC_ISSUER", "EZ_ORIGIN"):
+        parsed = urlsplit(values[key])
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.query
+            or parsed.fragment
+            or parsed.username
+            or parsed.password
+            or (key == "EZ_ORIGIN" and parsed.path)
+        ):
+            raise RuntimeError(
+                "Нужен адрес HTTPS без параметров и учётных данных: " + key
+            )
+    if len(values["SESSION_SECRET"]) < 32:
+        raise RuntimeError("SESSION_SECRET должен содержать не менее 32 символов")
+    return values
+
+
+def session(request):
+    sid = digest(request.cookies.get(COOKIE, ""))
+    with tx() as c:
+        account = c.execute(
+            """select p.id,p.role,s.csrf from web_sessions s join principals p on s.principal=p.id
+             where s.sid=%s and s.expires>now() and p.enabled and p.issuer=%s""",
+            (sid, os.environ["OIDC_ISSUER"]),
+        ).fetchone()
+    require(account and account["role"] in roles, "Требуется вход", 401)
+    if request.method not in ("GET", "HEAD"):
+        require(
+            request.headers.get("origin") == os.environ["EZ_ORIGIN"]
+            and secrets.compare_digest(
+                account["csrf"], request.headers.get("x-csrf", "")
+            )
+        )
+    return account
+
+
+def role(request: Request):
+    if DEMO:
+        value = request.headers.get("x-demo")
+        require(value in roles)
+        return value
+    require("x-demo" not in request.headers)
+    row = session(request)
+    return Principal(row["role"], row["id"])
+
+
+def worker_actor(actor):
+    if DEMO:
+        require(actor in roles)
+        return actor
+    with tx() as c:
+        row = c.execute(
+            "select role from principals where enabled and id=%s and issuer=%s",
+            (UUID(actor), os.environ["OIDC_ISSUER"]),
+        ).fetchone()
+    require(row and row["role"] in roles)
+    return Principal(row["role"], actor)
+
+
+def register(app):
+    @app.get("/auth/session", include_in_schema=False)
+    def me(request: Request):
+        if DEMO:
+            return {"demo": True}
+        row = session(request)
+        return {
+            "demo": False,
+            "role": row["role"],
+            "csrf": row["csrf"],
+            "actor": row["id"],
+        }
+
+    if DEMO:
+        return
+    settings = config()
+    issuer = settings["OIDC_ISSUER"]
+    origin = settings["EZ_ORIGIN"]
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings["SESSION_SECRET"],
+        session_cookie="__Host-ezarch-flow",
+        max_age=300,
+        https_only=True,
+        same_site="lax",
+    )
+    provider = OAuth().register(
+        "oidc",
+        client_id=settings["OIDC_CLIENT_ID"],
+        client_secret=settings["OIDC_CLIENT_SECRET"],
+        server_metadata_url=issuer.rstrip("/") + "/.well-known/openid-configuration",
+        client_kwargs={
+            "scope": "openid",
+            "code_challenge_method": "S256",
+            "timeout": 8,
+        },
+    )
+
+    @app.middleware("http")
+    async def private(request, call_next):
+        if request.url.scheme != "https" or str(request.base_url).rstrip("/") != origin:
+            from fastapi.responses import PlainTextResponse
+
+            return PlainTextResponse(
+                "Требуется настроенный HTTPS origin", status_code=400
+            )
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/auth/login", include_in_schema=False)
+    async def login(request: Request):
+        request.session.clear()
+        metadata = await provider.load_server_metadata()
+        require(
+            metadata.get("issuer") == issuer
+            and all(
+                metadata.get(k, "").startswith("https://")
+                for k in ("authorization_endpoint", "token_endpoint", "jwks_uri")
+            ),
+            "Некорректная конфигурация OIDC",
+            503,
+        )
+        return await provider.authorize_redirect(request, origin + "/auth/callback")
+
+    @app.get("/auth/callback", include_in_schema=False)
+    async def callback(request: Request):
+        try:
+            token = await provider.authorize_access_token(request)
+            claims = token.get("userinfo") if token.get("id_token") else {}
+        except (OAuthError, JoseError, httpx.HTTPError, ValueError, KeyError) as e:
+            raise HTTPException(401, "Не удалось проверить вход") from e
+        require(
+            claims and claims.get("iss") == issuer and claims.get("sub"),
+            "Не удалось подтвердить пользователя",
+            401,
+        )
+        sid = secrets.token_urlsafe(32)
+        with tx() as c:
+            user = c.execute(
+                "select id,role from principals where issuer=%s and subject=%s and enabled for share",
+                (issuer, claims["sub"]),
+            ).fetchone()
+            require(user and user["role"] in roles)
+            c.execute(
+                "delete from web_sessions where expires<=now() or sid=%s",
+                (digest(request.cookies.get(COOKIE, "")),),
+            )
+            c.execute(
+                "insert into web_sessions values(%s,%s,%s,now()+interval '8 hours')",
+                (digest(sid), user["id"], secrets.token_urlsafe(32)),
+            )
+            event(c, str(user["id"]), "login", {})
+        response = RedirectResponse("/", status_code=303)
+        response.set_cookie(
+            COOKIE, sid, secure=True, httponly=True, samesite="lax", max_age=28800
+        )
+        return response
+
+    @app.post("/auth/logout", include_in_schema=False)
+    def logout(request: Request):
+        account = session(request)
+        with tx() as c:
+            c.execute(
+                "delete from web_sessions where sid=%s",
+                (digest(request.cookies[COOKIE]),),
+            )
+            event(c, str(account["id"]), "logout", {})
+        from fastapi.responses import Response
+
+        response = Response(status_code=204)
+        response.delete_cookie(COOKIE, secure=True, httponly=True)
+        return response

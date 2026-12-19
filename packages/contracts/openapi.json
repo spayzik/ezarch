@@ -425,17 +425,6 @@
     "/api/v1/access": {
       "get": {
         "operationId": "current_api_v1_access_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -444,16 +433,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Current"
@@ -467,15 +446,6 @@
             "required": true,
             "schema": {
               "title": "If-Match",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -526,15 +496,6 @@
               "title": "Q",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -563,17 +524,6 @@
     "/api/v1/access/version": {
       "get": {
         "operationId": "version_api_v1_access_version_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -582,16 +532,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Version"
@@ -600,17 +540,6 @@
     "/api/v1/assistant": {
       "get": {
         "operationId": "config_api_v1_assistant_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -619,16 +548,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Config"
@@ -650,15 +569,6 @@
                 }
               ],
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -698,17 +608,6 @@
     "/api/v1/audit": {
       "get": {
         "operationId": "history_api_v1_audit_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -717,16 +616,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "History"
@@ -752,15 +641,6 @@
             "schema": {
               "title": "Base",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -822,15 +702,6 @@
               "title": "Action",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -875,15 +746,6 @@
             "required": true,
             "schema": {
               "title": "Text",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -932,15 +794,6 @@
               "default": 2147483647,
               "title": "Revision",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -996,15 +849,6 @@
             "schema": {
               "title": "Base",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -1080,15 +924,6 @@
               ],
               "title": "Minimum"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1115,17 +950,6 @@
       },
       "post": {
         "operationId": "add_api_v1_costs_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1172,15 +996,6 @@
               "title": "Cursor",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1217,15 +1032,6 @@
             "schema": {
               "default": "",
               "title": "Cursor",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -1309,15 +1115,6 @@
               "title": "Cursor",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1391,15 +1188,6 @@
               "title": "Offset",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1447,15 +1235,6 @@
               "title": "Environment",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1491,15 +1270,6 @@
             "required": true,
             "schema": {
               "title": "Flow",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -1539,15 +1309,6 @@
               "title": "Environment",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1574,17 +1335,6 @@
       },
       "post": {
         "operationId": "save_api_v1_health_instances_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1658,15 +1408,6 @@
               "title": "Save",
               "type": "boolean"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1710,15 +1451,6 @@
                 }
               ],
               "title": "Idempotency-Key"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -1785,15 +1517,6 @@
               "title": "Idempotency-Key",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -1845,15 +1568,6 @@
               "title": "Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1902,15 +1616,6 @@
               "title": "Before",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -1947,15 +1652,6 @@
             "schema": {
               "title": "Id",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -1994,15 +1690,6 @@
               "title": "Id",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2039,15 +1726,6 @@
             "schema": {
               "title": "Id",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
             }
           }
         ],
@@ -2117,15 +1795,6 @@
               "title": "Direction",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2162,15 +1831,6 @@
             "schema": {
               "default": "",
               "title": "Cursor",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -2247,15 +1907,6 @@
               ],
               "title": "Minimum"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2330,15 +1981,6 @@
               ],
               "title": "Minimum"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2383,17 +2025,6 @@
     "/api/v1/review": {
       "get": {
         "operationId": "queue_api_v1_review_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -2402,16 +2033,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Queue"
@@ -2468,15 +2089,6 @@
               "title": "Version",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2515,15 +2127,6 @@
               "title": "Before",
               "type": "integer"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2561,15 +2164,6 @@
               "title": "Q",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -2598,17 +2192,6 @@
     "/api/v1/setup": {
       "post": {
         "operationId": "setup_api_v1_setup_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2654,15 +2237,6 @@
               "title": "Kind",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -2703,17 +2277,6 @@
     "/api/v1/state": {
       "get": {
         "operationId": "state_api_v1_state_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -2722,16 +2285,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "State"
@@ -2748,15 +2301,6 @@
             "schema": {
               "default": "",
               "title": "Cursor",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -2794,15 +2338,6 @@
             "required": true,
             "schema": {
               "title": "Code",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
               "type": "string"
             }
           }
@@ -2876,15 +2411,6 @@
               "title": "If-Match",
               "type": "string"
             }
-          },
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
           }
         ],
         "requestBody": {
@@ -2930,17 +2456,6 @@
     "/api/v1/templates": {
       "get": {
         "operationId": "templates_api_v1_templates_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-demo",
-            "required": true,
-            "schema": {
-              "title": "X-Demo",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -2949,16 +2464,6 @@
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
         "summary": "Templates"

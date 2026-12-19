@@ -1,10 +1,11 @@
 import json
 from hashlib import sha256
 
-from .core import Jsonb, require
+from .core import Jsonb, require, who
 
 
 def enqueue(c, actor, kind, payload, key):
+    actor = who(actor)
     digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     require(not key or len(key) <= 128, "Слишком длинный ключ", 422)
     row = c.execute(
@@ -28,7 +29,7 @@ def register(api, User, DB):
         return c.execute(
             """select id,kind,status,attempt,created,finished,heartbeat,available
            from jobs where actor=%s and kind=%s and id<%s order by id desc limit 25""",
-            (user, kind, before),
+            (who(user), kind, before),
         ).fetchall()
 
     @api.get("/jobs/{id}/log")
@@ -36,7 +37,7 @@ def register(api, User, DB):
         return c.execute(
             """select l.status,l.attempt,l.created from jobs j join job_log l on j.id=l.job
                            where j.id=%s and j.actor=%s order by l.id""",
-            (id, user),
+            (id, who(user)),
         ).fetchall()
 
     @api.post("/jobs/{id}/cancel")
@@ -45,7 +46,7 @@ def register(api, User, DB):
             """update jobs set status='cancelled',finished=now(),payload='{}',lease=null,result=%s
            where actor=%s and id=%s and (status in ('queued','retry') or (kind='import' and status='running'))
            returning status""",
-            (Jsonb({"error": "Задание отменено"}), user, id),
+            (Jsonb({"error": "Задание отменено"}), who(user), id),
         ).fetchone()
         require(row, "Задание недоступно для отмены", 409)
         return row

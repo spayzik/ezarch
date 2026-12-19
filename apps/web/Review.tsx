@@ -1,3 +1,4 @@
+import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Proposal = {
@@ -32,7 +33,7 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
-      {localStorage.role !== "architect" && (
+      {role !== "architect" && (
         <div className="row">
           <select value={kind} onChange={(x) => choose(x.target.value)}>
             <option value="routes">Маршруты ESB</option>
@@ -57,7 +58,7 @@ export default function Review() {
           />
         </div>
       )}
-      {localStorage.role !== "architect" && (
+      {role !== "architect" && (
         <details>
           <summary>Начать с анкеты владельца</summary>
           <form
@@ -150,56 +151,56 @@ export default function Review() {
               <summary>Свидетельство</summary>
               <pre>{JSON.stringify(e, null, 2)}</pre>
             </details>
-            {["pending", "sent"].includes(filter) &&
-              localStorage.role !== "architect" && (
-                <form
-                  key={r.id}
-                  onSubmit={async (x) => {
-                    x.preventDefault();
-                    const p = new URLSearchParams(
-                      Object.fromEntries(
-                        new FormData(x.currentTarget),
-                      ) as Record<string, string>,
-                    );
-                    p.set(
-                      "action",
-                      (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
-                        "value",
-                      )!,
-                    );
-                    const id = await api("review/" + r.id + "?" + p, {});
-                    if (id) location.assign("/changes/" + id);
-                    else update();
-                  }}
-                >
-                  <label>
-                    Комментарий
-                    <input name="note" />
-                  </label>
-                  {e.new && (
-                    <>
-                      <label>
-                        Подтверждённый мастер
-                        <input name="master" />
-                      </label>
-                      <label>
-                        Версия
-                        <input name="version" />
-                      </label>
-                      <button value="draft">Создать проект версии</button>
-                    </>
-                  )}
-                  {e.survey && (
-                    <button value="draft">Создать проект карточки</button>
-                  )}
-                  <button value="reject">Отклонить</button>
-                  {filter === "pending" && (
-                    <button className="primary" value="sent">
-                      Передать на проверку
-                    </button>
-                  )}
-                </form>
-              )}
+            {["pending", "sent"].includes(filter) && role !== "architect" && (
+              <form
+                key={r.id}
+                onSubmit={async (x) => {
+                  x.preventDefault();
+                  const p = new URLSearchParams(
+                    Object.fromEntries(new FormData(x.currentTarget)) as Record<
+                      string,
+                      string
+                    >,
+                  );
+                  p.set(
+                    "action",
+                    (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
+                      "value",
+                    )!,
+                  );
+                  const id = await api("review/" + r.id + "?" + p, {});
+                  if (id) location.assign("/changes/" + id);
+                  else update();
+                }}
+              >
+                <label>
+                  Комментарий
+                  <input name="note" />
+                </label>
+                {e.new && (
+                  <>
+                    <label>
+                      Подтверждённый мастер
+                      <input name="master" />
+                    </label>
+                    <label>
+                      Версия
+                      <input name="version" />
+                    </label>
+                    <button value="draft">Создать проект версии</button>
+                  </>
+                )}
+                {e.survey && (
+                  <button value="draft">Создать проект карточки</button>
+                )}
+                <button value="reject">Отклонить</button>
+                {filter === "pending" && (
+                  <button className="primary" value="sent">
+                    Передать на проверку
+                  </button>
+                )}
+              </form>
+            )}
           </div>
         </div>
       ) : (

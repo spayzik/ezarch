@@ -6,7 +6,7 @@ from uuid import UUID
 import yaml
 from fastapi import HTTPException
 
-from .core import Jsonb, draft, event, require
+from .core import Jsonb, draft, event, require, who
 
 
 def digest(d):
@@ -251,7 +251,7 @@ def register(api, User, DB):
             require(change, "Нет изменений", 409)
         c.execute(
             "update proposals set status=%s,note=%s,actor=%s,change_id=%s where id=%s",
-            (action, note, user, change, id),
+            (action, note, who(user), change, id),
         )
         event(c, user, action, id)
         return change

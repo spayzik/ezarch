@@ -48,8 +48,9 @@ def pulse(j, stop):
 def process(j):
     if j["kind"] == "assistant":
         from .assistant import run
+        from .identity import worker_actor
 
-        return run(j["actor"], j["payload"]["assistant"])
+        return run(worker_actor(j["actor"]), j["payload"]["assistant"])
     items = parse(**j["payload"])
     with tx() as c:
         c.execute("set local statement_timeout='5s'")

@@ -1,3 +1,4 @@
+import { role } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
@@ -117,7 +118,7 @@ export default function Portfolio() {
         <option value="plan">План</option>
         <option value="actual">Факт</option>
       </select>
-      {localStorage.role === "finance" && !domain && (
+      {role === "finance" && !domain && (
         <CostEntry
           key={year + kind}
           year={year}

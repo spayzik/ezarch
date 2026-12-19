@@ -1,3 +1,4 @@
+import { session, role, identity, headers, logout } from "./auth";
 import Access from "./Access";
 import SystemCard from "./SystemCard";
 import Lineage from "./Lineage";
@@ -60,6 +61,7 @@ type State = {
     id: number;
     status: string;
     body: Items;
+    author: string;
     votes: string[];
     removed_fields: string[];
     rev: number;
@@ -79,7 +81,7 @@ const roles: Row = {
   director: "ИТ-директор",
   ops: "Эксплуатация",
 };
-const role = localStorage.role || "analyst";
+
 const author = role === "analyst";
 const technical = [
   "auditor",
@@ -99,13 +101,14 @@ export async function api(
     method: method ?? (body === undefined ? "GET" : "POST"),
     cache: "no-store",
     headers: {
-      "X-Demo": role,
+      ...headers,
       "Content-Type": "application/json",
       "Idempotency-Key": key,
       ...(match ? { "If-Match": match } : {}),
     },
     body: JSON.stringify(body),
   });
+  if (r.status === 401 && !session.demo) location.replace("/");
   const data = await r.json();
   if (!r.ok)
     throw Error(
@@ -226,7 +229,12 @@ function App() {
     };
   }, [s?.access_version]);
   if (!s) return alert || "Загрузка…";
-  const profile = (
+  const profile = !session.demo ? (
+    <div>
+      <b>{roles[role]}</b>
+      <button onClick={logout}>Выйти</button>
+    </div>
+  ) : (
     <select
       aria-label="Роль"
       value={role}
@@ -272,19 +280,21 @@ function App() {
               <input name="domain" required />
             </label>
             <button className="primary">Создать вручную</button>
-            <button
-              type="button"
-              onClick={async () => {
-                await api("setup", {
-                  demo: true,
-                  name: "Север",
-                  domain: "Продажи",
-                });
-                go("/map");
-              }}
-            >
-              Открыть демо
-            </button>
+            {session.demo && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await api("setup", {
+                    demo: true,
+                    name: "Север",
+                    domain: "Продажи",
+                  });
+                  go("/map");
+                }}
+              >
+                Открыть демо
+              </button>
+            )}
           </form>
         )}
       </article>
@@ -311,7 +321,7 @@ function App() {
   const { fields, mapping } = s;
   const { systems, flows } =
     s.hub && selected && route?.key === selected ? route : s;
-  const cameraKey = role + ":camera";
+  const cameraKey = identity + ":camera";
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
@@ -664,7 +674,7 @@ function App() {
               .filter((e) => e.action === "comment" && e.detail.field === id)
               .map((e) => (
                 <p key={e.created}>
-                  {roles[e.actor]} · {e.detail.text}
+                  {roles[e.actor] || "Участник"} · {e.detail.text}
                 </p>
               ))}
             <form
@@ -719,7 +729,7 @@ function App() {
                 ))}
               </details>
               {Object.entries(
-                r.status === "draft" && author
+                r.status === "draft" && author && r.author === identity
                   ? { submit: "Отправить" }
                   : r.status === "in_review" &&
                       ["sender", "receiver"].includes(role) &&
@@ -868,7 +878,7 @@ function App() {
                         position:
                           positions[r.external_id] ||
                           JSON.parse(
-                            localStorage[role + ":" + r.external_id] ||
+                            localStorage[identity + ":" + r.external_id] ||
                               JSON.stringify({
                                 x: (n % 3) * 295,
                                 y: Math.floor(n / 3) * 180,
@@ -920,7 +930,7 @@ function App() {
                       labelStyle: { fill: active === f ? "white" : "#152030" },
                     }))}
                     onNodeDragStop={(_, n) =>
-                      (localStorage[role + ":" + n.id] = JSON.stringify(
+                      (localStorage[identity + ":" + n.id] = JSON.stringify(
                         n.position,
                       ))
                     }
@@ -1005,7 +1015,7 @@ function App() {
 }
 function Import() {
   const [profile, configure] = useState<Record<string, Row>>(() =>
-    JSON.parse(localStorage.columnProfile || "{}"),
+    JSON.parse(localStorage[identity + ":columnProfile"] || "{}"),
   );
   const columns: Row = {
     systems: "external_id name domain purpose owner_group",
@@ -1061,7 +1071,7 @@ function Import() {
       <button
         onClick={async () => {
           const r = await fetch("/api/v1/templates", {
-            headers: { "X-Demo": role },
+            headers,
           });
           if (!r.ok) throw Error("Шаблон недоступен");
           download(await r.blob(), "EzArch.xlsx");
@@ -1102,7 +1112,8 @@ function Import() {
                     else delete values[key];
                     const next = { ...profile, [k]: values };
                     configure(next);
-                    localStorage.columnProfile = JSON.stringify(next);
+                    localStorage[identity + ":columnProfile"] =
+                      JSON.stringify(next);
                   }}
                 />
               </label>

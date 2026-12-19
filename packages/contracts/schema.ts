@@ -899,9 +899,7 @@ export interface operations {
     current_api_v1_access_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -916,15 +914,6 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     update_api_v1_access_put: {
@@ -932,7 +921,6 @@ export interface operations {
             query?: never;
             header: {
                 "if-match": string;
-                "x-demo": string;
             };
             path?: never;
             cookie?: never;
@@ -968,9 +956,7 @@ export interface operations {
             query?: {
                 q?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -999,9 +985,7 @@ export interface operations {
     version_api_v1_access_version_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1014,15 +998,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1030,9 +1005,7 @@ export interface operations {
     config_api_v1_assistant_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1047,23 +1020,13 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     ask_api_v1_assistant_post: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 "idempotency-key"?: string | null;
-                "x-demo": string;
             };
             path?: never;
             cookie?: never;
@@ -1097,9 +1060,7 @@ export interface operations {
     history_api_v1_audit_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1114,15 +1075,6 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     create_api_v1_changes_post: {
@@ -1131,9 +1083,7 @@ export interface operations {
                 kind: string;
                 base: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1168,9 +1118,7 @@ export interface operations {
     step_api_v1_changes__id___action__post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
                 action: string;
@@ -1205,9 +1153,7 @@ export interface operations {
                 field: string;
                 text: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1239,9 +1185,7 @@ export interface operations {
                 flow: string;
                 revision?: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1274,9 +1218,7 @@ export interface operations {
                 revision: number;
                 base: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1310,9 +1252,7 @@ export interface operations {
                 kind?: string;
                 minimum?: number | null;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1341,9 +1281,7 @@ export interface operations {
     add_api_v1_costs_post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1378,9 +1316,7 @@ export interface operations {
             query?: {
                 cursor?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1411,9 +1347,7 @@ export interface operations {
             query?: {
                 cursor?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1448,9 +1382,7 @@ export interface operations {
                 environment?: string;
                 cursor?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1484,9 +1416,7 @@ export interface operations {
                 groupBy?: "neighbor" | "domain" | "interface";
                 offset?: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1518,9 +1448,7 @@ export interface operations {
                 interaction: string;
                 environment?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1551,9 +1479,7 @@ export interface operations {
             query: {
                 flow: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1584,9 +1510,7 @@ export interface operations {
             query: {
                 environment: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1615,9 +1539,7 @@ export interface operations {
     save_api_v1_health_instances_post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1655,9 +1577,7 @@ export interface operations {
                 replacement: string;
                 save?: boolean;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1686,9 +1606,8 @@ export interface operations {
     upload_api_v1_imports_post: {
         parameters: {
             query?: never;
-            header: {
+            header?: {
                 "idempotency-key"?: string | null;
-                "x-demo": string;
             };
             path?: never;
             cookie?: never;
@@ -1726,7 +1645,6 @@ export interface operations {
             };
             header: {
                 "idempotency-key": string;
-                "x-demo": string;
             };
             path: {
                 id: number;
@@ -1762,9 +1680,7 @@ export interface operations {
     job_api_v1_imports__id__preview_post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
             };
@@ -1798,9 +1714,7 @@ export interface operations {
                 kind?: string;
                 before?: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1829,9 +1743,7 @@ export interface operations {
     job_api_v1_jobs__id__get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
             };
@@ -1862,9 +1774,7 @@ export interface operations {
     cancel_api_v1_jobs__id__cancel_post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
             };
@@ -1895,9 +1805,7 @@ export interface operations {
     log_api_v1_jobs__id__log_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
             };
@@ -1932,9 +1840,7 @@ export interface operations {
                 revision?: number | null;
                 direction?: "both" | "upstream" | "downstream";
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1965,9 +1871,7 @@ export interface operations {
             query?: {
                 cursor?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2001,9 +1905,7 @@ export interface operations {
                 kind?: string;
                 minimum?: number | null;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2037,9 +1939,7 @@ export interface operations {
                 kind?: string;
                 minimum?: number | null;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2088,9 +1988,7 @@ export interface operations {
     queue_api_v1_review_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2105,15 +2003,6 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     decide_api_v1_review__id__post: {
@@ -2124,9 +2013,7 @@ export interface operations {
                 master?: string;
                 version?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 id: number;
             };
@@ -2159,9 +2046,7 @@ export interface operations {
             query?: {
                 before?: number;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2192,9 +2077,7 @@ export interface operations {
             query: {
                 q: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2223,9 +2106,7 @@ export interface operations {
     setup_api_v1_setup_post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2258,9 +2139,7 @@ export interface operations {
     ingest_api_v1_sources__kind__post: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 kind: string;
             };
@@ -2297,9 +2176,7 @@ export interface operations {
     state_api_v1_state_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2314,15 +2191,6 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
         };
     };
     systems_api_v1_systems_get: {
@@ -2330,9 +2198,7 @@ export interface operations {
             query?: {
                 cursor?: string;
             };
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2361,9 +2227,7 @@ export interface operations {
     details_api_v1_systems__code__get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path: {
                 code: string;
             };
@@ -2399,7 +2263,6 @@ export interface operations {
             };
             header: {
                 "if-match": string;
-                "x-demo": string;
             };
             path: {
                 code: string;
@@ -2435,9 +2298,7 @@ export interface operations {
     templates_api_v1_templates_get: {
         parameters: {
             query?: never;
-            header: {
-                "x-demo": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2450,15 +2311,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

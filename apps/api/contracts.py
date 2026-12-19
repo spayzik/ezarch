@@ -1,7 +1,7 @@
 import json
 from hashlib import sha256
 
-from .core import draft, event, require, roles
+from .core import draft, event, require, roles, who
 
 
 def signature(row):
@@ -128,7 +128,7 @@ def register(api, User, DB):
         if not result["count"] and removed:
             result["id"] = c.execute(
                 "insert into changes(base,author,body) values(%s,%s,'[]') returning id",
-                (base, user),
+                (base, who(user)),
             ).fetchone()["id"]
         require("id" in result, "Состав полей уже совпадает", 409)
         c.execute(
