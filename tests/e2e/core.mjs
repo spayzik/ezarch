@@ -4,13 +4,25 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
 const page = await browser.newPage({ viewport: { width: 1536, height: 960 } });
-page.setDefaultTimeout(6000);
+page.setDefaultTimeout(15000);
 page.on("pageerror", console.error);
 const open = (route) => page.goto("http://127.0.0.1:8766/" + route);
 const click = (text) => page.getByText(text, { exact: true }).first().click();
-const change = async (role, text) => {
-  await page.getByLabel("Роль", { exact: true }).selectOption(role);
+async function switchRole(role) {
+  const ready = page.waitForResponse(r => r.url().endsWith("/state") && r.request().headers()["x-demo"] === role);
+  await page.getByLabel("Роль", {exact:true}).selectOption(role);
+  await ready;
+  await page.getByLabel("Роль", {exact:true}).waitFor();
+}
+async function transition(text) {
+  const refreshed = page.waitForResponse(r => r.url().endsWith("/state"));
   await click(text);
+  await refreshed;
+  await page.getByLabel("Роль", {exact:true}).waitFor();
+}
+const change = async (role, text) => {
+  await switchRole(role);
+  await transition(text);
 };
 async function load(count) {
   await open("imports");
@@ -45,12 +57,12 @@ try {
   if (!(await state()).org.rev) {
     await load(28);
     await click("Создать проект");
-    await click("Отправить");
+    await transition("Отправить");
     await change("sender", "Согласовать");
     await change("receiver", "Согласовать");
     await change("architect", "Опубликовать");
     await page.getByText(/Опубликован/).waitFor();
-    await page.getByLabel("Роль").selectOption("analyst");
+    await switchRole("analyst");
     await page.waitForLoadState();
   }
   await load(0);
@@ -71,6 +83,7 @@ try {
   await page.waitForURL("**/map?flow=F-A3");
   console.log("Реестр, повтор импорта, карта и переходы OK");
 } catch (e) {
+  console.error("::error::" + e.message.split("\n")[0] + " " + page.url());
   console.error((await page.locator("body").innerText()).slice(0, 350));
   throw e;
 } finally {

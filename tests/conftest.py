@@ -1,5 +1,7 @@
 import pytest
+
 from apps.api.core import tx
+
 
 @pytest.fixture(autouse=True)
 def reset():
@@ -8,7 +10,5 @@ def reset():
     assert os.environ["DB_NAME"] == "ezarch_test"
     with tx() as c:
         c.execute(
-            "truncate org,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
+            "truncate org,costs,licenses,functions,scenarios,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
         )
-
-
