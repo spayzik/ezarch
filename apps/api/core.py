@@ -181,20 +181,24 @@ def draft(c, user, items, base):
     validate_versions(c, diff)
     if not diff:
         return {"count": 0}
+    from .edits import snapshot
+
     id = c.execute(
-        "insert into changes(base,author,body) values(%s,%s,%s) returning id",
-        (base, who(user), Jsonb(diff)),
+        "insert into changes(base,author,body,baseline) values(%s,%s,%s,%s) returning id",
+        (base, who(user), Jsonb(diff), Jsonb(snapshot(c, diff))),
     ).fetchone()["id"]
     event(c, user, "draft", id)
     return {"id": id, "count": len(diff)}
 
 
-def advance(c, user, id, action):
+def advance(c, user, id, action, match=None):
     row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
     require(row, "Нет проекта", 404)
     from .contracts import capture, signature, touched, validate_versions
 
     digest = signature(row)
+    if match is not None:
+        require(match == f'"{row["edit_no"]}"', "Состав проекта изменился", 412)
     status = row["status"]
     votes = row["votes"]
     if action == "submit":
@@ -285,7 +289,10 @@ def advance(c, user, id, action):
         status = "published"
     else:
         raise HTTPException(404)
-    c.execute("update changes set status=%s,votes=%s where id=%s", (status, votes, id))
+    c.execute(
+        "update changes set status=%s,votes=%s,edit_no=edit_no+1 where id=%s",
+        (status, votes, id),
+    )
     if status in ("published", "rejected"):
         c.execute(
             "update proposals set status=%s where change_id=%s",

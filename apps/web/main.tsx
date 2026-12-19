@@ -1,3 +1,4 @@
+import ChangeEditor from "./ChangeEditor";
 import { Diff, Evidence, Issues, type Summary } from "./Evidence";
 import { project, mapLink } from "./projection";
 import MapFilters from "./MapFilters";
@@ -66,6 +67,7 @@ type State = {
   fields: Row[];
   mapping: Row[];
   changes: {
+    edit_no: number;
     id: number;
     status: string;
     body: Items;
@@ -778,6 +780,20 @@ function App() {
                   )[r.status]
                 }
               </h2>
+              {id ? (
+                <ChangeEditor
+                  id={r.id}
+                  version={r.edit_no}
+                  items={r.body}
+                  editable={
+                    author &&
+                    r.author === identity &&
+                    !["published", "rejected"].includes(r.status)
+                  }
+                />
+              ) : (
+                <Link to={"/changes/" + r.id}>Открыть проект →</Link>
+              )}
               {id && <Evidence id={r.id} items={r.body} />}
               <p>{r.votes.map((v) => roles[v]).join(" · ")}</p>
               {!!r.removed_fields?.length && (
@@ -810,7 +826,14 @@ function App() {
                 <button
                   key={a}
                   onClick={async () => {
-                    await api("changes/" + r.id + "/" + a, {});
+                    await api(
+                      "changes/" + r.id + "/" + a,
+                      {},
+                      "",
+                      String.fromCharCode(34) +
+                        r.edit_no +
+                        String.fromCharCode(34),
+                    );
                     location.reload();
                   }}
                 >

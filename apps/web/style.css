@@ -547,3 +547,15 @@ textarea {
   color: #a32235;
   background: #fff0f1;
 }
+.editGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.editGrid label {
+  margin: 0;
+  min-width: 0;
+}
+.versions form {
+  overflow: auto;
+}

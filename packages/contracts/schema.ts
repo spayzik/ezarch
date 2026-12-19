@@ -152,6 +152,24 @@ export interface paths {
         };
         /** Change */
         get: operations["change_api_v1_changes__id__get"];
+        /** Revise */
+        put: operations["revise_api_v1_changes__id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/changes/{id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparison */
+        get: operations["comparison_api_v1_changes__id__comparison_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1464,6 +1482,25 @@ export interface components {
              */
             tool: string;
         };
+        /** Revision */
+        Revision: {
+            /** Base */
+            base: number;
+            /** Edits */
+            edits?: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            /** Reason */
+            reason: string;
+            /** Resolutions */
+            resolutions?: {
+                [key: string]: {
+                    [key: string]: "current" | "proposed";
+                };
+            };
+        };
         /** Schedule */
         Schedule: {
             /** Days */
@@ -1957,6 +1994,74 @@ export interface operations {
             };
         };
     };
+    revise_api_v1_changes__id__put: {
+        parameters: {
+            query?: never;
+            header: {
+                "if-match": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    comparison_api_v1_changes__id__comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     evidence_api_v1_changes__id__evidence_get: {
         parameters: {
             query?: never;
@@ -1991,7 +2096,9 @@ export interface operations {
     step_api_v1_changes__id___action__post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
             path: {
                 id: number;
                 action: string;

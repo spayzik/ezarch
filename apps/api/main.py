@@ -14,6 +14,7 @@ from . import (
     contracts,
     discovery,
     documents,
+    edits,
     expenses,
     graph,
     identity,
@@ -210,8 +211,10 @@ def create(kind: str, base: int, record: dict[str, str], user=User, c=DB):
 
 
 @api.post("/changes/{id}/{action}")
-def step(id: int, action: str, user=User, c=DB):
-    return advance(c, user, id, action)
+def step(
+    id: int, action: str, if_match: str | None = Header(default=None), user=User, c=DB
+):
+    return advance(c, user, id, action, if_match)
 
 
 @api.post("/comments")
@@ -335,6 +338,7 @@ registry.register(api, User, DB)
 assignments.register(api, User, DB)
 operations.register(api, User, DB)
 imports.register(api, User, DB)
+edits.register(api, User, DB)
 app.include_router(api)
 
 
