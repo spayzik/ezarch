@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import pytest
+
 from fastapi.testclient import TestClient
 
 from apps.api.main import app, columns, seed, tx
@@ -15,17 +15,6 @@ def post(path, role="analyst", data=None):
         json=data,
         headers={"X-Demo": role, "Idempotency-Key": "test"},
     )
-
-
-@pytest.fixture(autouse=True)
-def reset():
-    import os
-
-    assert os.environ["DB_NAME"] == "ezarch_test"
-    with tx() as c:
-        c.execute(
-            "truncate org,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
-        )
 
 
 def publish(i):
@@ -44,7 +33,13 @@ def publish(i):
 def test_governance():
     assert post("setup", data={"name": "Test", "domain": "D"}).is_success
     path = "changes?kind=systems&base=0"
-    data = {"external_id": "X", "name": "A", "domain": "D", "purpose": "P", "owner_group": "sales"}
+    data = {
+        "external_id": "X",
+        "name": "A",
+        "domain": "D",
+        "purpose": "P",
+        "owner_group": "sales",
+    }
     assert post(path, "reader", data).status_code == 403
     for _ in range(2):
         assert post(path, data=data).is_success

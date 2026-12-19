@@ -1,3 +1,4 @@
+import Review from "./Review";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -209,6 +210,8 @@ function App() {
       ["changes", "Изменения", GitBranch],
     );
   if (author) links.push(["imports", "Загрузка", Upload]);
+  if (author || role === "architect")
+    links.push(["review", "Сверка данных", Layers]);
   const { systems, flows, fields, mapping } = s;
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
@@ -314,6 +317,7 @@ function App() {
   const record = find(systems, id),
     field = find(fields, id);
   const pages: Record<string, React.ReactNode> = {
+    review: (author || role === "architect") && <Review />,
     systems: (
       <>
         <h1>{record?.name || "Системы"}</h1>

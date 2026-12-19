@@ -315,3 +315,8 @@ label:has([type="checkbox"]) {
     z-index: 10;
   }
 }
+.split{display:grid;grid-template-columns:30% 1fr;gap:32px;margin-top:30px}
+.split>div{min-width:0}
+.split>div:first-child button{width:100%;margin-bottom:10px;text-align:left}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:800px){.split{display:block}}
