@@ -18,6 +18,7 @@ from . import (
     edits,
     errors,
     expenses,
+    finance_import,
     graph,
     identity,
     imports,
@@ -26,6 +27,7 @@ from . import (
     lineage,
     monitoring,
     operations,
+    peer,
     portfolio,
     scenarios,
     systems,
@@ -331,6 +333,8 @@ operations.register(api, User, DB)
 imports.register(api, User, DB)
 edits.register(api, User, DB)
 comments.register(api, User, DB)
+finance_import.register(api, User, DB)
+peer.register(api, User, DB)
 app.include_router(api)
 
 

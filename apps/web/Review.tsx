@@ -54,6 +54,9 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
+      <Link to="/map?layer=observations">
+        Запросить подтверждение маршрута →
+      </Link>
       <Schedules />
       <details className="versions">
         <summary>Журнал источников · {sources.length}</summary>

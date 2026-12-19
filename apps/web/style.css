@@ -559,3 +559,26 @@ textarea {
 .versions form {
   overflow: auto;
 }
+.proposalPath {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 740px;
+}
+.proposalPath b {
+  background: #f9fbfe;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+.proposalPath span {
+  flex: 1;
+  text-align: right;
+  font-size: 22px;
+  color: #945000;
+  border-bottom: 2px dashed #bb8537;
+  line-height: 0;
+  padding-bottom: 1px;
+}

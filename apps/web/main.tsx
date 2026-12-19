@@ -1,3 +1,4 @@
+import Observations from "./Observations";
 import Discussion from "./Discussion";
 import ChangeEditor from "./ChangeEditor";
 import { Diff, Evidence, Issues, type Summary } from "./Evidence";
@@ -865,6 +866,10 @@ function App() {
       <main>
         <header>
           {s.org.name}　 /　 <b>{links.find((l) => l[0] === page)?.[1]}</b>
+          {page === "map" &&
+            ["analyst", "architect", "receiver"].includes(role) && (
+              <Link to="/map?layer=observations">Предполагаемые маршруты</Link>
+            )}
         </header>
         {search && (
           <section className="results" onClick={() => q("")}>
@@ -890,7 +895,11 @@ function App() {
               ))}
           </section>
         )}
-        {page === "map" && s.hub && !selected ? (
+        {page === "map" &&
+        new URLSearchParams(params).get("layer") === "observations" &&
+        ["analyst", "architect", "receiver"].includes(role) ? (
+          <Observations />
+        ) : page === "map" && s.hub && !selected ? (
           <Neighborhood hub={s.hub} />
         ) : requestRoute && route?.key !== routeKey ? (
           <article>Загрузка маршрута…</article>

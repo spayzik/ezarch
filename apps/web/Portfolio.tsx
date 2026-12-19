@@ -1,3 +1,4 @@
+import FinanceImport from "./FinanceImport";
 import { Link } from "react-router-dom";
 import { session } from "./auth";
 import { role } from "./auth";
@@ -102,6 +103,14 @@ export default function Portfolio() {
         <option value="plan">План</option>
         <option value="actual">Факт</option>
       </select>
+      {role === "finance" && !domain && (
+        <FinanceImport
+          key={"file" + year + kind}
+          year={year}
+          kind={kind}
+          refresh={() => refresh(tick + 1)}
+        />
+      )}
       {role === "finance" && !domain && (
         <CostEntry
           key={year + kind}
