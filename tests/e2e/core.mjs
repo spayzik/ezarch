@@ -6,7 +6,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1536, height: 960 } });
 page.setDefaultTimeout(6000);
 page.on("pageerror", console.error);
-const open = (route) => page.goto("http://127.0.0.1:8766/" + route);
+const open = (route) => page.goto((process.env.TEST_BASE || "http://127.0.0.1:8766/") + route);
 const click = (text) => page.getByText(text, { exact: true }).first().click();
 const change = async (role, text) => {
   await page.getByLabel("Роль", { exact: true }).selectOption(role);
@@ -38,7 +38,7 @@ try {
   }
   const state = async () =>
     await (
-      await page.request.get("http://127.0.0.1:8766/api/v1/state", {
+      await page.request.get((process.env.TEST_BASE || "http://127.0.0.1:8766/")+"api/v1/state", {
         headers: { "X-Demo": "analyst" },
       })
     ).json();

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import discovery, graph, monitoring, portfolio
+from . import assistant, discovery, graph, monitoring, portfolio
 from .core import (
     Jsonb,
     advance,
@@ -193,6 +193,7 @@ graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)
 monitoring.register(api, User, DB)
+assistant.register(api, User, DB)
 app.include_router(api)
 
 

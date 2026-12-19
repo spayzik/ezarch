@@ -14,10 +14,15 @@ def work():
     if not j:
         return False
     try:
-        items = parse(**j["payload"])
-        with tx() as c:
-            base = c.execute("select rev from org for share").fetchone()["rev"]
-            result = {"items": validate(c, items), "base": base}
+        if "assistant" in j["payload"]:
+            from .assistant import run
+
+            result = run(j["actor"], j["payload"]["assistant"])
+        else:
+            items = parse(**j["payload"])
+            with tx() as c:
+                base = c.execute("select rev from org for share").fetchone()["rev"]
+                result = {"items": validate(c, items), "base": base}
         status = "done"
     except (HTTPException, ValueError, TypeError, csv.Error) as e:
         status = "failed"

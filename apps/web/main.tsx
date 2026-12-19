@@ -1,3 +1,4 @@
+import Assistant from "./Assistant";
 import Monitoring from "./Monitoring";
 import Portfolio from "./Portfolio";
 import Review from "./Review";
@@ -218,6 +219,7 @@ function App() {
     links.push(["portfolio", "ИТ-портфель", Layers]);
   if (["ops", "architect"].includes(role))
     links.push(["monitoring", "Мониторинг", Layers]);
+  if (true) links.push(["assistant", "AI-архитектор", Layers]);
   const { systems, flows, fields, mapping } = s;
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
@@ -323,6 +325,7 @@ function App() {
   const record = find(systems, id),
     field = find(fields, id);
   const pages: Record<string, React.ReactNode> = {
+    assistant: true && <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
     review: (author || role === "architect") && <Review />,
