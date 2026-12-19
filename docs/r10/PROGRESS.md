@@ -15,3 +15,5 @@ npm ci, npm ci --prefix packages/contracts, uv venv, uv pip install -r requireme
 R6.1 · alembic upgrade head на заполненной 023 и пустой ezarch_test PASS. DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py 3 PASS, 3000/3000 в каждом порядке и возврат, 0 дублей. npm run build и node tests/e2e/draft.mjs PASS. Далее направление групп и пути.
 
 R7 · npm run build, DB_NAME=ezarch_test python -m pytest -q tests/test_catalog.py::test_group_direction tests/test_contracts.py 5 PASS. Направление группы проверено на ERP и ограниченной роли. Далее HTTP и worker.
+
+R8 · DB_NAME=ezarch_test python -m pytest -q tests/test_feeds.py tests/test_discovery.py 7 PASS. HTTP 503 → retry → 200, повтор, изменение счётчика, неполное чтение. Время следующей попытки в тесте ускорено SQL. Два образца, одна заявка, количество опубликованных потоков не менялось. Далее условия договора и сценарий.

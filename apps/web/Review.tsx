@@ -1,3 +1,4 @@
+import { Feeds, Samples } from "./Feeds";
 import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
@@ -65,6 +66,7 @@ export default function Review() {
       <div className="toolbar reviewTools">
         {" "}
         <Schedules />
+        <Feeds />
         <Sheet title={<> Журнал источников · {sources.length} </>}>
           {sources.map((x) => (
             <div key={x.name}>
@@ -200,6 +202,14 @@ export default function Review() {
               {e.fact} · {r.source} ·{" "}
               {new Date(r.observed).toLocaleString("ru")}
             </p>
+            {r.source.startsWith("calls/") && r.environment && (
+              <Samples
+                key={r.id}
+                source={r.source}
+                environment={r.environment}
+                external_id={e.title}
+              />
+            )}
             {r.note && <p>Комментарий · {r.note}</p>}
             {r.change_id && (
               <Link to={"/changes/" + r.change_id}>Проект № {r.change_id}</Link>

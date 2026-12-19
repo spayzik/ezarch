@@ -19,6 +19,7 @@ services:
       DB_PORT: 5432
       DB_PASSWORD: ${DB_PASSWORD}
       EZ_DEMO: "1"
+      EZ_FEEDS: ${EZ_FEEDS:-[]}
       EZ_DATASET: ${EZ_DATASET:-north}
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       GRAFANA_URL: ${GRAFANA_URL:-}

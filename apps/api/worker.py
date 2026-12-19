@@ -46,6 +46,10 @@ def pulse(j, stop):
 
 
 def process(j):
+    if j["kind"] == "poll":
+        from .feeds import process as poll
+
+        return poll(j)
     if j["kind"] == "assistant":
         from .assistant import run
         from .identity import worker_actor
@@ -111,6 +115,8 @@ def work():
 if __name__ == "__main__":
     from .attestation import reconcile
 
+    from .feeds import tick
+
     next_scan = 0.0
     while True:
         try:
@@ -118,6 +124,7 @@ if __name__ == "__main__":
                 with tx() as c:
                     reconcile(c)
                 next_scan = time.monotonic() + 60
+            tick()
             if not work():
                 time.sleep(1)
         except (OperationalError, ConnectionFailure):

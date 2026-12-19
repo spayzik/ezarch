@@ -23,6 +23,7 @@ from . import (
     identity,
     imports,
     jobs,
+    feeds,
     licenses,
     lineage,
     monitoring,
@@ -319,6 +320,7 @@ monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
 jobs.register(api, User, DB)
+feeds.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
