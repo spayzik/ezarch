@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+psycopg[binary]
+sqlalchemy
+alembic
+httpx
+pytest
+ruff
+pyyaml

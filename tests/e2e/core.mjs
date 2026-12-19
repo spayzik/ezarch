@@ -1,0 +1,78 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
+const page = await browser.newPage({ viewport: { width: 1536, height: 960 } });
+page.setDefaultTimeout(6000);
+page.on("pageerror", console.error);
+const open = (route) => page.goto("http://127.0.0.1:8766/" + route);
+const click = (text) => page.getByText(text, { exact: true }).first().click();
+const change = async (role, text) => {
+  await page.getByLabel("Роль", { exact: true }).selectOption(role);
+  await click(text);
+};
+async function load(count) {
+  await open("imports");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(
+      ["systems", "flows", "fields", "mapping"].map(
+        (k) => "fixtures/" + k + ".csv",
+      ),
+    );
+  await click("Проверить");
+  await page.getByText("Изменений · " + count, { exact: true }).waitFor();
+}
+try {
+  await open("setup");
+  await page.getByLabel("Роль",{exact:true}).waitFor();
+  if (
+    (await page.getByText("Создать вручную").count()) ||
+    (await page.locator("input[name=name]").isVisible())
+  ) {
+    await page.fill("[name=name]", "Север");
+    await page.fill("[name=domain]", "Продажи");
+    await click("Создать вручную");
+    await page.waitForURL("**/systems");
+  }
+  const state = async () =>
+    await (
+      await page.request.get("http://127.0.0.1:8766/api/v1/state", {
+        headers: { "X-Demo": "analyst" },
+      })
+    ).json();
+  if (!(await state()).org.rev) {
+    await load(28);
+    await click("Создать проект");
+    await click("Отправить");
+    await change("sender", "Согласовать");
+    await change("receiver", "Согласовать");
+    await change("architect", "Опубликовать");
+    await page.getByText(/Опубликован/).waitFor();
+    await page.getByLabel("Роль").selectOption("analyst");
+    await page.waitForLoadState();
+  }
+  await load(0);
+  const s = await state();
+  assert.deepEqual(
+    [s.systems.length, s.flows.length, s.fields.length, s.mapping.length],
+    [6, 7, 10, 5],
+  );
+  await open("map");
+  await page.getByText("Открыть интеграцию →").waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "docs/map.png" });
+  await click("Открыть интеграцию →");
+  await page.getByText("Price", { exact: true }).waitFor();
+  await page.screenshot({ path: "docs/contract.png" });
+  await click("Price");
+  await click("На карте ↗");
+  await page.waitForURL("**/map?flow=F-A3");
+  console.log("Реестр, повтор импорта, карта и переходы OK");
+} catch (e) {
+  console.error((await page.locator("body").innerText()).slice(0, 350));
+  throw e;
+} finally {
+  await browser.close();
+}

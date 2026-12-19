@@ -1,0 +1,769 @@
+import React, { useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BrowserRouter,
+  Link,
+  useLocation,
+  useNavigate,
+  NavLink,
+} from "react-router-dom";
+import {
+  Network,
+  Server,
+  ArrowRightLeft,
+  Database,
+  Upload,
+  GitBranch,
+  Search,
+  PanelLeft,
+  Layers,
+} from "lucide-react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  Position,
+  Handle,
+  MarkerType,
+  BaseEdge,
+  EdgeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import "@fontsource-variable/inter";
+import "./style.css";
+type Row = Record<string, string>;
+type Items = [string, Row][];
+type State = {
+  org: { name: string; domain: string; rev: number };
+  systems: Row[];
+  flows: Row[];
+  fields: Row[];
+  mapping: Row[];
+  changes: {
+    id: number;
+    status: string;
+    body: Items;
+    votes: string[];
+    rev: number;
+  }[];
+  events: { actor: string; action: string; detail: Row; created: string }[];
+};
+const roles: Row = {
+  analyst: "Аналитик",
+  sender: "Отправитель",
+  receiver: "Получатель",
+  architect: "Архитектор",
+  reader: "Читатель",
+  finance: "Финансы",
+  director: "ИТ-директор",
+  ops: "Эксплуатация",
+};
+const role = localStorage.role || "analyst";
+const author = role === "analyst";
+const technical = ["analyst", "sender", "receiver", "architect"].includes(role);
+export async function api(url: string, body?: unknown, key = "") {
+  const r = await fetch("/api/v1/" + url, {
+    method: body === undefined ? "GET" : "POST",
+    headers: {
+      "X-Demo": role,
+      "Content-Type": "application/json",
+      "Idempotency-Key": key,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json();
+  if (!r.ok)
+    throw Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Проверьте значения полей",
+    );
+  return data;
+}
+function go(path: string) {
+  location.assign(path);
+}
+function form(e: React.FormEvent<HTMLFormElement>) {
+  e.preventDefault();
+  return Object.fromEntries(new FormData(e.currentTarget)) as Row;
+}
+function Box({ data }: { data: { label: React.ReactNode } }) {
+  return (
+    <>
+      {data.label}
+      {[Position.Left, Position.Right, Position.Top, Position.Bottom].map(
+        (pos) => (
+          <React.Fragment key={pos}>
+            <Handle id={pos + "s"} position={pos} type="source" />
+            <Handle id={pos + "t"} position={pos} type="target" />
+          </React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+const nodeTypes = { box: Box };
+function Line(p: EdgeProps) {
+  const y = p.sourceX > p.targetX ? 19 : -19;
+  return (
+    <BaseEdge
+      {...p}
+      path={["M", p.sourceX, p.sourceY + y, "L", p.targetX, p.targetY + y].join(
+        " ",
+      )}
+      labelX={(p.sourceX + p.targetX) / 2}
+      labelY={p.sourceY + y}
+    />
+  );
+}
+const edgeTypes = { line: Line };
+function App() {
+  const [s, set] = useState<State>(),
+    [error, fail] = useState(""),
+    [search, q] = useState(""),
+    [small, toggle] = useState(false);
+  const { pathname, search: params } = useLocation(),
+    nav = useNavigate();
+  useEffect(() => {
+    window.onunhandledrejection = (e) => fail(e.reason.message);
+    api("state").then(set);
+    document.onkeydown = (e) => {
+      if (e.key === "Escape") q("");
+      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        document.querySelector("input")?.focus();
+      }
+    };
+  }, []);
+  const alert = error && (
+    <button className="error" onClick={() => fail("")}>
+      {error} ×
+    </button>
+  );
+  if (!s) return alert || "Загрузка…";
+  const profile = (
+    <select
+      aria-label="Роль"
+      value={role}
+      onChange={(e) => {
+        localStorage.role = e.target.value;
+        go(pathname);
+      }}
+    >
+      {Object.keys(roles).map((r) => (
+        <option key={r} value={r}>
+          {roles[r]}
+        </option>
+      ))}
+    </select>
+  );
+  if (!s.org)
+    return (
+      <article className="setup">
+        {alert}
+        <h1>EzArch</h1>
+        {profile}
+        {author && (
+          <form
+            onSubmit={async (e) => {
+              await api("setup", form(e));
+              go("/systems");
+            }}
+          >
+            <label>
+              Организация
+              <input name="name" required />
+            </label>
+            <label>
+              Домен
+              <input name="domain" required />
+            </label>
+            <button className="primary">Создать вручную</button>
+            <button
+              type="button"
+              onClick={async () => {
+                await api("setup", {
+                  demo: true,
+                  name: "Север",
+                  domain: "Продажи",
+                });
+                go("/map");
+              }}
+            >
+              Открыть демо
+            </button>
+          </form>
+        )}
+      </article>
+    );
+  const [, section, id] = pathname.split("/"),
+    page = section || "map";
+  const links: [string, string, typeof Server][] = [
+    ["map", "Карта систем", Network],
+    ["systems", "Системы", Server],
+    ["integrations", "Интеграции", ArrowRightLeft],
+  ];
+  if (technical)
+    links.push(
+      ["data", "Данные", Database],
+      ["changes", "Изменения", GitBranch],
+    );
+  if (author) links.push(["imports", "Загрузка", Upload]);
+  const { systems, flows, fields, mapping } = s;
+  const find = (rows: Row[], code: string) =>
+    rows.find((r) => r.external_id === code);
+  const name = (i: string) => find(systems, i)?.name || i;
+  const selected = new URLSearchParams(params).get("flow");
+  const active = find(flows, selected || "F-A4") || flows[0];
+  const path = flows.filter(
+    (f) => f.interaction_id === (id || active?.interaction_id),
+  );
+  const focus = path.includes(active) ? active : path[0];
+  const matches = (r: Row) =>
+    Object.values(r).join(" ").toLowerCase().includes(search.toLowerCase());
+  const info = (f: Row) => (
+    <Link
+      key={f.external_id}
+      to={"/integrations/" + f.interaction_id + "?flow=" + f.external_id}
+    >
+      {f.local_code} · {name(f.sender)} → {name(f.receiver)}
+    </Link>
+  );
+  const pairs = mapping
+    .map((m) => ({
+      m,
+      a: find(fields, m.source_field),
+      b: find(fields, m.target_field),
+    }))
+    .filter(({ a, b }) => a && b);
+  const table = (flow?: string) => (
+    <table>
+      <thead>
+        <tr>
+          {["Откуда", "Куда", "Тип", "Обязательное", "Правило"].map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {pairs
+          .filter(
+            ({ a, b }) => !flow || [a!.flow_id, b!.flow_id].includes(flow),
+          )
+          .map(({ m, a, b }) => (
+            <tr key={m.external_id}>
+              {[a!, b!].map((r) => (
+                <td key={r.external_id}>
+                  <Link to={"/data/" + r.external_id}>{r.path}</Link>
+                </td>
+              ))}
+              <td>{a!.type}</td>
+              <td>{b!.required === "true" ? "Да" : "Нет"}</td>
+              <td>{m.rule}</td>
+            </tr>
+          ))}
+      </tbody>
+    </table>
+  );
+  const entries = (type: string, labels: Row) => (
+    <details>
+      <summary>+ Создать</summary>
+      <form
+        onSubmit={async (e) => {
+          const r = await api(
+            "changes?kind=" + type + "&base=" + s.org.rev,
+            form(e),
+          );
+          go("/changes/" + (r.id || ""));
+        }}
+      >
+        {Object.entries(labels).map(([k, v]) => (
+          <label key={k}>
+            {v}
+            {["sender", "receiver"].includes(k) ? (
+              <select name={k} required>
+                {systems.map((t) => (
+                  <option value={t.external_id} key={t.external_id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                name={k}
+                required={k !== "reply_to"}
+                defaultValue={
+                  (
+                    {
+                      environment: "PROD",
+                      transport: "HTTP",
+                      role: "event",
+                      format: "JSON",
+                      domain: s.org.domain,
+                    } as Row
+                  )[k]
+                }
+              />
+            )}
+          </label>
+        ))}
+        <button className="primary">Сохранить проект</button>
+      </form>
+    </details>
+  );
+  const record = find(systems, id),
+    field = find(fields, id);
+  const pages: Record<string, React.ReactNode> = {
+    systems: (
+      <>
+        <h1>{record?.name || "Системы"}</h1>
+        {author &&
+          entries("systems", {
+            external_id: "Код",
+            name: "Название",
+            domain: "Домен",
+            purpose: "Назначение",
+            owner_group: "Владелец",
+          })}
+        {systems
+          .filter((r) => !id || r === record)
+          .map((r) => (
+            <div className="row" key={r.external_id}>
+              <Link to={"/systems/" + r.external_id}>{r.name}</Link>
+              {r.domain} · {r.purpose} · {r.owner_group}
+            </div>
+          ))}
+        {id &&
+          flows.filter((f) => [f.sender, f.receiver].includes(id)).map(info)}
+      </>
+    ),
+    integrations: (
+      <>
+        <h1>{id ? path[0]?.interaction_name : "Интеграции"}</h1>
+        {!id &&
+          author &&
+          entries("flows", {
+            external_id: "ID потока",
+            interaction_id: "Код обмена",
+            interaction_name: "Название",
+            local_code: "Шаг",
+            sender: "Откуда",
+            receiver: "Куда",
+            role: "Роль",
+            reply_to: "Ответ на",
+            format: "Формат",
+            label: "Операция",
+            environment: "Окружение",
+            transport: "Протокол",
+            owner_group: "Команда",
+          })}
+        {!id ? (
+          <>
+            <p>
+              {new Set(flows.map((f) => f.interaction_id)).size} взаимодействия
+              · {flows.length} потоков
+            </p>
+            {flows.map((f) => (
+              <div className="row" key={f.external_id}>
+                {info(f)}
+                {f.interaction_name}
+              </div>
+            ))}
+          </>
+        ) : (
+          focus && (
+            <>
+              <Link to={"/map?flow=" + focus.external_id}>На карте ↗</Link>
+              <p>
+                {id} / {focus.environment} / {focus.owner_group}
+              </p>
+              <div className="tabs">
+                {path.map((f) => (
+                  <div
+                    key={f.external_id}
+                    className={focus === f ? "chosen" : ""}
+                  >
+                    {info(f)}
+                    <p>
+                      {f.label} · {f.format}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <h2>Соответствие полей</h2>
+              {technical ? table(focus.external_id) : "Нет доступа"}
+              <h2>Поля</h2>
+              {fields
+                .filter((r) => r.flow_id === focus.external_id)
+                .map((r) => (
+                  <Link key={r.external_id} to={"/data/" + r.external_id}>
+                    {r.path} · v{r.contract_version}
+                  </Link>
+                ))}
+            </>
+          )
+        )}
+      </>
+    ),
+    data: (
+      <>
+        <h1>{field?.path || "Происхождение данных"}</h1>
+        {field && (
+          <>
+            <p>
+              Мастер · {name(field.master_id)} / {field.type} / v
+              {field.contract_version}
+            </p>
+            {flows.filter((f) => f.external_id === field.flow_id).map(info)}
+            <Link to={"/map?flow=" + field.flow_id}>На карте ↗</Link>
+          </>
+        )}
+        {table(field?.flow_id)}
+        <p>Передача за пределы указанных правил не подтверждена</p>
+        {field && (
+          <>
+            <h2>Обсуждение</h2>
+            {s.events
+              .filter((e) => e.action === "comment" && e.detail.field === id)
+              .map((e) => (
+                <p key={e.created}>
+                  {roles[e.actor]} · {e.detail.text}
+                </p>
+              ))}
+            <form
+              onSubmit={async (e) => {
+                await api(
+                  "comments?" + new URLSearchParams({ field: id, ...form(e) }),
+                  {},
+                );
+                location.reload();
+              }}
+            >
+              <input name="text" required />
+              <button>Добавить комментарий</button>
+            </form>
+          </>
+        )}
+      </>
+    ),
+    imports: author && <Import />,
+    changes: (
+      <>
+        <h1>Проекты изменений</h1>
+        {s.changes
+          .filter((r) => !id || r.id === Number(id))
+          .map((r) => (
+            <section key={r.id}>
+              <h2>
+                № {r.id} ·{" "}
+                {
+                  (
+                    {
+                      draft: "Черновик",
+                      in_review: "На согласовании",
+                      approved: "Согласован",
+                      published: "Опубликован",
+                      rejected: "Отклонён",
+                    } as Row
+                  )[r.status]
+                }
+              </h2>
+              <p>{r.votes.map((v) => roles[v]).join(" · ")}</p>
+              <details>
+                <summary>Записи · {r.body.length}</summary>
+                {r.body.map(([k, d]) => (
+                  <p key={k + d.external_id}>{Object.values(d).join(" · ")}</p>
+                ))}
+              </details>
+              {Object.entries(
+                r.status === "draft" && author
+                  ? { submit: "Отправить" }
+                  : r.status === "in_review" &&
+                      ["sender", "receiver"].includes(role) &&
+                      !r.votes.includes(role)
+                    ? {
+                        review: "Согласовать",
+                        reject: "Отклонить",
+                        return: "Вернуть",
+                      }
+                    : r.status === "approved" && role === "architect"
+                      ? { publish: "Опубликовать" }
+                      : {},
+              ).map(([a, label]) => (
+                <button
+                  key={a}
+                  onClick={async () => {
+                    await api("changes/" + r.id + "/" + a, {});
+                    location.reload();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </section>
+          ))}
+      </>
+    ),
+  };
+  return (
+    <div className={"shell " + (small ? "small" : "")}>
+      {alert}
+      <aside>
+        <h2>
+          <Layers color="#1464da" />
+          <span>EzArch</span>
+          <button aria-label="Меню" onClick={() => toggle(!small)}>
+            <PanelLeft />
+          </button>
+        </h2>
+        <label className="search">
+          <Search />
+          <input
+            placeholder="Поиск       Ctrl K"
+            value={search}
+            onChange={(e) => q(e.target.value)}
+          />
+        </label>
+        <small>Архитектура</small>
+        {links.map(([url, label, Icon]) => (
+          <NavLink key={url} title={label} to={"/" + url}>
+            <Icon />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+        <footer>{profile}</footer>
+      </aside>
+      <main>
+        <header>
+          {s.org.name}　 /　 <b>{links.find((l) => l[0] === page)?.[1]}</b>
+        </header>
+        {search && (
+          <section className="results" onClick={() => q("")}>
+            {systems.filter(matches).map((r) => (
+              <Link key={r.external_id} to={"/systems/" + r.external_id}>
+                {r.name}
+              </Link>
+            ))}
+            {flows.filter(matches).map(info)}
+            {fields.filter(matches).map((r) => (
+              <Link key={r.external_id} to={"/data/" + r.external_id}>
+                {r.path} · {r.flow_id}
+              </Link>
+            ))}
+          </section>
+        )}
+        {page === "map" && active ? (
+          <>
+            <header>
+              <h2>{active.interaction_name}</h2>
+              <b>{active.environment}</b>
+              {systems.length} систем · {flows.length} потоков
+            </header>
+            <div className="canvas">
+              <div className="graph">
+                <ReactFlow
+                  nodeTypes={nodeTypes}
+                  edgeTypes={edgeTypes}
+                  fitView
+                  nodes={systems.map((r, i) => {
+                    const j = [
+                        "CRM",
+                        "MDM",
+                        "WMS",
+                        "CPQ",
+                        "ESB",
+                        "ERP",
+                      ].indexOf(r.external_id),
+                      n = j < 0 ? 6 + i : j;
+                    return {
+                      type: "box",
+                      id: r.external_id,
+                      position: JSON.parse(
+                        localStorage[role + ":" + r.external_id] ||
+                          JSON.stringify({
+                            x: (n % 3) * 295,
+                            y: Math.floor(n / 3) * 180,
+                          }),
+                      ),
+                      sourcePosition: n < 3 ? Position.Bottom : Position.Right,
+                      targetPosition: n < 3 ? Position.Top : Position.Left,
+                      data: {
+                        label: (
+                          <>
+                            <b>{r.name}</b>
+                            <p>{r.purpose}</p>
+                          </>
+                        ),
+                      },
+                    };
+                  })}
+                  edges={flows.map((f) => ({
+                    id: f.external_id,
+                    source: f.sender,
+                    target: f.receiver,
+                    sourceHandle:
+                      f.role === "event"
+                        ? "bottoms"
+                        : f.role === "response"
+                          ? "lefts"
+                          : "rights",
+                    targetHandle:
+                      f.role === "event"
+                        ? "topt"
+                        : f.role === "response"
+                          ? "rightt"
+                          : "leftt",
+                    type: f.role === "event" ? "straight" : "line",
+                    label: f.local_code,
+                    interactionWidth: 24,
+                    style: {
+                      stroke: active === f ? "#1464da" : "#92a7c7",
+                      strokeWidth: active === f ? 3 : 1.5,
+                    },
+                    markerEnd: { type: MarkerType.ArrowClosed },
+                    labelBgStyle: { fill: active === f ? "#1464da" : "white" },
+                    labelStyle: { fill: active === f ? "white" : "#152030" },
+                  }))}
+                  onNodeDragStop={(_, n) =>
+                    (localStorage[role + ":" + n.id] = JSON.stringify(
+                      n.position,
+                    ))
+                  }
+                  onNodeClick={(_, n) => nav("/systems/" + n.id)}
+                  onEdgeClick={(_, e) => nav("/map?flow=" + e.id)}
+                >
+                  <Controls />
+                  <Background gap={19} />
+                </ReactFlow>
+                <section className="steps">
+                  <b>{active.interaction_name}</b>
+                  <div>
+                    {path.map((f) => (
+                      <button
+                        className={active === f ? "chosen" : ""}
+                        key={f.external_id}
+                        onClick={() => nav("/map?flow=" + f.external_id)}
+                      >
+                        {f.local_code}　{f.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
+              <article>
+                <p>
+                  {active.interaction_id} / {active.local_code}
+                </p>
+                <h2>{active.label}</h2>
+                <strong>Согласовано</strong>
+                <p>Откуда　{name(active.sender)}</p>
+                <p>Куда　{name(active.receiver)}</p>
+                <p>
+                  Интерфейс　{active.transport} · {active.format}
+                </p>
+                <p>Команда　{active.owner_group}</p>
+                {pairs
+                  .filter(({ a, b }) =>
+                    [a!.flow_id, b!.flow_id].includes(active.external_id),
+                  )
+                  .map(({ a, b }) => (
+                    <Link key={a!.external_id} to={"/data/" + b!.external_id}>
+                      {a!.path}　→　{b!.path}
+                    </Link>
+                  ))}
+                <Link
+                  className="primary"
+                  to={
+                    "/integrations/" +
+                    active.interaction_id +
+                    "?flow=" +
+                    active.external_id
+                  }
+                >
+                  Открыть интеграцию →
+                </Link>
+              </article>
+            </div>
+          </>
+        ) : (
+          <article>
+            {page === "map" ? (
+              <Link to="/systems">Добавьте первую систему</Link>
+            ) : (
+              pages[page]
+            )}
+          </article>
+        )}
+      </main>
+    </div>
+  );
+}
+function Import() {
+  const [items, set] = useState<Items>([]),
+    [message, msg] = useState(""),
+    [job, save] = useState({ id: 0, base: 0 });
+  return (
+    <>
+      <h1>Загрузка реестра</h1>
+      <p>
+        systems.csv · flows.csv · fields.csv · mapping.csv. Финансовые колонки
+        пропускаются.
+      </p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const files: Row = {};
+          for (const file of e.currentTarget.querySelector("input")!.files!)
+            files[file.name] = await file.text();
+          set([]);
+          msg("Обработка…");
+          const { id } = await api("imports", { files });
+          for (let i = 0; i < 60; i++) {
+            await new Promise((r) => setTimeout(r, 500));
+            const { result } = await api("jobs/" + id);
+            if (result) {
+              if (result.error) return msg(result.error);
+              save({ id, base: result.base });
+              set(result.items);
+              return msg("Изменений · " + result.items.length);
+            }
+          }
+          msg("Задание № " + id + " ещё обрабатывается");
+        }}
+      >
+        <input type="file" multiple required accept=".csv" />
+        <button>Проверить</button>
+      </form>
+      <h2>{message}</h2>
+      {!!items.length && (
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const selected = new FormData(e.currentTarget)
+              .getAll("selected")
+              .map(Number);
+            const r = await api(
+              "imports/" + job.id + "/apply?base=" + job.base,
+              selected,
+              "job-" + job.id,
+            );
+            go("/changes/" + (r.id || ""));
+          }}
+        >
+          {items.map(([k, d], i) => (
+            <label key={i}>
+              <input type="checkbox" name="selected" defaultChecked value={i} />
+              {k} · {Object.values(d).join(" / ")}
+            </label>
+          ))}
+          <button>Создать проект</button>
+        </form>
+      )}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>,
+);

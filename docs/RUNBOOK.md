@@ -1,0 +1,10 @@
+Локальный профиль запускается по README. Проверьте docker compose --profile demo ps -a, затем docker compose --profile demo logs migrate seed api worker. Мигратор и seed должны выйти с кодом 0. GET /api/v1/ready проверяет доступность БД. Для восстановления в отдельную новую БД выполните в Bash
+
+```bash
+set -eo pipefail
+docker compose exec -T db createdb -U postgres ezarch_restore
+docker compose exec -T db pg_dump -U postgres -Fc ezarch | docker compose exec -T db pg_restore -U postgres -d ezarch_restore --exit-on-error
+docker compose exec -T db psql -U postgres -d ezarch_restore -c 'select rev,(select count(*) from systems),(select count(*) from flows),(select count(*) from fields) from org'
+```
+
+Команда проверена на синтетической базе. Для долговременной копии сохраните выход pg_dump в защищённый файл вне репозитория и передайте его через stdin в pg_restore.

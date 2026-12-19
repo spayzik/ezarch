@@ -1,0 +1,40 @@
+name: EzArch
+on:
+  push:
+    branches: ['feature/r*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_PROFILES: local
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run preflight
+      - run: openssl rand -hex 24 | sed 's/^/DB_PASSWORD=/' > .env
+      - run: docker build -t ezarch-local .
+      - run: docker compose --profile local up --no-build -d
+      - run: docker compose exec -T db createdb -U postgres ezarch_test
+      - run: docker compose exec -T -e DB_NAME=ezarch_test api alembic upgrade head
+      - run: docker compose exec -T api ruff check --no-cache --isolated apps/api
+      - run: docker compose cp tests api:/tmp/tests
+      - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
+      - run: node tests/e2e/core.mjs
+      - run: docker compose --profile local restart api worker
+      - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
+      - run: node tests/e2e/core.mjs

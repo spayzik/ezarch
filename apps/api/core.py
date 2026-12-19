@@ -1,0 +1,176 @@
+import csv
+import io
+from contextlib import contextmanager
+
+from fastapi import HTTPException
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from .db import engine
+
+columns = {
+    "systems": "external_id name domain purpose owner_group",
+    "flows": "external_id interaction_id interaction_name local_code sender receiver role reply_to format label environment transport owner_group",
+    "fields": "external_id flow_id contract_version path type required nullable master_id",
+    "mapping": "external_id source_field target_field rule",
+}
+roles = [
+    "reader",
+    "analyst",
+    "sender",
+    "receiver",
+    "architect",
+    "finance",
+    "director",
+    "ops",
+]
+
+
+@contextmanager
+def tx():
+    with (
+        engine.begin() as c,
+        c.connection.driver_connection.cursor(row_factory=dict_row) as cur,
+    ):
+        yield cur
+
+
+def event(c, user, action, detail):
+    c.execute(
+        "insert into events(actor,action,detail) values(%s,%s,%s)",
+        (user, action, Jsonb(detail)),
+    )
+
+
+def require(ok, msg="Недостаточно прав", status=403):
+    if not ok:
+        raise HTTPException(status, msg)
+
+
+def catalog(c):
+    return {
+        k: [r["data"] for r in c.execute(f"select data from {k} order by id limit 150")]
+        for k in columns
+    }
+
+
+def parse(files, delimiter=","):
+    result = []
+    for name, content in files.items():
+        k = name.removesuffix(".csv")
+        require(
+            k in columns and len(delimiter) == 1,
+            "Проверьте имя файла и разделитель",
+            422,
+        )
+        for n, row in enumerate(
+            csv.DictReader(io.StringIO(content.lstrip("\ufeff")), delimiter=delimiter),
+            2,
+        ):
+            data = {a: (row.get(a) or "").strip() for a in columns[k].split()}
+            missing = [a for a, v in data.items() if not v and a != "reply_to"]
+            require(not missing, f"{name}, строка {n} · {', '.join(missing)}", 422)
+            result.append([k, data])
+    return result
+
+
+def validate(c, items):
+    ids = {k: set() for k in columns}
+    diff = []
+    for k, d in items:
+        require(
+            k in columns
+            and all(d.get(a) for a in columns[k].split() if a != "reply_to"),
+            "Заполните обязательные поля",
+            422,
+        )
+        i = d["external_id"]
+        require(i not in ids[k], "Повтор кода " + i, 422)
+        ids[k].add(i)
+        old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
+        if not old or old["data"] != d:
+            diff.append([k, d])
+    for k, d in items:
+        for key, table in {
+            "sender": "systems",
+            "receiver": "systems",
+            "master_id": "systems",
+            "flow_id": "flows",
+            "reply_to": "flows",
+            "source_field": "fields",
+            "target_field": "fields",
+        }.items():
+            i = d.get(key)
+            if i:
+                require(
+                    i in ids[table]
+                    or c.execute(f"select 1 from {table} where id=%s", (i,)).fetchone(),
+                    f"Нет зависимости {i}",
+                    422,
+                )
+    return diff
+
+
+def draft(c, user, items, base):
+    require(user == "analyst")
+    require(
+        c.execute("select rev from org for update").fetchone()["rev"] == base,
+        "Версия изменилась",
+        412,
+    )
+    diff = validate(c, items)
+    if not diff:
+        return {"count": 0}
+    id = c.execute(
+        "insert into changes(base,author,body) values(%s,%s,%s) returning id",
+        (base, user, Jsonb(diff)),
+    ).fetchone()["id"]
+    event(c, user, "draft", id)
+    return {"id": id, "count": len(diff)}
+
+
+def advance(c, user, id, action):
+    row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
+    require(row, "Нет проекта", 404)
+    status = row["status"]
+    votes = row["votes"]
+    if action == "submit":
+        require(user == row["author"] and status == "draft")
+        status = "in_review"
+    elif action in ("review", "reject", "return"):
+        require(
+            user in ("sender", "receiver")
+            and user != row["author"]
+            and user not in votes
+            and status == "in_review"
+        )
+        votes.append(user)
+        if action != "review":
+            status, votes = ("draft" if action == "return" else "rejected"), []
+        elif len(votes) == 2:
+            status = "approved"
+    elif action == "publish":
+        require(user == "architect" and user != row["author"])
+        require(
+            status == "approved" and set(votes) == {"sender", "receiver"},
+            "Нет согласований",
+            409,
+        )
+        rev = c.execute(
+            "update org set rev=rev+1 where rev=%s returning rev", (row["base"],)
+        ).fetchone()
+        require(rev, "Нужна повторная сверка", 409)
+        for k in columns:
+            for t, d in row["body"]:
+                if k == t:
+                    c.execute(
+                        f"insert into {k}(id,data) values(%s,%s) on conflict(id) do update set data=excluded.data",
+                        (d["external_id"], Jsonb(d)),
+                    )
+        c.execute("update changes set rev=%s where id=%s", (rev["rev"], id))
+        status = "published"
+    else:
+        raise HTTPException(404)
+    c.execute("update changes set status=%s,votes=%s where id=%s", (status, votes, id))
+    event(c, user, action, id)
+    return {"status": status}

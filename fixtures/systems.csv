@@ -1,0 +1,7 @@
+﻿external_id,name,domain,purpose,owner_group,plan_rub_2026
+CRM,CRM,Продажи,Сделки,sales,8000000
+MDM,MDM,Данные,Справочники,mdm,600000
+WMS,Склад,Логистика,Остатки,wms,400000
+CPQ,DealSystem,Продажи,Расчёт предложений,cpq,4000000
+ESB,Шина ESB,Интеграции,Маршрутизация,bus,2000000
+ERP,1С ERP,Учёт,Закупочные цены,erp,6000000
