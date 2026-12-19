@@ -180,6 +180,56 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Instance": {
+        "properties": {
+          "dashboard": {
+            "default": "",
+            "pattern": "^[A-Za-z0-9_-]{0,40}$",
+            "title": "Dashboard",
+            "type": "string"
+          },
+          "environment": {
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEV"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9._-]{1,80}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "metric_label": {
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "system": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "System",
+            "type": "string"
+          },
+          "ttl": {
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Ttl",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "system",
+          "environment",
+          "metric_label",
+          "ttl"
+        ],
+        "title": "Instance",
+        "type": "object"
+      },
       "Question": {
         "additionalProperties": false,
         "properties": {
@@ -1238,6 +1288,51 @@
           }
         },
         "summary": "Health"
+      },
+      "post": {
+        "operationId": "save_api_v1_health_instances_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-demo",
+            "required": true,
+            "schema": {
+              "title": "X-Demo",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Instance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save"
       }
     },
     "/api/v1/impact/preview": {

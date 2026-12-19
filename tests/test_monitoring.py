@@ -21,7 +21,7 @@ def test_signals():
                         "instance": "erp-01",
                         "environment": env,
                     },
-                    "value": [time.time() - age, v],
+                    "values": [[time.time() - age, v], [time.time() - 900, 0]],
                 }
                 for name, env, age, v in [
                     ("up", "TEST", 0, 0),
@@ -57,3 +57,41 @@ def test_incident():
             )
             == n
         )
+
+
+def test_configuration(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    monkeypatch.setenv("GRAFANA_URL", "http://127.0.0.1:3000")
+    post("setup", data={"demo": True, "name": "Север", "domain": "D"})
+    target = {
+        "id": "erp-01",
+        "metric_label": "erp-a:9100",
+        "environment": "PROD",
+        "system": "ERP",
+        "ttl": 90,
+        "dashboard": "example",
+    }
+    assert post("health/instances", "reader", target).status_code == 403
+    assert post("health/instances", "ops", target).is_success
+    assert (
+        post("health/instances", "ops", {**target, "system": "CPQ"}).status_code == 409
+    )
+    assert (
+        post("health/instances", "ops", {**target, "id": "second"}).status_code == 409
+    )
+
+    def health(env):
+        return client.get(
+            "/api/v1/health/instances?environment=" + env, headers={"X-Demo": "ops"}
+        ).json()
+
+    prod = health("PROD")
+    url = urlsplit(prod["instances"][0]["grafana"])
+    assert url.path == "/d/example"
+    query = parse_qs(url.query)
+    assert query["var-instance"] == ["erp-a:9100"]
+    assert int(query["to"][0]) - int(query["from"][0]) == 900000
+    assert len(prod["paths"]) == 4
+    assert not health("TEST")["paths"]
+    assert health("TEST")["instances"][0]["ttl"] == 120

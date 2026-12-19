@@ -254,7 +254,8 @@ export interface paths {
         /** Health */
         get: operations["health_api_v1_health_instances_get"];
         put?: never;
-        post?: never;
+        /** Save */
+        post: operations["save_api_v1_health_instances_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -699,6 +700,27 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Instance */
+        Instance: {
+            /**
+             * Dashboard
+             * @default
+             */
+            dashboard: string;
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "PROD" | "TEST" | "DEV";
+            /** Id */
+            id: string;
+            /** Metric Label */
+            metric_label: string;
+            /** System */
+            system: string;
+            /** Ttl */
+            ttl: number;
         };
         /** Question */
         Question: {
@@ -1307,6 +1329,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_health_instances_post: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-demo": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Instance"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

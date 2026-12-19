@@ -10,5 +10,5 @@ def reset():
     assert os.environ["DB_NAME"] == "ezarch_test"
     with tx() as c:
         c.execute(
-            "truncate org,allocations,expenses,job_log,contract_versions,outbox,instances,incident,costs,licenses,functions,scenarios,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
+            "truncate org,incident_paths,allocations,expenses,job_log,contract_versions,outbox,instances,incident,costs,licenses,functions,scenarios,proposals,sources,changes,events,systems,flows,fields,mapping,jobs,applied restart identity"
         )
