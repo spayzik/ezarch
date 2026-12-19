@@ -198,3 +198,39 @@ def register(api, User, DB):
         require(c.rowcount, "Связь не найдена или уже закрыта", 409)
         event(c, user, "end_" + kind, id)
         return True
+
+
+def service_evidence(c, system):
+    """Report observed impact at a specific incident, never infer outage from a flow."""
+    incidents = c.execute(
+        """select distinct i.id,i.instance,i.environment,i.occurred from incident i
+     join instances s on (s.id,s.environment)=(i.instance,i.environment)
+     join incident_effects e on i.id=e.incident_id
+     where lower(s.system)=lower(%s) order by i.occurred desc limit 5""",
+        (system,),
+    ).fetchall()
+    result = []
+    for incident in incidents:
+        paths = impact(
+            c, incident["instance"], incident["environment"], incident["occurred"]
+        )
+        confirmed = {
+            r["service_id"]: r["proof"]
+            for r in c.execute(
+                "select service_id,proof from incident_effects where incident_id=%s",
+                (incident["id"],),
+            )
+        }
+        for path in paths["paths"][:20]:
+            result.append(
+                {
+                    "label": path["process"],
+                    "status": "Подтверждено" if path["id"] in confirmed else "Возможно",
+                    "evidence": confirmed.get(path["id"], path["evidence"]),
+                    "instance": incident["instance"],
+                    "environment": incident["environment"],
+                    "event": str(incident["id"]),
+                    "occurred": incident["occurred"].isoformat(),
+                }
+            )
+    return result

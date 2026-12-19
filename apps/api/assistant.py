@@ -13,6 +13,7 @@ from .jobs import enqueue
 from .licenses import contracts
 from .lineage import walk
 from .monitoring import timeline
+from .operations import service_evidence
 from .portfolio import report
 
 technical = field_roles
@@ -27,6 +28,7 @@ permissions = {
     "calculate_tco": finance,
     "license_review": finance,
     "incident_timeline": ["architect", "ops"],
+    "service_impact": ["architect", "ops"],
     "propose_change": ["analyst"],
 }
 
@@ -44,6 +46,7 @@ descriptions = {
     "compare_capabilities": "Пересечение функций систем.",
     "calculate_tco": "Годовой план затрат организации.",
     "license_review": "Объяснить сумму экономии или лимит лицензий по договору.",
+    "service_impact": "Что зависит от системы по фактам инцидентов и эксплуатационным связям. query: код системы.",
     "incident_timeline": "Лента инцидента. query: PROD или TEST.",
 }
 
@@ -75,7 +78,7 @@ def candidates(user, values):
             f"select 1 from {visible(user, 'systems')} where id=any(%s) limit 1",
             (values,),
         ).fetchone():
-            matches.add("search_catalog")
+            matches.update(["search_catalog", "service_impact"])
         if c.execute(
             f"select 1 from {visible(user, 'flows')} where id=any(%s) or data->>'local_code'=any(%s) limit 1",
             (values, values),
@@ -321,6 +324,20 @@ def execute(c, user, tool, q):
                     ]
                 )
                 gap = "Потенциал требует проверки условий"
+    elif tool == "service_impact":
+        facts = [
+            [
+                f"{x['status']} · {x['environment']} · {x['label']} · {x['evidence']}",
+                "/monitoring?"
+                + urlencode({"env": x["environment"], "event": x["event"]}),
+            ]
+            for x in service_evidence(c, q)
+        ]
+        gap = (
+            "Оценка относится к зафиксированному инциденту. Текущее состояние проверяется отдельно."
+            if facts
+            else "Нет подтверждённых наблюдений влияния"
+        )
     elif tool == "incident_timeline":
         facts = [
             [

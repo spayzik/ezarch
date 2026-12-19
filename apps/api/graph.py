@@ -1,4 +1,7 @@
+import re
+
 from .core import columns, field_roles, require, roles, visible
+from .operations import service_evidence
 
 
 def register(api, User, DB):
@@ -12,6 +15,29 @@ def register(api, User, DB):
 
     @api.get("/search")
     def search(q: str, user=User, c=DB):
+        usage = re.fullmatch(
+            r"где\s+используется\s+(.+?)\s*[?]?", q.strip(), re.IGNORECASE
+        )
+        if usage:
+            require(user in field_roles)
+            return c.execute(
+                f"""with matched as (
+              select id from {visible(user, "fields")} where lower(data->>'path')=lower(%s)
+            ), linked as (
+              select id from matched union select dst from {visible(user, "mapping")} where src in (select id from matched)
+            ) select 'fields' as kind,data from {visible(user, "fields")} where id in (select id from linked)
+               order by id limit 25""",
+                (usage[1].strip(" «»"),),
+            ).fetchall()
+        service = re.fullmatch(
+            r"что\s+зависит\s+от\s+(.+?)\s*[?]?", q.strip(), re.IGNORECASE
+        )
+        if service:
+            require(user in ("architect", "ops"))
+            return [
+                {"kind": "impact", "data": x}
+                for x in service_evidence(c, service[1].strip(" «»"))
+            ]
         result = c.execute(
             f"""select distinct 'systems' as kind,s.data from {visible(user, "systems")} s
             join aliases a on s.id=a.system_id where strpos(lower(a.alias),lower(%s))>0 limit 25""",

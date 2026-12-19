@@ -174,6 +174,7 @@ function Line(p: EdgeProps) {
 }
 const edgeTypes = { line: Line };
 function App() {
+  const [hint, advise] = useState("");
   const [hits, results] = useState<{ kind: string; data: Row }[]>([]);
 
   const [positions, move] = useState<Record<string, { x: number; y: number }>>(
@@ -189,12 +190,19 @@ function App() {
   useEffect(() => {
     let live = true;
     results([]);
+    advise("");
     if (!search.trim()) return;
     const timer = setTimeout(
       () =>
         api("search?" + new URLSearchParams({ q: search.trim() })).then(
           (rows) => {
-            if (live) results(rows);
+            if (live) {
+              results(rows);
+              if (!rows.length) advise("Совпадений в доступных данных нет");
+            }
+          },
+          (e) => {
+            if (live) advise(e.message);
           },
         ),
       160,
@@ -873,6 +881,24 @@ function App() {
         </header>
         {search && (
           <section className="results" onClick={() => q("")}>
+            {hint && <p>{hint}</p>}
+            {hits
+              .filter((x) => x.kind === "impact")
+              .map(({ data: r }, i) => (
+                <Link
+                  key={i}
+                  to={
+                    "/monitoring?" +
+                    new URLSearchParams({ env: r.environment, event: r.event })
+                  }
+                >
+                  {r.status} · {r.label}
+                  <p>
+                    {r.environment} · {r.instance} ·{" "}
+                    {new Date(r.occurred).toLocaleString("ru")}
+                  </p>
+                </Link>
+              ))}
             {hits
               .filter((x) => x.kind === "systems")
               .map((x) => x.data)

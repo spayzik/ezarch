@@ -11,6 +11,7 @@ const names: Record<string, string> = {
   calculate_tco: "План затрат",
   license_review: "Лицензии",
   incident_timeline: "Лента инцидента",
+  service_impact: "Влияние сбоя системы",
   propose_change: "Предложить изменение",
 };
 type Result = {
