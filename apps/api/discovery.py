@@ -143,6 +143,11 @@ def refs(d):
 def sync(c, kind, d):
     require(len(json.dumps(d)) < 500000, "Превышен размер", 413)
     source = kind + "/" + d.get("source", "local")
+    env = d.get("environment") if kind == "routes" else None
+    if kind == "routes":
+        require(env in ("TEST", "PROD", "DEV"), "Укажите окружение", 422)
+        if env != "PROD":
+            source += "/" + env
     when = (
         datetime.fromisoformat(d["observed_at"])
         if "observed_at" in d
@@ -157,11 +162,36 @@ def sync(c, kind, d):
         return 0
     count = 0
     for item in normalize(c, kind, d):
+        fingerprint = digest(
+            [source, item] if env in (None, "PROD") else [source, env, item]
+        )
+        candidate = item.get("alias", {}).get("candidate") or item.get("route", {}).get(
+            "receiver_alias"
+        )
+        if candidate:
+            matched = c.execute(
+                "select system_id from aliases where source=%s and environment=%s and alias=%s",
+                (source, env, candidate),
+            ).fetchone()
+            if (
+                matched
+                and "alias" in item
+                and item["alias"]["possible_system"] == matched["system_id"]
+            ):
+                continue
+            if matched and "route" in item:
+                item["confirmed_receiver"] = matched["system_id"]
         c.execute(
-            "insert into proposals(fingerprint,source,observed,evidence) values(%s,%s,%s,%s) on conflict do nothing",
-            (digest([source, item]), source, when, Jsonb(item)),
+            """insert into proposals(fingerprint,source,observed,evidence,environment)
+                   values(%s,%s,%s,%s,%s) on conflict do nothing""",
+            (fingerprint, source, when, Jsonb(item), env),
         )
         count += c.rowcount
+        if not c.rowcount and env:
+            c.execute(
+                "update proposals set environment=%s where fingerprint=%s and environment is null",
+                (env, fingerprint),
+            )
     return count
 
 
@@ -170,8 +200,14 @@ def register(api, User, DB):
     def queue(user=User, c=DB):
         require(user in ("analyst", "architect"))
         return {
-            "rows": c.execute("select * from proposals order by id").fetchall(),
-            "sources": c.execute("select * from sources").fetchall(),
+            "rows": c.execute("""select p.*,c.status as project_status from proposals p
+                 left join changes c on p.change_id=c.id order by p.id""").fetchall(),
+            "sources": c.execute(
+                "select * from sources where name not like 'directory/%%'"
+            ).fetchall(),
+            "aliases": c.execute(
+                "select source,environment,alias,system_id from aliases order by alias"
+            ).fetchall(),
         }
 
     @api.get("/directory")
@@ -220,6 +256,7 @@ def register(api, User, DB):
         id: int,
         action: str,
         note: str = "",
+        target: str = "",
         master: str = "",
         version: str = "",
         user=User,
@@ -238,7 +275,44 @@ def register(api, User, DB):
         )
         item = row["evidence"]
         change = None
-        if action == "draft" and "survey" in item:
+        if action == "draft" and "confirmed_receiver" in item:
+            require(False, "Привязка уже существует", 409)
+        if action == "draft" and ("alias" in item or "route" in item):
+            alias = item.get("alias", {}).get("candidate") or item.get("route", {}).get(
+                "receiver_alias"
+            )
+            require(
+                isinstance(alias, str)
+                and alias.strip()
+                and len(alias) <= 200
+                and row["environment"]
+                and target,
+                "Укажите получателя и повторите сверку при отсутствии окружения",
+                422,
+            )
+            require(
+                c.execute(
+                    "select 1 from systems where id=%s and data->>'lifecycle' is distinct from 'archived'",
+                    (target,),
+                ).fetchone(),
+                "Выберите активную систему",
+                422,
+            )
+            data = {
+                "external_id": digest([row["source"], row["environment"], alias]),
+                "system_id": target,
+                "alias": alias,
+                "source": row["source"],
+                "environment": row["environment"],
+            }
+            change = draft(
+                c,
+                user,
+                [["aliases", data]],
+                c.execute("select rev from org").fetchone()["rev"],
+            ).get("id")
+            require(change, "Привязка уже существует", 409)
+        elif action == "draft" and "survey" in item:
             d = item["survey"]
             system = {k: d[k] for k in ("name", "purpose", "domain", "external_id")}
             system["owner_group"] = d["owner"]

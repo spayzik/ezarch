@@ -83,8 +83,8 @@ def execute(c, user, tool, q):
     gap = "Нет подтверждённых данных"
     if tool == "search_catalog":
         for r in c.execute(
-            f"select data from {visible(user, 'systems')} where strpos(lower(data::text),lower(%s))>0 limit 10",
-            (q,),
+            f"select data from {visible(user, 'systems')} where strpos(lower(data::text),lower(%s))>0 or id in (select system_id from aliases where strpos(lower(alias),lower(%s))>0) limit 10",
+            (q, q),
         ):
             s = r["data"]
             facts.append(

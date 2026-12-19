@@ -156,6 +156,7 @@ function Line(p: EdgeProps) {
 }
 const edgeTypes = { line: Line };
 function App() {
+  const [hits, results] = useState<{ kind: string; data: Row }[]>([]);
   const [picked, pick] = useState<string[]>([]);
   const [positions, move] = useState<Record<string, { x: number; y: number }>>(
     {},
@@ -167,6 +168,24 @@ function App() {
     [small, toggle] = useState(false);
   const { pathname, search: params } = useLocation(),
     nav = useNavigate();
+  useEffect(() => {
+    let live = true;
+    results([]);
+    if (!search.trim()) return;
+    const timer = setTimeout(
+      () =>
+        api("search?" + new URLSearchParams({ q: search.trim() })).then(
+          (rows) => {
+            if (live) results(rows);
+          },
+        ),
+      160,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [search]);
   const selected = new URLSearchParams(params).get("flow");
   const [route, showRoute] = useState<{
     key: string;
@@ -332,8 +351,6 @@ function App() {
     (f) => f.interaction_id === (id || active?.interaction_id),
   );
   const focus = path.includes(active) ? active : path[0];
-  const matches = (r: Row) =>
-    Object.values(r).join(" ").toLowerCase().includes(search.toLowerCase());
   const info = (f: Row) => (
     <Link
       key={f.external_id}
@@ -792,17 +809,26 @@ function App() {
         </header>
         {search && (
           <section className="results" onClick={() => q("")}>
-            {systems.filter(matches).map((r) => (
-              <Link key={r.external_id} to={"/systems/" + r.external_id}>
-                {r.name}
-              </Link>
-            ))}
-            {flows.filter(matches).map(info)}
-            {fields.filter(matches).map((r) => (
-              <Link key={r.external_id} to={"/data/" + r.external_id}>
-                {r.path} · {r.flow_id}
-              </Link>
-            ))}
+            {hits
+              .filter((x) => x.kind === "systems")
+              .map((x) => x.data)
+              .map((r) => (
+                <Link key={r.external_id} to={"/systems/" + r.external_id}>
+                  {r.name}
+                </Link>
+              ))}
+            {hits
+              .filter((x) => x.kind === "flows")
+              .map((x) => x.data)
+              .map(info)}
+            {hits
+              .filter((x) => x.kind === "fields")
+              .map((x) => x.data)
+              .map((r) => (
+                <Link key={r.external_id} to={"/data/" + r.external_id}>
+                  {r.path} · {r.flow_id}
+                </Link>
+              ))}
           </section>
         )}
         {page === "map" && s.hub && !selected ? (

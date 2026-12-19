@@ -2088,6 +2088,16 @@
           },
           {
             "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Target",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "master",
             "required": false,
             "schema": {

@@ -1,15 +1,22 @@
 import { role } from "./auth";
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "./main";
 type Proposal = {
   id: number;
   status: string;
   source: string;
   observed: string;
+  environment?: string;
+  note?: string;
+  change_id?: number;
   evidence: {
     kind: string;
     title: string;
     fact: string;
+    alias?: { candidate: string; possible_system: string };
+    route?: { receiver_alias?: string };
+    confirmed_receiver?: string;
     survey?: Record<string, string>;
     before?: string[];
     new?: { name: string; type: string; required: boolean };
@@ -17,12 +24,25 @@ type Proposal = {
 };
 export default function Review() {
   const [rows, set] = useState<Proposal[]>([]),
+    [aliases, bindings] = useState<
+      {
+        alias: string;
+        environment: string;
+        source: string;
+        system_id: string;
+      }[]
+    >([]),
+    [sources, loaded] = useState<
+      { name: string; observed: string; synced: string; checkpoint: string }[]
+    >([]),
     [index, select] = useState(0),
     [filter, show] = useState("pending"),
     [kind, choose] = useState("routes");
   function update() {
     api("review").then((data) => {
       set(data.rows);
+      bindings(data.aliases);
+      loaded(data.sources);
       select(0);
     });
   }
@@ -33,6 +53,32 @@ export default function Review() {
   return (
     <>
       <h1>Сверка данных</h1>
+      <details className="versions">
+        <summary>Журнал источников · {sources.length}</summary>
+        {sources.map((x) => (
+          <div key={x.name}>
+            <b>{x.name}</b>
+            <p>
+              Наблюдение · {new Date(x.observed).toLocaleString("ru")} ·
+              Загрузка · {new Date(x.synced).toLocaleString("ru")}
+            </p>
+            <small>Контрольная сумма · {x.checkpoint.slice(0, 12)}</small>
+          </div>
+        ))}
+      </details>
+      {!!aliases.length && (
+        <details className="versions">
+          <summary>Подтверждённые имена · {aliases.length}</summary>
+          {aliases.map((x) => (
+            <Link
+              key={JSON.stringify(x)}
+              to={"/systems/" + encodeURIComponent(x.system_id)}
+            >
+              {x.alias} → {x.system_id} · {x.source} · {x.environment}
+            </Link>
+          ))}
+        </details>
+      )}
       {role !== "architect" && (
         <div className="row">
           <select value={kind} onChange={(x) => choose(x.target.value)}>
@@ -95,6 +141,7 @@ export default function Review() {
         sent: "На согласовании",
         draft: "Проекты",
         reject: "Отклонены",
+        published: "Опубликованы",
       }).map(([v, t]) => (
         <button
           key={v}
@@ -127,6 +174,15 @@ export default function Review() {
             <p>
               {e.fact} · {r.source} · {r.observed}
             </p>
+            {r.note && <p>Комментарий · {r.note}</p>}
+            {r.change_id && (
+              <Link to={"/changes/" + r.change_id}>Проект № {r.change_id}</Link>
+            )}
+            {e.confirmed_receiver && (
+              <Link to={"/systems/" + encodeURIComponent(e.confirmed_receiver)}>
+                Подтверждённый получатель · {e.confirmed_receiver}
+              </Link>
+            )}
             {e.new && (
               <div className="tabs">
                 <div>
@@ -189,6 +245,27 @@ export default function Review() {
                     <button value="draft">Создать проект версии</button>
                   </>
                 )}
+                {(e.alias || e.route?.receiver_alias) &&
+                  !e.confirmed_receiver && (
+                    <>
+                      <p>
+                        Подтвердите, какой системе соответствует имя «
+                        {e.alias?.candidate || e.route?.receiver_alias}» в{" "}
+                        {r.environment}. Проект закрепит имя, но не создаст
+                        поток.
+                      </p>
+                      <label>
+                        Код существующей системы
+                        <input
+                          name="target"
+                          placeholder={
+                            e.alias?.possible_system || "Введите код"
+                          }
+                        />
+                      </label>
+                      <button value="draft">Предложить привязку</button>
+                    </>
+                  )}
                 {e.survey && (
                   <button value="draft">Создать проект карточки</button>
                 )}

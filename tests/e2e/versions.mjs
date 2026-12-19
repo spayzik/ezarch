@@ -47,6 +47,19 @@ try {
   await page.goto(base + "integrations/INT-142?flow=F-A4");
   await click("История контракта · v2.1");
   await page.getByText("Удалено", { exact: true }).waitFor();
+  await page.goto(base + "review");
+  await click("CRM продаж");
+  await page.fill("[name=target]", "CRM");
+  await click("Предложить привязку");
+  await approve();
+  await page.goto(base + "map");
+  await page.getByPlaceholder(/Поиск/).fill("CRM-Sales");
+  await page
+    .locator(".results")
+    .getByRole("link", { name: "CRM", exact: true })
+    .click();
+  await page.getByText("CRM-Sales · PROD", { exact: true }).waitFor();
+  await page.screenshot({ path: "docs/alias.png" });
   console.log("Публикация 2.2 и восстановление 2.1 прошли");
 } finally {
   await browser.close();

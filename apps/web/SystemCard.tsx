@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "./main";
 type Row = Record<string, string>;
 type Card = {
+  aliases: { alias: string; environment: string }[];
   uid: string;
   data: Row;
   base: number;
@@ -61,6 +62,16 @@ export default function SystemCard({
       </p>
       <div className="split">
         <div>
+          {!!card.aliases.length && (
+            <>
+              <h3>Другие имена</h3>
+              {card.aliases.map((x, i) => (
+                <p key={i}>
+                  {x.alias} · {x.environment}
+                </p>
+              ))}
+            </>
+          )}
           {Object.entries(labels).map(([k, v]) => (
             <p key={k}>
               {v}

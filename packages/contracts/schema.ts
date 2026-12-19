@@ -2047,6 +2047,7 @@ export interface operations {
             query: {
                 action: string;
                 note?: string;
+                target?: string;
                 master?: string;
                 version?: string;
             };

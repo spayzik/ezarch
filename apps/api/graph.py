@@ -12,7 +12,11 @@ def register(api, User, DB):
 
     @api.get("/search")
     def search(q: str, user=User, c=DB):
-        result = []
+        result = c.execute(
+            f"""select distinct 'systems' as kind,s.data from {visible(user, "systems")} s
+            join aliases a on s.id=a.system_id where strpos(lower(a.alias),lower(%s))>0 limit 25""",
+            (q,),
+        ).fetchall()
         for k in columns:
             if k in ("fields", "mapping") and user not in field_roles:
                 continue
@@ -22,7 +26,7 @@ def register(api, User, DB):
                     (k, q),
                 ).fetchall()
             )
-        return result
+        return list({(r["kind"], r["data"]["external_id"]): r for r in result}.values())
 
     @api.get("/audit")
     def history(user=User, c=DB):

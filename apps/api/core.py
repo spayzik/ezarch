@@ -14,6 +14,7 @@ columns = {
     "fields": "external_id flow_id contract_version path type required nullable master_id",
     "mapping": "external_id source_field target_field rule",
 }
+tables = {**columns, "aliases": "external_id system_id source environment alias"}
 roles = [
     "reader",
     "analyst",
@@ -123,12 +124,11 @@ def parse(files, delimiter=",", profile=None):
 
 
 def validate(c, items):
-    ids = {k: set() for k in columns}
+    ids = {k: set() for k in tables}
     diff = []
     for k, d in items:
         require(
-            k in columns
-            and all(d.get(a) for a in columns[k].split() if a != "reply_to"),
+            k in tables and all(d.get(a) for a in tables[k].split() if a != "reply_to"),
             "Заполните обязательные поля",
             422,
         )
@@ -136,6 +136,26 @@ def validate(c, items):
         require(i not in ids[k], "Повтор кода " + i, 422)
         ids[k].add(i)
         old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
+        if k == "aliases":
+            require(
+                not old or old["data"] == d,
+                "Алиас уже закреплён за другой системой",
+                409,
+            )
+            require(
+                not c.execute(
+                    "select 1 from systems where id=%s and id<>%s",
+                    (d["alias"], d["system_id"]),
+                ).fetchone(),
+                "Совпадает с кодом другой системы",
+                409,
+            )
+        if k == "systems" and not old:
+            require(
+                not c.execute("select 1 from aliases where alias=%s", (i,)).fetchone(),
+                "Код уже используется как алиас",
+                409,
+            )
         if old and k == "systems":
             # Imports own only their declared columns, never lifecycle or manual metadata.
             for key, value in old["data"].items():
@@ -153,6 +173,7 @@ def validate(c, items):
             diff.append([k, d])
     for k, d in items:
         for key, table in {
+            "system_id": "systems",
             "sender": "systems",
             "receiver": "systems",
             "master_id": "systems",
@@ -260,7 +281,7 @@ def advance(c, user, id, action):
                     (row["removed_fields"],),
                 ).fetchall()
             )
-        for k in columns:
+        for k in tables:
             for t, d in row["body"]:
                 if k == t:
                     c.execute(
@@ -278,5 +299,10 @@ def advance(c, user, id, action):
     else:
         raise HTTPException(404)
     c.execute("update changes set status=%s,votes=%s where id=%s", (status, votes, id))
+    if status in ("published", "rejected"):
+        c.execute(
+            "update proposals set status=%s where change_id=%s",
+            ("published" if status == "published" else "reject", id),
+        )
     event(c, user, action, id)
     return {"status": status}

@@ -47,6 +47,10 @@ def register(api, User, DB):
             ).fetchall()
         return {
             **record,
+            "aliases": c.execute(
+                "select alias,environment from aliases where system_id=%s order by alias",
+                (code,),
+            ).fetchall(),
             "base": org["rev"],
             "flows": [x["data"] for x in links],
             "total": links[0]["total"] if links else 0,
