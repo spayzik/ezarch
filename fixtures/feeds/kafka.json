@@ -1,0 +1,30 @@
+{
+  "kind": "KafkaTopicList",
+  "metadata": {
+    "next": null
+  },
+  "data": [
+    {
+      "kind": "KafkaTopic",
+      "cluster_id": "cluster",
+      "topic_name": "products",
+      "topic_id": "demo-1",
+      "partitions_count": 3,
+      "producers": [
+        "ERP"
+      ],
+      "consumers": [
+        "CPQ"
+      ]
+    },
+    {
+      "kind": "KafkaTopic",
+      "cluster_id": "cluster",
+      "topic_name": "payments",
+      "partitions_count": 3,
+      "producers": [
+        "ERP"
+      ]
+    }
+  ]
+}

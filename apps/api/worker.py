@@ -74,6 +74,8 @@ def finish(j, status, result, delay=0):
 def complete(c, j, status, result, delay=0):
     if j["kind"] == "poll" and j["payload"].get("check"):
         result = {**(result or {}), "check": True}
+    if j["kind"] == "poll" and j["payload"].get("preview"):
+        result = {**(result or {}), "preview_only": True}
     c.execute(
         """update jobs set
            payload=case when %s then payload else '{}'::jsonb end,

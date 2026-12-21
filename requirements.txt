@@ -49,6 +49,8 @@ itsdangerous==2.2.0
     # via -r requirements.in
 joserfc==1.8.0
     # via authlib
+ldap3==2.9.1
+    # via -r requirements.in
 mako==1.4.3
     # via alembic
 markupsafe==3.0.4
@@ -65,6 +67,8 @@ psycopg==3.3.10
     # via -r requirements.in
 psycopg-binary==3.3.10
     # via psycopg
+pyasn1==0.6.5
+    # via ldap3
 pycparser==3.12
     # via cffi
 pydantic==2.14.4

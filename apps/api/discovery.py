@@ -2,7 +2,6 @@ import json
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal
-from uuid import UUID
 
 import yaml
 from fastapi import Body, HTTPException
@@ -17,6 +16,7 @@ def digest(d):
 SURVEY_KEYS = ("name", "owner", "purpose", "domain", "source", "peer", "external_id")
 ROUTE_KEYS = (
     "flow",
+    "version",
     "sender",
     "receiver",
     "receiver_alias",
@@ -40,6 +40,14 @@ def route_evidence(raw):
     record = project_record(raw, ROUTE_KEYS)
     if "path" in record:
         record["path"] = record["path"].partition("?")[0]
+    if "request" in raw:
+        request = raw["request"]
+        require(isinstance(request, dict), "Проверьте запрос", 422)
+        fields = request.get("schema", [])
+        require(isinstance(fields, list), "Проверьте схему запроса", 422)
+        record["request"] = {
+            "schema": [project_record(x, ("name", "type")) for x in fields]
+        }
     if (
         "response" in raw
         and isinstance(raw["response"], dict)
@@ -142,31 +150,18 @@ def normalize(c, kind, d, source):
             "survey": survey,
         }
     elif kind == "directory":
-        require(
-            isinstance(d["source"], str)
-            and d["source"].strip()
-            and d.get("observed_at")
-            and isinstance(d["users"], list),
-            "Укажите каталог, дату наблюдения и пользователей",
-            422,
-        )
-        seen = set()
-        for u in d["users"]:
-            guid = UUID(u["objectGUID"])
-            require(
-                guid not in seen
-                and type(u["enabled"]) is bool
-                and isinstance(u["account"], str)
-                and u["account"].strip(),
-                "Дублирующийся GUID или неверная запись",
-                422,
-            )
-            seen.add(guid)
-            c.execute(
-                "insert into directory values(%s,%s,%s,%s) on conflict(directory,guid) do update set account=excluded.account,enabled=excluded.enabled",
-                (d["source"], guid, u["account"], u["enabled"]),
-            )
+        from .directory_feed import apply
+
+        apply(c, d)
+    elif kind in ("kubernetes", "github", "gitlab", "kafka", "gateway", "1c", "excel"):
+        yield from d["evidence"]
     elif kind == "openapi":
+        # Older manual exports were allowed to omit info and responses.
+        if (d.get("openapi") or d.get("swagger")) and "info" in d:
+            from .feed_formats import specification
+
+            yield from specification(d)
+            return
         require(
             '"$ref"' not in json.dumps(d) or all(v.startswith("#/") for v in refs(d)),
             "Внешние ссылки запрещены",
@@ -349,11 +344,7 @@ def sync(c, kind, d, *, reject_older=False):
         422,
     )
     source = kind + "/" + name
-    env = (
-        d.get("environment")
-        if kind in ("routes", "calls", "survey", "openapi")
-        else None
-    )
+    env = d.get("environment") if kind != "assistant" else None
     if kind in ("routes", "calls") or env is not None:
         require(env in ("TEST", "PROD", "DEV"), "Укажите окружение", 422)
         if env != "PROD":
@@ -451,7 +442,10 @@ def review_rows(c):
             }
     if surveys:
         published = {
-            r["id"]: r["data"]
+            r["id"]: {
+                "external_id": r["id"],
+                "owner_group": r["data"].get("owner_group"),
+            }
             for r in c.execute(
                 "select id,data from systems where id=any(%s)", (list(surveys),)
             )
@@ -469,7 +463,7 @@ def review_rows(c):
             ]
             owners = {x["owner"] for x in claims}
             conflicting_claims = len(owners) > 1
-            if current:
+            if current and current["owner_group"]:
                 owners.add(current["owner_group"])
             for row in group:
                 row.update(
@@ -544,14 +538,12 @@ def register(api, User, DB):
     @api.get("/directory")
     def directory_status(user=User, c=DB):
         require(user == "security")
-        return c.execute("""select d.directory,s.synced,s.observed,count(*) as accounts,
-         count(*) filter(where not d.enabled) as disabled,count(p.id) as linked
-         from directory d left join principals p on p.directory_name=d.directory and p.object_guid=d.guid
-         left join sources s on s.name='directory/'||d.directory group by d.directory,s.synced,s.observed
-         order by d.directory""").fetchall()
+        from .directory_feed import list_directories
+
+        return list_directories(c)
 
     @api.post("/sources/{kind}")
-    def ingest(kind: str, data: dict, user=User, c=DB):
+    def ingest(kind: str, data: dict, preview: bool = False, user=User, c=DB):
         require(user == ("security" if kind == "directory" else "analyst"))
         require(kind in ("directory", "openapi", "routes", "survey"))
         if kind == "survey":
@@ -584,6 +576,14 @@ def register(api, User, DB):
             except (yaml.YAMLError, RecursionError) as e:
                 raise HTTPException(422, "Проверьте YAML") from e
         try:
+            if kind == "directory":
+                from .directory_feed import apply
+                from .directory_feed import normalize as parse_directory
+
+                data = parse_directory(data)
+                if preview:
+                    return apply(c, data, preview=True)
+            require(not preview, "Используйте предпросмотр файлового источника", 422)
             return sync(c, kind, data)
         except (TypeError, KeyError, ValueError, AttributeError, RecursionError) as e:
             raise HTTPException(422, "Проверьте структуру выгрузки") from e

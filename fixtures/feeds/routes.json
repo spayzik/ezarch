@@ -1,0 +1,34 @@
+{
+  "complete": true,
+  "environment": "PROD",
+  "observed_at": "2026-03-16T00:00:00Z",
+  "source": "esb",
+  "routes": [
+    {
+      "flow": "F-A4",
+      "version": "2.2",
+      "sender": "ESB",
+      "receiver": "CPQ",
+      "method": "POST",
+      "path": "/prices",
+      "request": {
+        "schema": [
+          {
+            "name": "quantity",
+            "type": "Integer"
+          }
+        ]
+      },
+      "response": {
+        "schema": [
+          {
+            "name": "validUntil",
+            "type": "Date",
+            "required": false,
+            "nullable": true
+          }
+        ]
+      }
+    }
+  ]
+}

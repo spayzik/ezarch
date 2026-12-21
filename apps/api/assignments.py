@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import event, require, roles, who
+from .directory_feed import candidates
 
 
 class Person(BaseModel):
@@ -64,6 +65,7 @@ def register(api, User, DB):
         require(user in roles[1:5])
         return {
             "active": current(c, interaction),
+            "suggestions": candidates(c, interaction) if user == "architect" else [],
             "available": c.execute(
                 "select * from active_people order by display_name limit 500"
             ).fetchall()

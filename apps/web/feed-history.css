@@ -1,0 +1,61 @@
+.feedPanel,
+.feedPanel fieldset,
+.feedPanel input,
+.feedPanel select {
+  min-width: 0;
+  max-width: 100%;
+}
+.feedPanel fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.feedPanel .toolbar {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 12px;
+}
+.feedPanel button[aria-pressed="true"],
+.feedPanel button[aria-expanded="true"] {
+  background: var(--tint);
+  color: var(--blue);
+}
+.feedPanel form {
+  margin-block: 12px;
+}
+.feedPanel p,
+.feedPanel button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.feedPanel section > div:not(.toolbar) {
+  border-block-start: 1px solid var(--line);
+  padding-block: 8px;
+}
+.feedPanel .sourceSnapshot pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.feedPanel .sourceSnapshot p {
+  margin-block: 8px;
+}
+.feedPanel fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.feedPanel fieldset label {
+  margin: 0;
+}
+.feedPanel fieldset button {
+  justify-self: start;
+}
+.feedPanel .sourceSnapshot small {
+  display: block;
+  line-height: 1.5;
+}
+.feedPanel p > strong {
+  color: #854309;
+  background: #fff3dc;
+}

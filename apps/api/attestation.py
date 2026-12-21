@@ -49,8 +49,22 @@ def register(api, User, DB):
             )
         else:
             require(
-                rule.target.startswith(("calls/", "routes/", "openapi/")),
-                "Укажите источник calls/, routes/ или openapi/",
+                rule.target.startswith(
+                    (
+                        "calls/",
+                        "routes/",
+                        "openapi/",
+                        "survey/",
+                        "kafka/",
+                        "kubernetes/",
+                        "gateway/",
+                        "github/",
+                        "gitlab/",
+                        "1c/",
+                        "excel/",
+                    )
+                ),
+                "Выберите доступный технический источник",
                 422,
             )
         c.execute(

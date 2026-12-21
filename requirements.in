@@ -11,3 +11,4 @@ openpyxl
 defusedxml
 authlib
 itsdangerous
+ldap3==2.9.1

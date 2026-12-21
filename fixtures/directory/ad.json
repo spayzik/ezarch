@@ -1,0 +1,20 @@
+{
+  "source": "synthetic-ad",
+  "environment": "TEST",
+  "observed_at": "2026-01-21T11:00:00Z",
+  "complete": true,
+  "users": [
+    {"objectGUID": "10000000-0000-4000-8000-000000000001", "sAMAccountName": "demo-lead", "userAccountControl": 512},
+    {"objectGUID": "10000000-0000-4000-8000-000000000002", "sAMAccountName": "demo-deputy", "userAccountControl": 512},
+    {"objectGUID": "10000000-0000-4000-8000-000000000003", "sAMAccountName": "demo-disabled", "userAccountControl": 514}
+  ],
+  "groups": [
+    {
+      "objectGUID": "20000000-0000-4000-8000-000000000002",
+      "name": "integration",
+      "members": ["10000000-0000-4000-8000-000000000001","10000000-0000-4000-8000-000000000002","10000000-0000-4000-8000-000000000003"],
+      "lead": "10000000-0000-4000-8000-000000000001",
+      "deputy": "10000000-0000-4000-8000-000000000002"
+    }
+  ]
+}

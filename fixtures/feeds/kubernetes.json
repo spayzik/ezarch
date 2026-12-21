@@ -1,0 +1,49 @@
+{
+  "kind": "List",
+  "apiVersion": "v1",
+  "metadata": {
+    "resourceVersion": "203"
+  },
+  "items": [
+    {
+      "kind": "Service",
+      "apiVersion": "v1",
+      "metadata": {
+        "uid": "svc-1",
+        "name": "orders",
+        "labels": {
+          "environment": "PROD"
+        },
+        "namespace": "sales",
+        "resourceVersion": "201"
+      },
+      "spec": {
+        "ports": [
+          {
+            "port": 443
+          }
+        ],
+        "selector": {
+          "app": "orders"
+        }
+      }
+    },
+    {
+      "kind": "Pod",
+      "apiVersion": "v1",
+      "metadata": {
+        "uid": "pod-1",
+        "resourceVersion": "202",
+        "namespace": "sales",
+        "name": "orders-1",
+        "labels": {
+          "environment": "PROD",
+          "app": "orders"
+        }
+      },
+      "spec": {
+        "nodeName": "node-01"
+      }
+    }
+  ]
+}
