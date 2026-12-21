@@ -4,6 +4,7 @@ import json
 from collections import Counter, defaultdict, deque
 from hashlib import sha256
 
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from .core import Jsonb, columns, require, roles, who
@@ -14,10 +15,12 @@ class Settings(BaseModel):
     namespace: str = Field(default="demo-register", pattern=r"^[a-zA-Z0-9._-]{1,80}$")
     profile: dict[str, dict[str, str]] = Field(default_factory=dict)
     delimiter: str = ","
+    sheets: dict[str, str] = Field(default_factory=dict, max_length=64)
 
 
 class Files(Settings):
-    files: dict[str, str]
+    files: dict[str, str] = Field(max_length=32)
+    owners: dict[str, str] = Field(default_factory=dict, max_length=5000)
 
 
 def digest(data):
@@ -26,82 +29,134 @@ def digest(data):
     ).hexdigest()
 
 
-def extract(files, delimiter=",", profile=None, namespace="demo-register"):
+def tables(files, delimiter):
     require(delimiter in (",", ";", "\t"), "Неизвестный разделитель", 422)
+    require(sum(map(len, files.values())) <= 1000000, "Слишком большой файл", 413)
+    for path, raw in sorted(files.items()):
+        require(
+            0 < len(path) <= 230
+            and not any(x in path for x in ("/", "\\", "\x00"))
+            and "\x00" not in raw,
+            "Проверьте имя файла и кодировку",
+            422,
+        )
+        try:
+            if path.lower().endswith(".xlsx"):
+                for name, value in spreadsheet(raw, None, delimiter):
+                    title = name.removesuffix(".csv")
+                    yield path + " / " + title, title, value
+            else:
+                yield path, path[:-4] if path.lower().endswith(".csv") else path, raw
+        except HTTPException as error:
+            raise HTTPException(
+                error.status_code, f"{path} · {error.detail}"
+            ) from error
+
+
+def sensitive(name):
+    return (
+        name.strip()
+        .casefold()
+        .startswith(
+            (
+                "plan_rub",
+                "actual_rub",
+                "cost_",
+                "price_rub",
+                "authorization",
+                "password",
+                "secret",
+                "token",
+                "payload",
+            )
+        )
+    )
+
+
+def extract(
+    files,
+    delimiter=",",
+    profile=None,
+    namespace="demo-register",
+    sheets=None,
+    owners=None,
+):
     result = []
     ignored = set()
     seen = set()
-    for path, raw in sorted(files.items()):
-        for name, value in (
-            spreadsheet(raw, columns, delimiter)
-            if path.lower().endswith(".xlsx")
-            else [(path, raw)]
-        ):
-            kind = name.removesuffix(".csv")
-            require(
-                kind in columns and kind not in seen,
-                "Проверьте имя файла и повторяющиеся таблицы",
-                422,
-            )
-            seen.add(kind)
-            reader = csv.DictReader(
-                io.StringIO(value.lstrip("\ufeff")), delimiter=delimiter, strict=True
-            )
-            keys = columns[kind].split()
-            aliases = (profile or {}).get(kind, {})
-            names = [aliases.get(key, key) for key in keys]
-            headers = reader.fieldnames or []
-            require(
-                len(set(headers)) == len(headers) and len(set(names)) == len(names),
-                "Повтор заголовка или сопоставления",
-                422,
-            )
-            protected = {
-                x
-                for x in headers
-                if x.lower().startswith(
-                    ("plan_rub", "actual_rub", "cost_", "price_rub")
-                )
+    for path, default, value in tables(files, delimiter):
+        kind = (sheets or {}).get(path, default)
+        if kind == "ignore":
+            continue
+        require(
+            kind in columns and kind not in seen,
+            f"{path} · строка 1 · Сопоставьте лист с одной свободной таблицей",
+            422,
+        )
+        seen.add(kind)
+        reader = csv.DictReader(
+            io.StringIO(value.lstrip("\ufeff")), delimiter=delimiter, strict=True
+        )
+        keys = columns[kind].split()
+        aliases = (profile or {}).get(kind, {})
+        names = [aliases.get(key, key) for key in keys]
+        headers = reader.fieldnames or []
+        require(
+            len(set(headers)) == len(headers)
+            and len(set(filter(None, names))) == sum(bool(h) for h in names),
+            f"{path} · строка 1 · Повтор заголовка или сопоставления",
+            422,
+        )
+        protected = {x for x in headers if sensitive(x)}
+        ignored.update(set(headers) - set(names) | protected)
+        for raw_row in reader:
+            require(len(result) < 5000, "Не более 5000 строк", 422)
+            data = {
+                key: (raw_row.get(h) or "").strip() if h and h not in protected else ""
+                for key, h in zip(keys, names)
             }
-            ignored.update(set(headers) - set(names) | protected)
-            for raw_row in reader:
-                require(len(result) < 5000, "Не более 5000 строк", 422)
-                data = {
-                    key: (raw_row.get(h) or "").strip() if h not in protected else ""
-                    for key, h in zip(keys, names)
-                }
-                missing = [k for k in keys if k != "reply_to" and not data[k]]
-                error = "Нет значения · " + ", ".join(missing) if missing else ""
-                if None in raw_row:
-                    error = "Лишние значения в строке"
-                if not data["external_id"]:
-                    error = "Нет внешнего ID. Согласуйте устойчивый ключ и сопоставьте колонку."
-                if (
-                    kind == "fields"
-                    and not missing
-                    and any(
-                        data[k] not in ("true", "false")
-                        for k in ("required", "nullable")
-                    )
-                ):
-                    error = "Для required и nullable укажите true или false"
-                if (
-                    kind == "flows"
-                    and not missing
-                    and data["role"]
-                    not in ("request", "response", "event", "ack", "error")
-                ):
-                    error = "Неизвестная роль потока"
-                result.append(
-                    {
-                        "kind": kind,
-                        "data": data,
-                        "file": path if path == name else path + " / " + kind,
-                        "line": reader.line_num,
-                        "error": error,
-                        "checksum": digest(data),
-                    }
+            if not data.get("owner_group") and kind in ("systems", "flows"):
+                owner = (owners or {}).get(kind + ":" + data["external_id"], "").strip()
+                require(
+                    len(owner) <= 128 and "\x00" not in owner,
+                    "Проверьте длину команды",
+                    422,
                 )
+                if owner:
+                    data["owner_group"] = owner
+            missing = [k for k in keys if k != "reply_to" and not data[k]]
+            error = "Нет значения · " + ", ".join(missing) if missing else ""
+            if None in raw_row:
+                error = "Лишние значения в строке"
+            if not data["external_id"]:
+                error = (
+                    "Нет внешнего ID. Согласуйте устойчивый ключ и сопоставьте колонку."
+                )
+            if (
+                kind == "fields"
+                and not missing
+                and any(
+                    data[k] not in ("true", "false") for k in ("required", "nullable")
+                )
+            ):
+                error = "Для required и nullable укажите true или false"
+            if (
+                kind == "flows"
+                and not missing
+                and data["role"] not in ("request", "response", "event", "ack", "error")
+            ):
+                error = "Неизвестная роль потока"
+            result.append(
+                {
+                    "kind": kind,
+                    "data": data,
+                    "file": path,
+                    "line": reader.line_num,
+                    "error": error,
+                    "checksum": digest(data),
+                }
+            )
+    require(seen or not files, "Выберите лист для загрузки", 422)
     result.sort(key=lambda row: tuple(columns).index(row["kind"]))
     counts = Counter((r["kind"], r["data"]["external_id"]) for r in result)
     for r in result:
@@ -152,6 +207,21 @@ def preview(c, parsed):
                     )
                 }
             )
+    names = defaultdict(set)
+    for r in candidates:
+        if r["kind"] == "systems" and r["data"].get("name"):
+            names[r["data"]["name"].strip().lower()].add(r["data"]["external_id"])
+    if names:
+        for record in c.execute(
+            "select id,lower(trim(data->>'name')) label from systems where lower(trim(data->>'name'))=any(%s)",
+            (list(names),),
+        ):
+            names[record["label"]].add(record["id"])
+    duplicates = [
+        {"name": name, "ids": sorted(ids)}
+        for name, ids in names.items()
+        if len(ids) > 1
+    ]
     for r in candidates:
         d = r["data"]
         key = r["kind"], d["external_id"]
@@ -163,6 +233,17 @@ def preview(c, parsed):
             {k: old.get(k) for k, v in d.items() if old.get(k) != v} if old else None
         )
         r["replayed"] = bool(link and link["checksum"] == r["checksum"])
+        if old and r["previous"] and not r["replayed"]:
+            # An import cannot silently take ownership of manual changes since
+            # its last publication. Other sources need a separate decision.
+            if link and digest({k: old.get(k, "") for k in d}) != link["checksum"]:
+                r["error"] = (
+                    "Опубликованы ручные правки. Сравните с карточкой и оформите отдельный проект."
+                )
+            elif not link:
+                r["error"] = (
+                    "Запись создана вручную. Сравните с карточкой и оформите отдельный проект."
+                )
     for r in candidates:
         d = r["data"]
         if r["kind"] == "flows" and not r["error"]:
@@ -206,6 +287,34 @@ def preview(c, parsed):
         "base": org["rev"],
         "namespace": source,
         "ignored": parsed["ignored"],
+        "duplicates": duplicates,
+        "unassigned": [
+            {
+                "kind": r["kind"],
+                "id": r["data"]["external_id"],
+                "file": r["file"],
+                "line": r["line"],
+            }
+            for r in candidates
+            if r["kind"] in ("systems", "flows")
+            and not r["data"]["owner_group"]
+            and r["data"]["external_id"]
+        ],
+        "preview_flows": [
+            {
+                key: r["data"][key]
+                for key in (
+                    "external_id",
+                    "environment",
+                    "local_code",
+                    "sender",
+                    "receiver",
+                    "owner_group",
+                )
+            }
+            for r in candidates
+            if r["kind"] == "flows" and not r["error"]
+        ],
         "items": [[r["kind"], r["data"]] for r in valid],
         "evidence": [
             {k: r[k] for k in ("file", "line", "checksum", "previous")} for r in valid
@@ -251,6 +360,59 @@ def publish(c, change, revision):
 
 
 def register(api, User, DB):
+    @api.post("/imports/layout")
+    def layout(body: Files, user=User):
+        require(user == "analyst")
+        output = []
+        for path, default, value in tables(body.files, body.delimiter):
+            try:
+                headers = next(
+                    csv.reader(
+                        io.StringIO(value.lstrip("\ufeff")),
+                        delimiter=body.delimiter,
+                        strict=True,
+                    ),
+                    [],
+                )
+            except csv.Error as e:
+                raise HTTPException(
+                    422, f"{path} · строка 1 · Проверьте разделитель и заголовки"
+                ) from e
+            require(
+                0 < len(headers) <= 64
+                and all(len(h) <= 255 and "\x00" not in h for h in headers),
+                f"{path} · строка 1 · Нужно от 1 до 64 заголовков",
+                422,
+            )
+            output.append(
+                {
+                    "sheet": path,
+                    "kind": default if default in columns else "",
+                    "headers": [h for h in headers if not sensitive(h)],
+                }
+            )
+        return output
+
+    @api.put("/imports/{id}/selection")
+    def selection(id: int, selected: list[int], user=User, c=DB):
+        require(user == "analyst")
+        row = c.execute(
+            "select result from jobs where id=%s and actor=%s and kind='import' and status='done' for update",
+            (id, who(user)),
+        ).fetchone()
+        require(row, "Загрузка недоступна", 404)
+        require(
+            len(selected) == len(set(selected))
+            and all(0 <= i < len(row["result"]["items"]) for i in selected),
+            "Проверьте строки",
+            422,
+        )
+        c.execute(
+            "update jobs set result=jsonb_set(result,'{selection}',%s) where id=%s",
+            (Jsonb(selected), id),
+        )
+        return {"saved": len(selected)}
+
     @api.get("/import-profiles")
     def profiles(user=User, c=DB):
         require(user == "analyst")

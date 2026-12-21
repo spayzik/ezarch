@@ -37,6 +37,54 @@ def endpoint(item):
     return route.get("sender", ""), route.get("receiver_alias", "")
 
 
+def verify_observation(c, row):
+    # sync() locks the same source while storing its samples. A poll can
+    # precede this decision or follow it, never change the endpoints mid-check.
+    c.execute("select 1 from sources where name=%s for share", (row["source"],))
+    samples = c.execute(
+        """select distinct sender,receiver from call_samples
+       where (source,environment,external_id,observed) in (
+         select source,environment,external_id,max(observed) from call_samples
+         where source=%s and environment=%s and external_id=%s group by 1,2,3) limit 2""",
+        (row["source"], row["environment"], row["evidence"]["title"]),
+    ).fetchall()
+    require(len(samples) == 1, "Нет однозначного актуального наблюдения", 409)
+    for side, end in zip(
+        ("sender", "receiver"), row["evidence"]["participants"], strict=True
+    ):
+        observed = samples[0][side]
+        valid = (
+            observed == end["id"]
+            if end["reason"] == "ID"
+            else c.execute(
+                """select 1 from aliases
+          where source=%s and environment=%s and alias=%s and system_id=%s""",
+                (row["source"], row["environment"], observed, end["id"]),
+            ).fetchone()
+        )
+        require(valid, "Стороны вызова изменились. Повторите опрос и согласование", 409)
+
+
+def verify_publication(c, change):
+    row = c.execute(
+        """select p.source,p.environment,p.evidence from proposals p
+        join peer_reviews r on p.id=r.proposal where p.change_id=%s and p.evidence ? 'participants'
+        and r.decision='confirm'""",
+        (change["id"],),
+    ).fetchone()
+    if not row:
+        return
+    verify_observation(c, row)
+    for kind, flow in change["body"]:
+        if kind == "flows":
+            require(
+                (flow["sender"], flow["receiver"]) == endpoint(row["evidence"])
+                and flow["environment"] == row["environment"],
+                "Стороны не соответствуют подтверждённому наблюдению",
+                409,
+            )
+
+
 def register(api, User, DB):
     @api.get("/peer-reviews")
     def list_requests(user=User, c=DB):
@@ -89,7 +137,7 @@ def register(api, User, DB):
         require(user == "analyst")
         rev = c.execute("select rev from org for update").fetchone()["rev"]
         row = c.execute(
-            """select p.evidence,p.environment from proposals p
+            """select p.evidence,p.environment,p.source from proposals p
            join peer_reviews r on p.id=r.proposal where p.id=%s and r.decision='confirm'
            and p.status in ('sent','pending') for update of p""",
             (id,),
@@ -102,6 +150,7 @@ def register(api, User, DB):
             409,
         )
         sender, receiver = endpoint(row["evidence"])
+        verify_observation(c, row)
         require(
             not c.execute(
                 """select 1 from flows where id=%s or (data->>'interaction_id'=%s and
