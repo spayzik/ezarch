@@ -43,7 +43,10 @@ function read(scope: object, key: string): Entry {
 type Props = {
   draft: string;
   closeOnSuccess?: boolean;
-  children: ReactNode;
+  children:
+    | ReactNode
+    | ((fill: (selection: Record<string, string>) => void) => ReactNode);
+  onSaved?: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => Promise<unknown>;
   onReset?: () => void;
   onRestore?: (fields: Map<string, string | boolean>) => void;
@@ -57,6 +60,7 @@ function ScopedForm({
   children,
   onSubmit,
   onReset,
+  onSaved,
   onRestore,
   closeOnSuccess = false,
 }: Props) {
@@ -77,6 +81,15 @@ function ScopedForm({
     state.version++;
     state.listeners.forEach((fn) => fn());
   }
+  function fill(selection: Record<string, string>) {
+    if (state.pending) return;
+    for (const [key, value] of Object.entries(selection)) {
+      const field = form.current?.elements.namedItem(key);
+      if (field instanceof HTMLSelectElement) state.values.set(key, value);
+    }
+    state.error = "";
+    change();
+  }
   function reset() {
     state.values.clear();
     state.error = "";
@@ -90,6 +103,7 @@ function ScopedForm({
       completed.current = state.success;
       form.current?.reset();
       if (closeOnSuccess) form.current?.closest("dialog")?.close();
+      onSaved?.();
     }
     if (!state.values.size) return;
     onRestore?.(state.values);
@@ -156,7 +170,7 @@ function ScopedForm({
       }}
     >
       <fieldset style={{ display: "contents" }} disabled={state.pending}>
-        {children}
+        {typeof children === "function" ? children(fill) : children}
         {state.values.size > 0 && (
           <button type="button" onClick={reset}>
             Очистить черновик

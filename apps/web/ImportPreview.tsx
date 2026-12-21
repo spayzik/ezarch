@@ -115,6 +115,7 @@ export function Columns({
                 <label key={key}>
                   {labels[key] || key}
                   <select
+                    aria-label={labels[key] || key}
                     value={item.headers.includes(selected) ? selected : ""}
                     onChange={(e) => {
                       const values = { ...profile[kind] };
@@ -203,6 +204,7 @@ function PreviewGraph({ flows }: { flows: Row[] }) {
       <label>
         Окружение
         <select
+          aria-label="Окружение"
           value={env}
           onChange={(e) => {
             select(e.target.value);

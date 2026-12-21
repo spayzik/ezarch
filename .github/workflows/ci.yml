@@ -72,6 +72,8 @@ jobs:
       - run: node tests/e2e/lookup.mjs
       - run: node tests/e2e/responsive.mjs
       - run: node tests/e2e/onboarding.mjs
+      - run: node tests/e2e/inventory-wizard.mjs
+      - run: node tests/e2e/editable-forms.mjs
       - run: node tests/e2e/directory.mjs
       - run: node tests/e2e/feed-files.mjs
       - run: node tests/e2e/map-incident.mjs

@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 import { role } from "./auth";
@@ -27,11 +28,6 @@ function AssignmentForm({
   interaction: string;
   compact?: boolean;
 }) {
-  const [choice, choose] = useState<{ person: string; duty: string }>({
-    person: "",
-    duty: "lead",
-  });
-  const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const [team, set] = useState<Team>(),
     [tick, refresh] = useState(0);
@@ -84,71 +80,49 @@ function AssignmentForm({
             не даёт права подписи.
           </p>
           {role === "architect" && team.available.length > 0 && (
-            <form
+            <WorkspaceForm
+              draft={"assign-" + interaction}
+              onSaved={() => refresh((n) => n + 1)}
               onSubmit={async (e) => {
-                e.preventDefault();
-                const values = Object.fromEntries(
-                  new FormData(e.currentTarget),
-                );
-                if (busy) return;
-                wait(true);
-                warn("");
-                try {
-                  await api("assignments", { interaction, ...values });
-                  refresh((n) => n + 1);
-                } catch (err) {
-                  warn((err as Error).message);
-                } finally {
-                  wait(false);
-                }
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                await api("assignments", { interaction, ...data });
               }}
             >
-              {team.suggestions?.map((x) => (
-                <button
-                  type="button"
-                  key={x.id + x.duty}
-                  disabled={busy}
-                  onClick={() => choose({ duty: x.duty, person: x.id })}
-                >
-                  Из каталога · {duty(x.duty)} · {x.display_name} · {x.team}
-                </button>
-              ))}
-              {error && <p role="alert">{error}</p>}
-              <label>
-                Функция
-                <select
-                  name="duty"
-                  disabled={busy}
-                  value={choice.duty}
-                  onChange={(e) => choose({ ...choice, duty: e.target.value })}
-                >
-                  <option value="lead">Ответственный</option>
-                  <option value="deputy">Заместитель</option>
-                </select>
-              </label>
-              <label>
-                Сотрудник
-                <select
-                  name="person"
-                  disabled={busy}
-                  required
-                  value={choice.person}
-                  onChange={(e) =>
-                    choose({ ...choice, person: e.target.value })
-                  }
-                >
-                  <option value="" disabled>
-                    Выберите сотрудника
-                  </option>
-                  {team.available.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.display_name} · {x.team}
-                    </option>
+              {(fill) => (
+                <>
+                  {team.suggestions?.map((x) => (
+                    <button
+                      type="button"
+                      key={x.id + x.duty}
+                      onClick={() => fill({ duty: x.duty, person: x.id })}
+                    >
+                      Из каталога · {duty(x.duty)} · {x.display_name} · {x.team}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <button disabled={busy}>Назначить</button>
-            </form>
+                  <label>
+                    Функция
+                    <select name="duty" defaultValue="lead">
+                      <option value="lead">Ответственный</option>
+                      <option value="deputy">Заместитель</option>
+                    </select>
+                  </label>
+                  <label>
+                    Сотрудник
+                    <select name="person" required defaultValue="">
+                      <option value="" disabled>
+                        Выберите сотрудника
+                      </option>
+                      {team.available.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.display_name} · {x.team}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button>Назначить</button>
+                </>
+              )}
+            </WorkspaceForm>
           )}
           {team.history.map((r, i) => (
             <p key={i}>

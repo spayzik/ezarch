@@ -5,6 +5,7 @@ assert.equal(base.hostname, "127.0.0.1");
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });
+let stage = "login";
 try {
   const page = await browser.newPage();
   page.setDefaultTimeout(7500);
@@ -20,6 +21,7 @@ try {
     [768, 1024],
     [390, 844],
   ]) {
+    stage = width + " open";
     await page.setViewportSize({ width, height });
     await page.goto(new URL("settings", base).href);
     const open = page.getByRole("button", { name: "Каталоги пользователей" });
@@ -29,6 +31,7 @@ try {
       .getByRole("heading", { name: "Каталоги пользователей" })
       .waitFor();
     if (!previous) {
+      stage = width + " invalid file";
       const file = dialog.locator("input[type=file]");
       await file.setInputFiles({
         name: "broken.json",
@@ -37,12 +40,19 @@ try {
       });
       await dialog.getByText("Проверить выгрузку").click();
       await dialog.getByRole("alert").waitFor();
+      stage = width + " preview";
       await file.setInputFiles("fixtures/directory/ad.json");
       await dialog.getByText("Проверить выгрузку").click();
       const apply = dialog.getByText("Применить выгрузку");
       await apply.waitFor();
-      await page.keyboard.press("Escape");
+      stage = width + " reopen after preview";
+      await apply.press("Escape");
+      await page.locator("dialog").waitFor({ state: "detached" });
+      await page.locator("button.sheetButton:focus").waitFor();
+      assert(await open.evaluate((el) => document.activeElement === el));
       await open.press("Enter");
+      await dialog.locator("input[type=file]").waitFor({ state: "attached" });
+      stage = width + " apply";
       await apply.click();
       await dialog
         .getByRole("status")
@@ -73,11 +83,18 @@ try {
           width +
           ".png",
       });
+    stage = width + " focus after close";
     await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await page.locator("button.sheetButton:focus").waitFor();
     assert(await open.evaluate((el) => document.activeElement === el));
     console.log("PASS", width);
   }
+} catch (e) {
+  console.log(
+    "::error file=tests/e2e/directory.mjs::" + stage + " · " + e.name,
+  );
+  throw e;
 } finally {
   await browser.close();
 }
