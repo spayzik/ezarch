@@ -1,0 +1,171 @@
+{
+  "versions": {
+    "apps/api/assistant.py": "06544476268647771ecb69bbc76227278717cc724610749a464ae5b8b94cb104",
+    "apps/api/assistant_evidence.py": "0137fb4a8e4a6d6b3f67e2b273d833261bc850707920039d103bd917c1e566f6",
+    "apps/api/licenses.py": "4f1ce60bd6e0875b1d616a7cbf01c9791e591ec2683fadb87ae57b90956b072f",
+    "apps/api/portfolio.py": "26fa5e29738d419c15c2cda9498cb434186c39affe8867dc3768d4b0f4e3561d",
+    "apps/api/initiatives.py": "7699fecc098d36f98d6d31e225e3fc36c29532766de849872ee6c6a5589a167d"
+  },
+  "rows": [
+    {
+      "trace": "original-1",
+      "case": 14,
+      "tool": "compare_capabilities",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "original-1",
+      "case": 15,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "original-1",
+      "case": 16,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "original-1",
+      "case": 17,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "original-1",
+      "case": 18,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-1",
+      "case": 15,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-1",
+      "case": 16,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-1",
+      "case": 17,
+      "tool": "compare_capabilities",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-1",
+      "case": 26,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-1",
+      "case": 27,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-2",
+      "case": 15,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-2",
+      "case": 16,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-2",
+      "case": 17,
+      "tool": "compare_capabilities",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-2",
+      "case": 26,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-2",
+      "case": 27,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-3",
+      "case": 15,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-3",
+      "case": 16,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-3",
+      "case": 17,
+      "tool": "compare_capabilities",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-3",
+      "case": 26,
+      "tool": "calculate_tco",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    },
+    {
+      "trace": "held-3",
+      "case": 27,
+      "tool": "license_review",
+      "same_facts_and_urls": true,
+      "same_gap": true,
+      "same_lines": true
+    }
+  ]
+}
