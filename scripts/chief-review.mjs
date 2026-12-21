@@ -7,7 +7,7 @@ const github = "https://github.com/spayzik/ezarch/";
 const link = (file, label) =>
   '<a href="' +
   github +
-  "blob/feature/r101-chief-review/docs/r101/" +
+  "blob/feature/r101-enterprise-readiness/docs/r101/" +
   file +
   '">' +
   label +
@@ -27,23 +27,25 @@ const font = (set, range) =>
   ");font-weight:100 900;unicode-range:" +
   range +
   "}";
-const metrics = JSON.parse(
-  "[" +
-    readFileSync(root + "ai-model.jsonl", "utf8")
-      .trim()
-      .split("\n")
-      .join(",") +
-    "]",
+const metrics = JSON.parse(readFileSync(root + "evaluation/held.json", "utf8"));
+const regression = JSON.parse(
+  readFileSync(root + "evaluation/regression/held.json", "utf8"),
 );
-assert.equal(metrics.length, 31);
-assert.equal(metrics.filter((x) => x.passed).length, 30);
+assert.deepEqual(
+  metrics.runs.map((r) => r.passed),
+  [35, 35, 35],
+);
+assert.deepEqual(
+  regression.runs.map((r) => r.passed),
+  [38, 38, 38],
+);
 const pages = [
   [
     "Решение о приёмке",
     `
 <h1>Реестр готов к разбору<br>на синтетических данных</h1>
-<p class="lead">Оставить PR № 8 в Draft. Для приёмки нужен исходный документ R10.1 и отдельное подтверждение владельцев на пилоте.</p>
-<div class="numbers"><div><b>109</b>тестов pytest</div><div><b>4 / 4</b>отзыв доступа в Chromium</div><div><b>30 / 31</b>инструменты с Qwen3</div></div>
+<p class="lead">Кандидат PR № 9 проверен на синтетических данных. Решение о пилоте принимают владелец продукта и независимый ревьюер.</p>
+<div class="numbers"><div><b>146</b>тестов pytest</div><div><b>4 / 4</b>отзыв доступа в Chromium</div><div><b>35 / 38</b>в каждой закрытой серии</div></div>
 <h2>Что изменилось для пользователей</h2>
 <table>
 <tr><th>Аналитик</th><td>Назначает анкету, видит конфликт владельцев и проверяет, как Price переходит в purchasePrice. Черновик сохраняется между вкладками.</td></tr>
@@ -52,7 +54,7 @@ const pages = [
 </table>
 <h2>Границы решения</h2>
 <p>Реальные AD, корпоративный OIDC, Grafana и vLLM не подключались. Модель выбирает инструмент из разрешённого списка. Ответ составляет сервер. Реальный эффект для бизнеса не измерялся.</p>
-<div class="links">${link("REPORT.md", "Полный отчёт")} ${link("REVIEW.md", "Независимое ревью")} <a href="${github}pull/8/checks">CI по SHA</a></div>`,
+<div class="links">${link("REPORT.md", "Полный отчёт")} ${link("READINESS-REVIEW.md", "Независимое ревью")} <a href="${github}pull/9/checks">CI по SHA</a></div>`,
   ],
   [
     "Первичные данные",
@@ -67,6 +69,17 @@ ${screenshot("start-1440.png", "Наполнение пустого реестр
 <li>Вернитесь под аналитиком, откройте свидетельство и сверьте ответ с опубликованной карточкой до создания проекта.</li>
 </ol>
 <div class="links">${link("SOURCES.md", "Проверки источников")} ${link("UX-REVIEW.md", "Ревью интерфейса")}</div>`,
+  ],
+  [
+    "Воздействие и свидетельства",
+    `
+<h1>Что затронет отказ ESB</h1>
+<p class="lead">В сквозной проверке зарегистрирован отказ в PROD и успешный сигнал в TEST. Отдельно проверены путь через CPQ к CRM, ответственный и время наблюдения.</p>
+${screenshot("map-esb.png", "Карточка зафиксированного инцидента ESB")}
+<h2>Перед принятием решения</h2>
+<p>Проверьте окружение и интервал ссылки Grafana. Если актуальной метрики нет, по последнему событию нельзя судить о состоянии сейчас. Зависимость подтверждается отдельно от направления сообщения.</p>
+<p>В сценарии без seed после повторной загрузки сохранились 6 систем, 7 потоков, 10 полей и ревизия 5. Новых предложений нет.</p>
+<div class="links">${link("MAP.md", "Карта")} ${link("journey.json", "Сквозной прогон")} ${link("DEMO.md", "Показ")}</div>`,
   ],
   [
     "Финансовое решение",
@@ -93,12 +106,28 @@ ${screenshot("start-1440.png", "Наполнение пустого реестр
 <p>В вопросах с данными совпали 21 из 21 фрагментов фактов и префиксов ссылок. В 10 случаях с пробелами сервер не вернул вымышленных фактов.</p>
 <h2>Где ошиблась модель</h2>
 <p>На вопрос № 31 о несуществующем поле выбрано происхождение вместо влияния. Возвращён пустой ответ. Строгий результат — 30 из 31.</p>
-<p>В 24 случаях сервер разрешал один инструмент. При нескольких вариантах модель выбрала ожидаемый в 6 из 7 случаев.</p>
+<p>В новой выборке порог пройден трижды. В каждой серии было 28 вызовов модели, из них 25 с единственным инструментом. После исправлений повтор тех же вопросов дал 38/38.</p>
 <h2>Как проверить</h2>
 <p>Откройте Price, перейдите к снимку F-A4 и вернитесь назад. Сервер повторно проверит доступ. При отзыве роли старые данные должны исчезнуть.</p>
 </div>${screenshot("ux-back-390.png", "Ответ о Price после возврата")}</div>
-<p class="note">Локальная Qwen3 1.7B, llama.cpp на CPU. Медиана 3,123 с, максимум 32,613 с на общем стенде. Проверка охватывает связку модели с серверной фильтрацией.</p>
-<div class="links">${link("AI.md", "Все проверки AI")} ${link("MAP.md", "Карта и инциденты")} ${link("ai-model.jsonl", "Результаты 31 кейса")}</div>`,
+<p class="note">Локальная Qwen3 1.7B, llama.cpp на CPU. В трёх закрытых сериях p95 всей цепочки от 8,326 до 16,072 с. Повтор известных вопросов проверяет исправления. Для новой оценки нужен отдельный набор.</p>
+<div class="links">${link("AI.md", "Все проверки AI")} ${link("MAP.md", "Карта и инциденты")} ${link("evaluation/README.md", "Результаты AI")}</div>`,
+  ],
+  [
+    "Ограничения и контроль",
+    `
+<h1>Что решить до пилота</h1>
+<p class="lead">Для данных заказчика требуется отдельная проверка доступа. Открытых P1 в перепроверенных цепочках не выявлено.</p>
+<table>
+<tr><th>ИБ и каталог</th><td>Проверить отзыв на корпоративных OIDC и AD. Для Jira и Confluence сверять читателей с внешними правами. До согласования отключить коннекторы закрытых ссылок.</td></tr>
+<tr><th>Владельцы систем</th><td>Подтвердить соответствия, назначение систем и альтернативные маршруты. Не создавать связи по сходству названий. Проверять обе стороны в нужном окружении.</td></tr>
+<tr><th>Финансы</th><td>Уточнить исходные условия старых договоров и проверить подтверждения. Составные счета требуют дополнительной сверки.</td></tr>
+<tr><th>Эксплуатация</th><td>Проверить нагрузку и фильтр в целевой сети. На стенде 525 систем отрисованы 9 узлов и 8 рёбер. Медиана переключения TEST выросла с 82,50 до 114,90 мс.</td></tr>
+<tr><th>Восстановление</th><td>Переход 025 → 033 проверен с возвратом и восстановлением. Сверены 22 таблицы. После новых решений нужен отдельный снимок и контролируемое переключение.</td></tr>
+</table>
+<h2>Независимая проверка</h2>
+<p>Рассмотреть остающиеся P2 и подтвердить ответственных за доступ, метрики, остановку и откат. Промышленное развёртывание не проводилось.</p>
+<div class="links">${link("ACCEPTANCE.md", "Матрица A–I")} ${link("PILOT.md", "Доступ и откат")} ${link("gallery/README.md", "64 снимка")}</div>`,
   ],
 ];
 const html = `<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>EzArch R10.1 · Chief Review</title><style>
@@ -115,7 +144,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:t
 a{color:#155bc6;text-decoration:none}.links{justify-content:flex-start;gap:25px;font-size:14px;margin-top:27px}
 footer{position:absolute;bottom:40px;left:55px;right:55px;border-top:1px solid #dfe5ee;padding-top:13px}
 img{display:block;width:100%;border:1px solid #dfe5ee;border-radius:8px}ol{padding-left:22px}li{margin:7px 0}.formula,.note{background:#f1f6fc;padding:20px;border-radius:10px}.formula{font-size:23px;font-weight:600}.split{display:grid;grid-template-columns:1fr 258px;gap:34px}.split h2:first-child{margin-top:0}.note{margin-top:25px}
-</style><body>${pages.map(([title, body], i) => `<article><header><b>EzArch　/　R10.1</b><span>${title}</span></header><main>${body}</main><footer><span>Chief Review　·　Синтетический стенд　·　Draft PR 8</span><span>${i + 1} / ${pages.length}</span></footer></article>`).join("")}</body></html>`;
+</style><body>${pages.map(([title, body], i) => `<article><header><b>EzArch　/　R10.1</b><span>${title}</span></header><main>${body}</main><footer><span>Chief Review　·　Синтетический стенд　·　Draft PR 9</span><span>${i + 1} / ${pages.length}</span></footer></article>`).join("")}</body></html>`;
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,
 });

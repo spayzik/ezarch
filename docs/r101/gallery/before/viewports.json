@@ -1,0 +1,258 @@
+[
+  {
+    "view": "map",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "import",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "conflict",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "assistant",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "map",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 0
+  },
+  {
+    "view": "import",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 0
+  },
+  {
+    "view": "conflict",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 83
+  },
+  {
+    "view": "assistant",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 112
+  },
+  {
+    "view": "map",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "import",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "conflict",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "assistant",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "map",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 0
+  },
+  {
+    "view": "import",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 0
+  },
+  {
+    "view": "conflict",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 65
+  },
+  {
+    "view": "assistant",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 55
+  },
+  {
+    "view": "incident",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "incident",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 0
+  },
+  {
+    "view": "incident",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "incident",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 0
+  },
+  {
+    "view": "portfolio",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "licenses",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 0
+  },
+  {
+    "view": "scenario",
+    "width": 1440,
+    "height": 900,
+    "client": 1220,
+    "scroll": 1220,
+    "top": 1246
+  },
+  {
+    "view": "portfolio",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 0
+  },
+  {
+    "view": "licenses",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 0
+  },
+  {
+    "view": "scenario",
+    "width": 1280,
+    "height": 720,
+    "client": 1216,
+    "scroll": 1216,
+    "top": 1336
+  },
+  {
+    "view": "portfolio",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "licenses",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 0
+  },
+  {
+    "view": "scenario",
+    "width": 768,
+    "height": 1024,
+    "client": 768,
+    "scroll": 768,
+    "top": 1546
+  },
+  {
+    "view": "portfolio",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 0
+  },
+  {
+    "view": "licenses",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 0
+  },
+  {
+    "view": "scenario",
+    "width": 390,
+    "height": 844,
+    "client": 390,
+    "scroll": 390,
+    "top": 1903
+  }
+]
