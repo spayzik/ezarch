@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
+import { project } from "./projection";
 type Row = Record<string, string>;
 export default function MapFilters({
   systems,
@@ -62,6 +63,26 @@ export default function MapFilters({
             const p = new URLSearchParams();
             for (const [k, v] of new FormData(e.currentTarget))
               if (v) p.set(k, String(v));
+            for (const key of [
+              "context",
+              "revision",
+              "at",
+              "period",
+              "inspect",
+            ]) {
+              const value = params.get(key);
+              if (value) p.set(key, value);
+            }
+            const current = params.get("flow");
+            if (
+              current &&
+              project(systems, flows, p).flows.some(
+                (f) => f.external_id === current,
+              )
+            ) {
+              p.set("flow", current);
+              if (params.get("field")) p.set("field", params.get("field")!);
+            }
             change(p);
             toggle(false);
           }}
@@ -74,6 +95,7 @@ export default function MapFilters({
             "interaction_name",
           )}
           {options("environment", "Окружение", flows, "environment")}
+          {options("domain", "Домен системы", systems, "domain")}
           {options("owner", "Команда", flows, "owner_group")}
           {options("system", "Система", systems, "external_id", "name")}
           <label>

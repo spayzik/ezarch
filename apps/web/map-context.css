@@ -80,3 +80,173 @@
 #impact > h2 {
   scroll-margin-top: 68px;
 }
+.mapLayer {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mapLayer label {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+  min-width: 0;
+}
+.mapLayer input,
+.mapLayer select {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.mapLayer form {
+  display: block;
+}
+.mapLayer .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mapLayer .mapStamp,
+.mapLayer p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.mapLayer .mapStamp {
+  margin-block: 14px 6px;
+}
+.mapLayer .mapFact {
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+  display: grid;
+  gap: 5px;
+}
+.mapLayer .mapFact p {
+  margin: 0;
+}
+.canvas .mapHistory {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+@media (max-width: 800px) {
+  .canvas .mapHistory {
+    padding: 10px 16px;
+  }
+  .canvas .mapHistory p {
+    margin: 4px;
+  }
+}
+.scenarioEvidence {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 190px;
+  max-width: 320px;
+}
+.transferChoices {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 230px;
+  overflow: auto;
+  min-width: 0;
+}
+.transferChoices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.transferChoices input[type="checkbox"] {
+  width: auto;
+  flex: none;
+}
+.inspector .mapLayer strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: block;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+}
+.inspector .mapLayer strong::before {
+  display: none;
+}
+.scenarioEditor > form {
+  max-width: none;
+  display: block;
+}
+.scenarioEditor > form > fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+  align-items: end;
+  padding: 0;
+}
+.scenarioEditor > form > fieldset > label {
+  margin: 0;
+  min-width: 0;
+}
+.scenarioEditor > form > fieldset > label :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.scenarioEditor > form > fieldset > .transferChoices {
+  grid-column: 1/-1;
+}
+.scenarioEditor > form > fieldset > button {
+  justify-content: center;
+}
+.scenarioTable td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .canvas:has(.mapLayer) {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .canvas:has(.mapLayer) .graph {
+    height: 60vh;
+    flex: none;
+  }
+  .canvas:has(.mapLayer) .inspector {
+    order: -1;
+  }
+  .scenarioTable table,
+  .scenarioTable tbody,
+  .scenarioTable tr,
+  .scenarioTable td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+  }
+  .scenarioTable thead {
+    display: none;
+  }
+  .scenarioTable tr {
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .scenarioTable td {
+    padding: 4px 2px;
+    border: 0;
+  }
+  .scenarioTable td[data-label]::before {
+    content: attr(data-label) " · ";
+    color: var(--muted);
+  }
+  .scenarioTable p {
+    margin-block: 4px;
+  }
+}
+#impact .possibleImpact {
+  background: #fff3dc;
+  color: #774406;
+}

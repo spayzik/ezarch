@@ -1,3 +1,4 @@
+import FieldPreview from "./FieldPreview";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMapData, PathPages } from "./MapContext";
 type Row = Record<string, string>;
@@ -41,6 +42,13 @@ export default function Lineage({
   return (
     <section>
       <h2>Путь поля</h2>
+      {result && (
+        <FieldPreview
+          key={field + ":" + result.revision}
+          field={field}
+          revision={result.revision}
+        />
+      )}
       <select
         aria-label="Направление"
         value={direction}

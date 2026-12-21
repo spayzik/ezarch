@@ -2,11 +2,14 @@ import re
 
 from fastapi import Query
 
+from . import map_layers
 from .core import columns, field_roles, require, roles, visible
 from .operations import service_evidence
 
 
 def register(api, User, DB):
+    map_layers.register(api, User, DB)
+
     @api.get("/graph/path")
     def path(
         interaction: str,

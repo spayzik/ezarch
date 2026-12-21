@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
 import { PathPages, useMapData } from "./MapContext";
 import { Link, useSearchParams } from "react-router-dom";
@@ -8,11 +9,14 @@ type Relation = {
   path: string[];
   steps: {
     provider: string;
+    team?: string;
+    fallback: string;
     consumer: string;
     service: string;
     evidence: string;
     process: string;
   }[];
+  alternatives: string[];
   ids: number[];
   service: string;
   team: string;
@@ -75,7 +79,9 @@ export function DependencyForm({
     <Sheet
       title={<> {ops ? "Привязать ресурс" : "Задать зависимость сервиса"} </>}
     >
-      <form
+      <WorkspaceForm
+        draft={"dependency-" + environment}
+        closeOnSuccess
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
@@ -135,7 +141,7 @@ export function DependencyForm({
           <input name="evidence" required />
         </label>
         <button>Сохранить связь</button>
-      </form>
+      </WorkspaceForm>
     </Sheet>
   );
 }
@@ -195,15 +201,25 @@ export function Impact({
                 {r.steps.map((step, n) => (
                   <li key={n}>
                     {step.provider} → {step.consumer} · {step.service} ·{" "}
-                    {step.process} · {step.evidence}
+                    {step.process} · {step.team || "нет владельца"} ·{" "}
+                    {step.evidence} · {step.fallback}
                   </li>
                 ))}
               </ol>
             )}
-            <p>{r.fallback}</p>
+            {r.steps.length === 1 && <p>{r.fallback}</p>}
+            {r.alternatives.length > 0 && (
+              <p>
+                Другие поставщики этого сервиса ·{" "}
+                {r.alternatives.slice(0, 10).join(", ")}
+                {r.alternatives.length > 10 ? " …" : ""}. Работоспособность
+                резерва требует отдельной проверки.
+              </p>
+            )}
             {proof && <p>{proof.proof}</p>}
             <p>
-              Основание · {r.evidence} · ревизия {r.revision}
+              {r.steps.length === 1 && "Основание · " + r.evidence + " · "}
+              Ревизия {r.revision}
             </p>
             {r.interaction && (
               <Link
@@ -221,7 +237,13 @@ export function Impact({
               incident?.classification === "Факт" &&
               !proof &&
               r.ids.length === 1 && (
-                <form
+                <WorkspaceForm
+                  draft={JSON.stringify([
+                    "effect",
+                    environment,
+                    incident.id,
+                    r.id,
+                  ])}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     await api("operations/effects", {
@@ -237,7 +259,7 @@ export function Impact({
                     <input name="proof" required maxLength={180} />
                   </label>
                   <button>Подтвердить влияние</button>
-                </form>
+                </WorkspaceForm>
               )}
             {!incident && role === "architect" && r.ids.length === 1 && (
               <button

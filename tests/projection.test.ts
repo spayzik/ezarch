@@ -55,3 +55,21 @@ describe("Карта потоков", () => {
     ]);
   });
 });
+
+test("домен ограничивает обе стороны, смена потока очищает только устаревшее поле", () => {
+  const domainSystems = systems.map((s) => ({
+    ...s,
+    domain: s.external_id === "C" ? "Поставки" : "Продажи",
+  }));
+  const result = project(
+    domainSystems,
+    flows,
+    new URLSearchParams({ domain: "Поставки" }),
+  );
+  expect(result.flows.map((f) => f.external_id)).toEqual(["F3"]);
+  const target = new URL(
+    mapLink("?context=changes&domain=Sales&revision=1&flow=A&field=Price", "B"),
+    "http://localhost",
+  );
+  expect(target.search).toBe("?context=changes&domain=Sales&revision=1&flow=B");
+});

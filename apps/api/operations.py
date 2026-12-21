@@ -83,10 +83,16 @@ def impact(c, instance, environment, at=None, depth=6, offset=0):
         order by cardinality(ids), ids limit 101 offset %s
     )
     select ch.path,ch.ids,l.*,s.data->>'owner_group' team,f.data->>'interaction_id' interaction,
+        array(select distinct alt.provider from active alt where alt.consumer=l.consumer
+          and alt.service=l.service and alt.process=l.process and not alt.provider=any(ch.path)
+          order by alt.provider limit 11) alternatives,
         (select jsonb_agg(jsonb_build_object('provider',step.provider,'consumer',step.consumer,
-            'service',step.service,'evidence',step.evidence,'process',step.process) order by hop.num)
+            'service',step.service,'evidence',step.evidence,'process',step.process,'fallback',step.fallback,
+            'team',step_system.data->>'owner_group') order by hop.num)
           from unnest(ch.ids) with ordinality as hop(id,num)
-          join active step on step.id=hop.id) steps
+          join active step on step.id=hop.id
+          join instances step_instance on step_instance.id=step.consumer and step_instance.environment=step.environment
+          join systems step_system on step_system.id=step_instance.system) steps
       from limited ch join active l on l.id=ch.ids[cardinality(ch.ids)]
       join instances i on i.id=l.consumer and i.environment=l.environment
       join systems s on s.id=i.system left join flows f on f.id=l.flow and f.data->>'environment'=l.environment order by cardinality(ch.ids),ch.ids""",

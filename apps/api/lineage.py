@@ -1,6 +1,7 @@
 from typing import Literal
 
 from fastapi import Query
+from pydantic import BaseModel, ConfigDict, Field
 
 from .core import field_roles, require, visible
 
@@ -56,7 +57,77 @@ def walk(c, field_id, revision, direction, user, offset=0, environment=None, dep
     }
 
 
+class FieldChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    field: str = Field(min_length=1, max_length=256)
+    target_type: str = Field(min_length=1, max_length=128)
+    revision: int = Field(ge=1)
+    offset: int = Field(0, ge=0)
+    depth: int = Field(8, ge=1, le=32)
+
+
 def register(api, User, DB):
+    @api.post("/impact/field")
+    def preview(data: FieldChange, user=User, c=DB):
+        require(user in field_roles)
+        org = c.execute("select rev from org for share").fetchone()
+        require(
+            org and data.revision == org["rev"],
+            "Изменилась ревизия. Повторите проверку",
+            409,
+        )
+        source = c.execute(
+            f"""select p.data,f.data->>'environment' environment from {visible(user, "fields")} p
+            join {visible(user, "flows")} f on f.id=p.flow where p.id=%s""",
+            (data.field,),
+        ).fetchone()
+        require(source, "Поле недоступно", 404)
+        require(
+            data.target_type != source["data"]["type"], "Выберите другой тип поля", 422
+        )
+        report = walk(
+            c,
+            data.field,
+            data.revision,
+            "downstream",
+            user,
+            data.offset,
+            source["environment"],
+            data.depth,
+        )
+        ids = list(
+            {e["target"]["flow_id"] for p in report["paths"] for e in p["steps"]}
+        )
+        flow_info = {
+            r["id"]: r["data"]
+            for r in c.execute(
+                f"select id,data from {visible(user, 'flows')} where id=any(%s)", (ids,)
+            )
+        }
+        processes = {}
+        if user == "architect":
+            for item in c.execute(
+                """select flow,process,evidence,fallback from operational_links
+                    where flow=any(%s) and environment=%s and ends is null order by id""",
+                (ids, source["environment"]),
+            ):
+                processes.setdefault(item["flow"], []).append(item)
+        for path in report["paths"]:
+            for step in path["steps"]:
+                flow = step["target"]["flow_id"]
+                step.update(
+                    owner=flow_info[flow].get("owner_group") or None,
+                    consumer=flow_info[flow]["receiver"],
+                    processes=processes.get(flow, []),
+                )
+        return {
+            **report,
+            "before": source["data"],
+            "target_type": data.target_type,
+            "environment": source["environment"],
+            "hypothesis": "Проверить преобразование и совместимость у владельца потока. Наличие правила не доказывает отказ.",
+        }
+
     @api.get("/lineage")
     def lineage(
         fieldId: str,
