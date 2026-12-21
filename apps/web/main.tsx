@@ -205,7 +205,18 @@ function Line(p: EdgeProps) {
   );
 }
 const edgeTypes = { line: Line };
+function layoutWidth() {
+  if (window.innerWidth <= 490) return "phone";
+  if (window.innerWidth <= 800) return "tablet";
+  return window.innerWidth <= 1100 ? "compact" : "desktop";
+}
 function App() {
+  const [widthClass, measure] = useState(layoutWidth);
+  useEffect(() => {
+    const onResize = () => measure(layoutWidth());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const [hint, advise] = useState("");
   const [hits, results] = useState<{ kind: string; data: Row }[]>([]);
 
@@ -547,7 +558,7 @@ function App() {
     nav("/map?" + next, { preventScrollReset: true });
   }
 
-  const cameraKey =
+  const contextCamera =
     s.hub && selected
       ? JSON.stringify([
           identity,
@@ -575,6 +586,10 @@ function App() {
               .sort(),
           ])
         : identity + ":camera";
+  const cameraKey =
+    widthClass === "desktop"
+      ? contextCamera
+      : JSON.stringify([contextCamera, widthClass]);
   const camera = JSON.parse(sessionStorage[cameraKey] || "null");
   const find = (rows: Row[], code: string) =>
     rows.find((r) => r.external_id === code);
@@ -741,7 +756,9 @@ function App() {
       primary
       title={type === "systems" ? "Создать систему" : "Создать обмен"}
     >
-      <WorkspaceForm draft={"create-"+type} closeOnSuccess
+      <WorkspaceForm
+        draft={"create-" + type}
+        closeOnSuccess
         onSubmit={async (e) => {
           const r = await api(
             "changes?kind=" + type + "&base=" + s.org.rev,
@@ -877,7 +894,9 @@ function App() {
               </Link>
               {author && (
                 <Sheet primary title={<> Предложить новую версию </>}>
-                  <WorkspaceForm draft={"field-version-"+focus.external_id} closeOnSuccess
+                  <WorkspaceForm
+                    draft={"field-version-" + focus.external_id}
+                    closeOnSuccess
                     onSubmit={async (e) => {
                       const values = form(e);
                       const r = await api(
@@ -1548,6 +1567,7 @@ function App() {
                       nodeTypes={nodeTypes}
                       edgeTypes={edgeTypes}
                       defaultViewport={camera || undefined}
+                      minZoom={0.1}
                       fitView={!camera}
                       onMoveEnd={(_, view) =>
                         (sessionStorage[cameraKey] = JSON.stringify(view))
@@ -1678,7 +1698,11 @@ function App() {
                       onPaneClick={() => inspectNode("")}
                       onEdgeClick={(_, e) => activate(e.id)}
                     >
-                      <MapViews flow={active.external_id} move={move} />
+                      <MapViews
+                        flow={active.external_id}
+                        move={move}
+                        cameraKey={cameraKey}
+                      />
                       <Controls />
                       <Background gap={19} />
                     </ReactFlow>

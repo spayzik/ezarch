@@ -277,3 +277,28 @@ def test_shared_invoice_redacted_before_snapshot_and_on_old_snapshot_read():
         text = str(entry)
         assert "20000" in text
         assert all(term not in text for term in ("hidden", "CRM-24", "20%", "None%"))
+
+
+def test_typed_resolution_after_tool_selection(monkeypatch):
+    setup_catalog()
+    with tx() as c:
+        c.execute(
+            """update fields set data=data || '{"path":"shipUntil"}'::jsonb where id='FLD-43'"""
+        )
+    monkeypatch.setattr(
+        "apps.api.assistant.choose", lambda *_: ("describe_flow", "shipUntil")
+    )
+    result = run(
+        "analyst", {"tool": "", "query": "Какие потребители у shipUntil в этом обмене?"}
+    )
+    assert (
+        result["tool"] == "impact_analysis" and result["model_tool"] == "describe_flow"
+    )
+    assert result["outcome"] == "no_data" and not result["facts"]
+    multiple = run(
+        "architect", {"tool": "", "query": "Есть сведения о сбоях DEV и TEST?"}
+    )
+    assert multiple["outcome"] == "clarify" and not multiple["facts"]
+    with tx() as c:
+        quote = execute(c, "finance", "license_review", "CRM")
+    assert "ставка 16000" in quote["facts"][0][0]

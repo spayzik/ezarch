@@ -20,9 +20,11 @@ type View = {
 };
 export default function MapViews({
   flow,
+  cameraKey,
   move,
 }: {
   flow: string;
+  cameraKey: string;
   move: (x: View["layout"]) => void;
 }) {
   const rf = useReactFlow();
@@ -53,7 +55,7 @@ export default function MapViews({
     move(view.layout);
     for (const [code, position] of Object.entries(view.layout))
       localStorage[identity + ":" + code] = JSON.stringify(position);
-    sessionStorage[identity + ":camera"] = JSON.stringify(view.viewport);
+    sessionStorage[cameraKey] = JSON.stringify(view.viewport);
     navigate("/map?flow=" + encodeURIComponent(view.flow));
     await rf.setViewport(view.viewport);
     toggle(false);

@@ -94,7 +94,7 @@ def license_facts(c, user, period, q):
             available = remaining + " ₽" if remaining is not None else "не определён"
             text = (
                 f"{t['contract']} · оплачено {t['paid_seats']}, использовано {known(estimate['used'])}, минимум {known(t.get('min_seats'))}, резерв {known(t.get('reserved_seats'))}"
-                f" · потенциал {available} · подтверждено {estimate['confirmed']} ₽"
+                f" · ставка {t['annual_unit_price_rub']} ₽ за единицу в год · потенциал {available} · подтверждено {estimate['confirmed']} ₽"
             )
             if entry["document"]:
                 text += " · документ " + entry["document"]

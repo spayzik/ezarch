@@ -598,6 +598,8 @@ def run(user, data):
     if automatic:
         subjects = subjects_for(user, q)
         specified = set(re.findall(r"\b(PROD|TEST|DEV)\b", q.upper()))
+        if len(specified) > 1 and not environment:
+            return unknown(user, "Какое одно окружение проверить?")
         if environment:
             specified.add(environment)
         require(len(specified) <= 1, "Выберите одно окружение для ответа", 422)
@@ -685,7 +687,30 @@ def run(user, data):
                 "Права изменились. Повторите запрос.",
                 403,
             )
-        return execute(
+        # Validate the model's object type against the accessible registry.
+        # A step mentioned in the question does not make a field a flow.
+        proposed_tool = tool
+        if (
+            automatic
+            and tool == "describe_flow"
+            and user in field_roles
+            and entity_kind in (None, "field")
+        ):
+            found = c.execute(
+                f"""select
+                exists(select 1 from {visible(user, "flows")} where id=%s or data->>'local_code'=%s) as flow,
+                exists(select 1 from {visible(user, "fields")} where id=%s or data->>'path'=%s) as field""",
+                (q, q, q, q),
+            ).fetchone()
+            if found["field"] and not found["flow"]:
+                directions = field_tools(c, user, [q], data["query"])
+                if len(directions) != 1:
+                    return unknown(
+                        user,
+                        "Для поля проверить происхождение или последствия изменения?",
+                    )
+                tool = next(iter(directions))
+        answer = execute(
             c,
             user,
             tool,
@@ -696,6 +721,14 @@ def run(user, data):
             system=system,
             kind=kind,
         )
+        if automatic:
+            answer["model_tool"] = proposed_tool
+            if tool != proposed_tool:
+                answer["gap"] = (
+                    "Код соответствует доступному полю. Направление проверено по реестру. "
+                    + answer["gap"]
+                )
+        return answer
 
 
 def register(api, User, DB):
