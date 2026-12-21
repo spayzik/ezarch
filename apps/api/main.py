@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from . import (
     access,
+    alias_ledger,
     assignments,
     assistant,
     attestation,
@@ -193,11 +194,7 @@ def state(user=User, c=DB):
         data.update(fields=[], mapping=[])
     return dict(
         **data,
-        access_version=c.execute("select version from audit_scope").fetchone()[
-            "version"
-        ]
-        if user == "auditor"
-        else None,
+        access_version=access.scope_version(c, user),
         org=c.execute("select * from org").fetchone(),
         changes=c.execute("select * from changes order by id desc limit 50").fetchall()
         if admin
@@ -267,7 +264,14 @@ def job(id: int, user=User, c=DB):
     if kind == "assistant" and row["status"] == "done":
         require(
             row["result"].get("scope") == str(user)
-            and row["result"].get("tool") in assistant.tools(user)
+            and (
+                row["result"].get("tool") in assistant.tools(user)
+                or (
+                    row["result"].get("tool") == ""
+                    and row["result"].get("outcome") in ("clarify", "no_data")
+                    and row["result"].get("facts") == []
+                )
+            )
         )
         if row["result"]["tool"] in assistant.financial_tools:
             current = c.execute("select version from finance_clock").fetchone()[
@@ -348,6 +352,7 @@ feeds.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
+alias_ledger.register(api, User, DB)
 attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)

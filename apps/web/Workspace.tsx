@@ -214,7 +214,9 @@ export function Sheet({
               )
                 node.current.close();
             }}
-            onClose={() => {
+            onClose={(event) => {
+              event.stopPropagation();
+              if (event.target !== event.currentTarget) return;
               set(false);
               opener.current?.focus();
             }}

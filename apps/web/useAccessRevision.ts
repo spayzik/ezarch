@@ -3,9 +3,16 @@ import { role, headers } from "./auth";
 
 // A publication can move a system out of an allowed domain without editing
 // the access policy itself. Both revisions therefore fence cached views.
-export function useAccessRevision(revision?: number, version?: number) {
+export function useAccessRevision(
+  revision?: number,
+  version?: number | string,
+) {
   useEffect(() => {
-    if (!["sales_reader", "auditor"].includes(role) || revision == null) return;
+    if (
+      !["sales_reader", "auditor", "finance", "director"].includes(role) ||
+      revision == null
+    )
+      return;
     let generation = 0;
     let stale = false;
     const conceal = () => {
@@ -26,7 +33,7 @@ export function useAccessRevision(revision?: number, version?: number) {
       if (
         !result ||
         result.revision !== revision ||
-        (role === "auditor" && result.version !== version)
+        (role !== "sales_reader" && result.version !== version)
       ) {
         stale = true;
         conceal();

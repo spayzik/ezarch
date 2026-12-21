@@ -1,7 +1,7 @@
 from fastapi import Header
 from pydantic import BaseModel, Field
 
-from .core import event, require
+from .core import event, require, who
 
 
 class Scope(BaseModel):
@@ -16,15 +16,27 @@ def invalidate(c):
                  lease=null,finished=now() where (actor in ('auditor','sales_reader') or actor in (select id::text from principals where role in ('auditor','sales_reader'))) and status<>'cancelled'""")
 
 
+def scope_version(c, user):
+    if user in ("finance", "director"):
+        # An empty perimeter and unrestricted access are different values.
+        row = c.execute(
+            "select updated::text as version from finance_scopes where actor=%s",
+            (who(user),),
+        ).fetchone()
+        return row["version"] if row else "all"
+    if user == "auditor":
+        return c.execute("select version from audit_scope").fetchone()["version"]
+    return None
+
+
 def register(api, User, DB):
     @api.get("/access/version")
     def version(user=User, c=DB):
-        require(user in ("auditor", "sales_reader"))
-        return c.execute(
-            """select case when %s then version else null end version,
-           (select rev from org) revision from audit_scope""",
-            (user == "auditor",),
-        ).fetchone()
+        require(user in ("auditor", "sales_reader", "finance", "director"))
+        return {
+            "version": scope_version(c, user),
+            "revision": c.execute("select (select rev from org) rev").fetchone()["rev"],
+        }
 
     @api.get("/access")
     def current(user=User, c=DB):

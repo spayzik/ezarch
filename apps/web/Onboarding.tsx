@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -58,8 +59,6 @@ function Questionnaire({
   request?: Request;
   refresh: () => void;
 }) {
-  const [saving, save] = useState(false);
-  const [error, warn] = useState("");
   return (
     <Sheet
       title={request ? "Анкета · " + request.system_code : "Запросить сведения"}
@@ -70,26 +69,20 @@ function Questionnaire({
           ? "Ответ поступит на сверку. Публикация требует согласования."
           : "Участник увидит запрос в разделе «Мои анкеты». Сведения проверит аналитик."}
       </p>
-      <form
+      <WorkspaceForm
+        draft={request ? "answer-" + request.id : "onboarding-request"}
+        closeOnSuccess
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
           const data = Object.fromEntries(new FormData(form));
-          warn("");
-          save(true);
-          try {
-            await api(
-              "onboarding/requests" +
-                (request ? "/" + request.id + "/answer" : ""),
-              data,
-            );
-            form.closest("dialog")?.close();
-            refresh();
-          } catch (err) {
-            warn((err as Error).message);
-          } finally {
-            save(false);
-          }
+          await api(
+            "onboarding/requests" +
+              (request ? "/" + request.id + "/answer" : ""),
+            data,
+          );
+          form.closest("dialog")?.close();
+          refresh();
         }}
       >
         {request ? (
@@ -143,18 +136,10 @@ function Questionnaire({
             )}
           </>
         )}
-        {error && <p role="alert">{error}</p>}
-        <button
-          disabled={saving || (!request && !recipients?.length)}
-          className="primary"
-        >
-          {saving
-            ? "Сохранение…"
-            : request
-              ? "Передать на сверку"
-              : "Назначить анкету"}
+        <button disabled={!request && !recipients?.length} className="primary">
+          {request ? "Передать на сверку" : "Назначить анкету"}
         </button>
-      </form>
+      </WorkspaceForm>
     </Sheet>
   );
 }

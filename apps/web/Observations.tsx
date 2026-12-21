@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Sheet } from "./Workspace";
@@ -21,7 +22,6 @@ type Queue = {
 };
 export default function Observations() {
   const [queue, show] = useState<Queue>();
-  const [error, warn] = useState("");
   async function reload() {
     show(await api("peer-reviews"));
   }
@@ -36,7 +36,6 @@ export default function Observations() {
         Пунктиром показаны сведения из анкет и выгрузок. Подтверждение второй
         стороны не публикует обмен.
       </p>
-      {error && <p role="alert">{error}</p>}
       {queue?.paths.length === 0 && <p>Нет доступных запросов</p>}
       {queue?.paths.map((p) => (
         <section key={p.id}>
@@ -68,21 +67,18 @@ export default function Observations() {
                 {p.sender} → {p.peer} · {p.environment}. Проверьте детали
                 сообщения у владельцев. Метрики не определяют контракт.
               </p>
-              <form
+              <WorkspaceForm
+                draft={"route-draft-" + p.id}
+                closeOnSuccess
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  try {
-                    const result = await api(
-                      "peer-reviews/" + p.id + "/draft",
-                      Object.fromEntries(new FormData(e.currentTarget)),
-                    );
-                    location.assign("/changes/" + result.id);
-                  } catch (err) {
-                    warn((err as Error).message);
-                  }
+                  const result = await api(
+                    "peer-reviews/" + p.id + "/draft",
+                    Object.fromEntries(new FormData(e.currentTarget)),
+                  );
+                  location.assign("/changes/" + result.id);
                 }}
               >
-                {error && <p role="alert">{error}</p>}
                 {Object.entries({
                   external_id: "ID потока",
                   interaction_id: "ID обмена",
@@ -111,30 +107,27 @@ export default function Observations() {
                   <input name="reply_to" />
                 </label>
                 <button>Создать проект</button>
-              </form>
+              </WorkspaceForm>
             </Sheet>
           )}
           {!p.requested &&
             role === "analyst" &&
             (queue.recipients.length ? (
-              <form
+              <WorkspaceForm
+                draft={"peer-request-" + p.id}
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const recipient = String(
                     new FormData(e.currentTarget).get("recipient"),
                   );
-                  try {
-                    await api(
-                      "peer-reviews/" +
-                        p.id +
-                        "/request?" +
-                        new URLSearchParams({ recipient }),
-                      {},
-                    );
-                    await reload();
-                  } catch (e) {
-                    warn((e as Error).message);
-                  }
+                  await api(
+                    "peer-reviews/" +
+                      p.id +
+                      "/request?" +
+                      new URLSearchParams({ recipient }),
+                    {},
+                  );
+                  await reload();
                 }}
               >
                 <label>
@@ -148,21 +141,18 @@ export default function Observations() {
                   </select>
                 </label>
                 <button>Запросить ответ получателя</button>
-              </form>
+              </WorkspaceForm>
             ) : (
               <p>Нет активных сотрудников с ролью получателя</p>
             ))}
           {p.requested && !p.decision && role === "receiver" && (
-            <form
+            <WorkspaceForm
+              draft={"peer-response-" + p.id}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const info = Object.fromEntries(new FormData(e.currentTarget));
-                try {
-                  await api("peer-reviews/" + p.id + "/answer", info);
-                  await reload();
-                } catch (e) {
-                  warn((e as Error).message);
-                }
+                await api("peer-reviews/" + p.id + "/answer", info);
+                await reload();
               }}
             >
               <label>
@@ -177,7 +167,7 @@ export default function Observations() {
                 <input name="note" maxLength={512} required />
               </label>
               <button>Отправить ответ</button>
-            </form>
+            </WorkspaceForm>
           )}
         </section>
       ))}

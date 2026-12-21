@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { useAccessRevision } from "./useAccessRevision";
 import Onboarding from "./Onboarding";
 import FullMap from "./FullMap";
@@ -10,11 +11,11 @@ import {
   Feedback,
   Empty,
 } from "./Workspace";
-import FilePicker from "./FilePicker";
+import Import from "./ImportWizard";
 import Observations from "./Observations";
 import Discussion from "./Discussion";
 import ChangeEditor from "./ChangeEditor";
-import { Diff, Evidence, Issues, type Summary } from "./Evidence";
+import { Evidence } from "./Evidence";
 import { project, mapLink } from "./projection";
 import MapFilters from "./MapFilters";
 import Assignments from "./Assignments";
@@ -28,9 +29,14 @@ import SystemCard from "./SystemCard";
 import Lineage from "./Lineage";
 import Neighborhood from "./Neighborhood";
 import { groupLocation, RouteBrowser } from "./MapContext";
-import JobHistory from "./JobHistory";
+import {
+  MapLayer,
+  layers as mapLayers,
+  labels as layerLabels,
+} from "./MapLayers";
+
 import Versions from "./Versions";
-import type { components } from "../../packages/contracts/schema";
+
 import Assistant from "./Assistant";
 import Monitoring from "./Monitoring";
 import Portfolio from "./Portfolio";
@@ -87,7 +93,7 @@ import "./style.css";
 type Row = Record<string, string>;
 type Items = [string, Row][];
 type State = {
-  access_version?: number;
+  access_version?: number | string;
   hub?: string;
   org: { dataset?: string; name: string; domain: string; rev: number };
   systems: Row[];
@@ -518,6 +524,29 @@ function App() {
   );
   const publication = s.org.dataset === "publication";
   const scopeQuery = new URLSearchParams(params);
+  const contextLayer = page === "map" ? scopeQuery.get("context") : "";
+  const archiveLayer =
+    !!contextLayer &&
+    !!(
+      scopeQuery.get("at") ||
+      (scopeQuery.get("revision") &&
+        Number(scopeQuery.get("revision")) !== s.org.rev)
+    );
+  function setMapLayer(value: string) {
+    inspectNode("");
+    const next = new URLSearchParams(params);
+    if (value === "all" || value === "path") {
+      setLayer(value);
+      if (!contextLayer) return;
+      for (const key of ["context", "revision", "at", "period", "field"])
+        next.delete(key);
+    } else {
+      next.set("context", value);
+      if (active) next.set("flow", active.external_id);
+    }
+    nav("/map?" + next, { preventScrollReset: true });
+  }
+
   const cameraKey =
     s.hub && selected
       ? JSON.stringify([
@@ -531,7 +560,18 @@ function App() {
             identity,
             "filter",
             ...[...scopeQuery]
-              .filter(([key]) => !["flow", "inspect"].includes(key))
+              .filter(
+                ([key]) =>
+                  ![
+                    "flow",
+                    "inspect",
+                    "context",
+                    "revision",
+                    "at",
+                    "period",
+                    "field",
+                  ].includes(key),
+              )
               .sort(),
           ])
         : identity + ":camera";
@@ -568,7 +608,9 @@ function App() {
       : systems;
   const activate = (code: string) => {
     inspectNode("");
-    nav(mapLink(params, code));
+    const next = new URLSearchParams(params);
+    next.delete("field");
+    nav(mapLink(next.toString(), code));
   };
   const version = fields.find(
     (r) => r.flow_id === focus?.external_id,
@@ -699,7 +741,7 @@ function App() {
       primary
       title={type === "systems" ? "Создать систему" : "Создать обмен"}
     >
-      <form
+      <WorkspaceForm draft={"create-"+type} closeOnSuccess
         onSubmit={async (e) => {
           const r = await api(
             "changes?kind=" + type + "&base=" + s.org.rev,
@@ -739,7 +781,7 @@ function App() {
           </label>
         ))}
         <button className="primary">Сохранить проект</button>
-      </form>
+      </WorkspaceForm>
     </Sheet>
   );
   const record = find(systems, id),
@@ -748,6 +790,9 @@ function App() {
     contracts: technical && selected && (
       <>
         <h1>Контракт {selected}</h1>
+        {origin?.startsWith("/map?") && (
+          <Link to={origin}>Вернуться к выбору карты</Link>
+        )}
         <p>
           Показано состояние на ревизию{" "}
           {new URLSearchParams(params).get("revision")}
@@ -832,7 +877,7 @@ function App() {
               </Link>
               {author && (
                 <Sheet primary title={<> Предложить новую версию </>}>
-                  <form
+                  <WorkspaceForm draft={"field-version-"+focus.external_id} closeOnSuccess
                     onSubmit={async (e) => {
                       const values = form(e);
                       const r = await api(
@@ -881,7 +926,7 @@ function App() {
                       совместимость. Проверьте потребителей до публикации.
                     </p>
                     <button>Создать проект версии</button>
-                  </form>
+                  </WorkspaceForm>
                 </Sheet>
               )}
             </div>
@@ -1077,6 +1122,9 @@ function App() {
             <Link to={"/map?flow=" + field.flow_id}>
               На карте <ArrowUpRight aria-hidden="true" />
             </Link>
+            {state?.back?.startsWith("/map?") && (
+              <Link to={state.back}>Вернуться к выбору карты</Link>
+            )}
             {state?.returnMap && (
               <Link to={state.returnMap}>
                 Вернуться к шагу {state.returnStep} на карте
@@ -1138,6 +1186,22 @@ function App() {
               ) : (
                 <Link to={"/changes/" + r.id}>Открыть проект →</Link>
               )}
+              {r.body
+                .filter(([k]) => k === "aliases")
+                .map(([, d]) => (
+                  <p key={d.external_id}>
+                    <b>
+                      {d.operation === "remove"
+                        ? "Отменить привязку"
+                        : d.operation === "restore"
+                          ? "Восстановить привязку"
+                          : "Закрепить имя"}{" "}
+                      · {d.alias} → {d.system_id}
+                    </b>{" "}
+                    · {d.source} · {d.environment}{" "}
+                    {d.reason && " · " + d.reason}
+                  </p>
+                ))}
               {id && <Evidence id={r.id} items={r.body} />}
               <p>{r.votes.map((v) => roles[v]).join(" · ")}</p>
               {!!r.removed_fields?.length && (
@@ -1372,6 +1436,11 @@ function App() {
               kind="error"
               retry={() => location.reload()}
             />
+          ) : page === "map" && selected && !find(flows, selected) ? (
+            <article>
+              <Feedback text="Поток недоступен для этого выбора" />
+              <Link to="/map">К карте</Link>
+            </article>
           ) : page === "map" && active ? (
             <>
               <header>
@@ -1400,14 +1469,18 @@ function App() {
                   <Layers3 />
                   <select
                     aria-label="Слои"
-                    value={layer}
-                    onChange={(e) => {
-                      inspectNode("");
-                      setLayer(e.target.value);
-                    }}
+                    value={contextLayer || layer}
+                    onChange={(e) => setMapLayer(e.target.value)}
                   >
                     <option value="all">Все связи</option>
                     <option value="path">Только маршрут</option>
+                    <optgroup label="Контекст потока">
+                      {mapLayers.map((k) => (
+                        <option key={k} value={k}>
+                          {layerLabels[k]}
+                        </option>
+                      ))}
+                    </optgroup>
                   </select>
                 </label>
                 {s.hub && route?.truncated && (
@@ -1433,7 +1506,18 @@ function App() {
                 </span>
               </header>
               <div className="canvas">
-                {!canvas ? (
+                {archiveLayer ? (
+                  <article className="mapHistory">
+                    <h2>Исторический выбор</h2>
+                    <p>
+                      Полный снимок холста отсутствует. Доступные версии сторон
+                      и потока показаны в инспекторе.
+                    </p>
+                    <button onClick={() => setMapLayer("all")}>
+                      К текущей карте
+                    </button>
+                  </article>
+                ) : !canvas ? (
                   <article className="list">
                     {shown.map((f) => (
                       <button
@@ -1454,6 +1538,7 @@ function App() {
                       ).closest<HTMLElement>(".react-flow__node");
                       if (e.key === "Enter" && target?.dataset.id) {
                         e.stopPropagation();
+                        if (contextLayer) setMapLayer("all");
                         inspectNode(target.dataset.id);
                       }
                     }}
@@ -1586,7 +1671,10 @@ function App() {
                           n.position,
                         ))
                       }
-                      onNodeClick={(_, n) => inspectNode(n.id)}
+                      onNodeClick={(_, n) => {
+                        if (contextLayer) setMapLayer("all");
+                        inspectNode(n.id);
+                      }}
                       onPaneClick={() => inspectNode("")}
                       onEdgeClick={(_, e) => activate(e.id)}
                     >
@@ -1623,7 +1711,9 @@ function App() {
                   </div>
                 )}
                 <article className="inspector">
-                  {node ? (
+                  {contextLayer ? (
+                    <MapLayer active={active} revision={s.org.rev} />
+                  ) : node ? (
                     <>
                       <div className="eyebrow">
                         {node.external_id}
@@ -1838,298 +1928,6 @@ function App() {
         </main>
       </DraftScope>
     </div>
-  );
-}
-type ImportProfile = {
-  name: string;
-  settings: {
-    namespace: string;
-    delimiter: string;
-    profile: Record<string, Row>;
-  };
-};
-function Import() {
-  const [group, selectGroup] = useState("systems");
-  const [summary, describe] = useState<Summary>();
-  const [namespace, source] = useState("demo-register"),
-    [delimiter, separate] = useState(","),
-    [profiles, list] = useState<ImportProfile[]>([]),
-    [title, name] = useState("");
-  const loadProfiles = () => api("import-profiles").then(list);
-  useEffect(() => {
-    loadProfiles();
-  }, []);
-  const [profile, configure] = useState<Record<string, Row>>(() =>
-    JSON.parse(localStorage[identity + ":columnProfile"] || "{}"),
-  );
-  const columns: Row = {
-    systems: "external_id name domain purpose owner_group",
-    flows:
-      "external_id interaction_id interaction_name local_code sender receiver role reply_to format label environment transport owner_group",
-    fields:
-      "external_id flow_id contract_version path type required nullable master_id",
-    mapping: "external_id source_field target_field rule",
-  };
-  function download(blob: Blob, name: string) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-  const [items, set] = useState<Items>([]),
-    [message, msg] = useState(""),
-    [job, save] = useState({ id: 0, base: 0 });
-  const nav = useNavigate();
-  const current = Number(new URLSearchParams(useLocation().search).get("job"));
-  const select = (id: number) => nav("/imports?job=" + id);
-  useEffect(() => {
-    let active = true,
-      timer: number | undefined;
-    set([]);
-    describe(undefined);
-    msg(current ? "Обработка…" : "");
-    async function poll() {
-      const { result } = await api("jobs/" + current);
-      if (!active) return;
-      if (!result) {
-        timer = window.setTimeout(poll, 750);
-        return;
-      }
-      if (result.error || !result.items) {
-        msg(result.error || "Нет данных загрузки");
-        return;
-      }
-      describe(result);
-      save({ id: current, base: result.base });
-      set(result.items);
-      msg("Изменений · " + result.items.length);
-    }
-    if (current) poll();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [current]);
-  return (
-    <>
-      <h1>Загрузка реестра</h1>
-      <div className="toolbar">
-        <JobHistory current={current} onSelect={select} />
-        <button
-          onClick={async () => {
-            const r = await fetch("/api/v1/templates", {
-              headers,
-            });
-            if (!r.ok) throw Error("Шаблон недоступен");
-            download(await r.blob(), "EzArch.xlsx");
-          }}
-        >
-          Скачать шаблон XLSX
-        </button>
-        <Sheet title={<> Сопоставить колонки и скачать CSV </>}>
-          <p>
-            Задайте заголовки исходного файла. Сохранённые профили доступны под
-            вашей учётной записью.
-          </p>
-          <label>
-            Имя профиля
-            <input
-              value={title}
-              onChange={(e) => name(e.target.value)}
-              maxLength={60}
-            />
-          </label>
-          <button
-            disabled={!title.trim() || title.includes("/")}
-            onClick={async () => {
-              await api(
-                "import-profiles/" + encodeURIComponent(title.trim()),
-                { namespace, profile, delimiter },
-                "",
-                undefined,
-                "PUT",
-              );
-              await loadProfiles();
-            }}
-          >
-            Сохранить профиль
-          </button>
-          {profiles.map((x) => (
-            <button
-              key={x.name}
-              onClick={() => {
-                name(x.name);
-                configure(x.settings.profile);
-                source(x.settings.namespace);
-                separate(x.settings.delimiter);
-                localStorage[identity + ":columnProfile"] = JSON.stringify(
-                  x.settings.profile,
-                );
-              }}
-            >
-              {x.name}
-            </button>
-          ))}
-          <label>
-            Таблица
-            <select value={group} onChange={(e) => selectGroup(e.target.value)}>
-              {Object.keys(columns).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-          {Object.entries(columns)
-            .filter(([k]) => k === group)
-            .map(([k, v]) => (
-              <section key={k} className="columnsGroup">
-                <h3>{k}</h3>
-                <button
-                  onClick={() =>
-                    download(
-                      new Blob(["\ufeff" + v.split(" ").join(",") + "\n"], {
-                        type: "text/csv",
-                      }),
-                      k + ".csv",
-                    )
-                  }
-                >
-                  Шаблон {k}.csv
-                </button>
-                {v.split(" ").map((key) => (
-                  <label key={key}>
-                    {key}
-                    <input
-                      placeholder={key}
-                      value={profile[k]?.[key] || ""}
-                      onChange={(e) => {
-                        const values = { ...profile[k] };
-                        if (e.target.value) values[key] = e.target.value;
-                        else delete values[key];
-                        const next = { ...profile, [k]: values };
-                        configure(next);
-                        localStorage[identity + ":columnProfile"] =
-                          JSON.stringify(next);
-                      }}
-                    />
-                  </label>
-                ))}
-              </section>
-            ))}
-        </Sheet>
-      </div>
-      <p>
-        systems.csv · flows.csv · fields.csv · mapping.csv или книга XLSX по
-        шаблону. Финансовые колонки пропускаются.
-      </p>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const files: Row = {};
-          const options = new FormData(e.currentTarget);
-          const decoder = new TextDecoder(String(options.get("encoding")), {
-            fatal: true,
-          });
-          const uploads = [
-            ...e.currentTarget.querySelector<HTMLInputElement>(
-              "input[type=file]",
-            )!.files!,
-          ];
-          for (const file of uploads) {
-            if (file.size > 1000000) throw Error("Слишком большой файл");
-            const bytes = new Uint8Array(await file.arrayBuffer());
-            if (file.name.toLowerCase().endsWith(".xlsx")) {
-              let str = "";
-              for (let i = 0; i < bytes.length; i += 8192)
-                str += String.fromCharCode(...bytes.slice(i, i + 8192));
-              files[file.name] = btoa(str);
-            } else files[file.name] = decoder.decode(bytes);
-          }
-          set([]);
-          describe(undefined);
-          msg("Обработка…");
-          const { id } = await api(
-            "imports",
-            {
-              files,
-              namespace,
-              profile,
-              delimiter: String(options.get("delimiter")),
-            } satisfies components["schemas"]["Files"],
-            crypto.randomUUID(),
-          );
-          select(id);
-        }}
-      >
-        <label>
-          Код источника
-          <input
-            value={namespace}
-            onChange={(e) => source(e.target.value)}
-            required
-            maxLength={80}
-          />
-        </label>
-        <label>
-          Кодировка
-          <select name="encoding">
-            <option>UTF-8</option>
-            <option>windows-1251</option>
-          </select>
-        </label>
-        <label>
-          Разделитель
-          <select
-            name="delimiter"
-            value={delimiter}
-            onChange={(e) => separate(e.target.value)}
-          >
-            <option value=",">Запятая</option>
-            <option value=";">Точка с запятой</option>
-          </select>
-        </label>
-        <FilePicker multiple required accept=".csv,.xlsx" />
-        <button>Проверить</button>
-      </form>
-      <h2>{message}</h2>
-      {summary && <Issues summary={summary} />}
-      {!!items.length && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const selected = new FormData(e.currentTarget)
-              .getAll("selected")
-              .map(Number);
-            const r = await api(
-              "imports/" + job.id + "/apply?base=" + job.base,
-              selected,
-              "job-" + job.id,
-            );
-            go("/changes/" + (r.id || ""));
-          }}
-        >
-          {items.map(([k, d], i) => (
-            <label key={i}>
-              <input type="checkbox" name="selected" defaultChecked value={i} />
-              {summary?.evidence?.[i] ? (
-                <>
-                  <b>
-                    {summary.evidence[i].file} · строка{" "}
-                    {summary.evidence[i].line} · {d.external_id}
-                  </b>
-                  <Diff current={d} previous={summary.evidence[i].previous} />
-                </>
-              ) : (
-                <>
-                  {k} · {Object.values(d).join(" / ")}
-                </>
-              )}
-            </label>
-          ))}
-          <button>Создать проект</button>
-        </form>
-      )}
-    </>
   );
 }
 createRoot(document.getElementById("root")!).render(

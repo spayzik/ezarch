@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
-const base = new URL(process.env.TEST_BASE || "http://127.0.0.1:8808/");
+const base = new URL(process.env.TEST_BASE || "http://127.0.0.1:8766/");
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH,

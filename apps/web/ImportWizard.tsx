@@ -15,9 +15,8 @@ async function readFiles(form: HTMLFormElement) {
   const decoder = new TextDecoder(String(options.get("encoding")), {
     fatal: true,
   });
-  for (const file of [
-    ...form.querySelector<HTMLInputElement>("input[type=file]")!.files!,
-  ]) {
+  for (const file of form.querySelector<HTMLInputElement>("input[type=file]")!
+    .files!) {
     if (file.size > 1000000) throw Error(file.name + " · файл больше 1 МБ");
     if (Object.hasOwn(files, file.name))
       throw Error(file.name + " · повтор имени файла");

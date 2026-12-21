@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import {
   Panel,
   useReactFlow,
@@ -64,7 +65,8 @@ export default function MapViews({
       </button>
       {open && (
         <section>
-          <form
+          <WorkspaceForm
+            draft={"map-view-" + flow}
             onSubmit={async (e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -96,7 +98,7 @@ export default function MapViews({
               Повторное сохранение с тем же названием обновит ваш вид.
             </small>
             <button className="primary">Сохранить вид</button>
-          </form>
+          </WorkspaceForm>
           {message && <p role="status">{message}</p>}
           {views.map((v) => (
             <div key={v.id} className="row">

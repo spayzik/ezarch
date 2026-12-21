@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { Sheet, EntityIcon, Tabs, Empty, Feedback } from "./Workspace";
 import Discussion from "./Discussion";
 import { Documents } from "./Documents";
@@ -51,18 +52,14 @@ export default function SystemCard({
     );
   const archived = card.data.lifecycle === "archived";
   async function change(action: string, body: Row | null = null, next = "") {
-    try {
-      const r = await api(
-        path + "/changes?" + new URLSearchParams({ action, new_code: next }),
-        body,
-        "",
-        '"' + card!.base + '"',
-      );
-      if (r.id) location.assign("/changes/" + r.id);
-      else notify("Нет изменений");
-    } catch (e) {
-      notify((e as Error).message);
-    }
+    const r = await api(
+      path + "/changes?" + new URLSearchParams({ action, new_code: next }),
+      body,
+      "",
+      '"' + card!.base + '"',
+    );
+    if (r.id) location.assign("/changes/" + r.id);
+    else throw Error("Нет изменений");
   }
   return (
     <>
@@ -74,24 +71,27 @@ export default function SystemCard({
         {author && (
           <>
             <Sheet title={<> Изменить или скопировать карточку </>}>
-              {message && <p role="alert">{message}</p>}
-              <label>
-                <input
-                  type="checkbox"
-                  checked={copy}
-                  onChange={(e) => mode(e.target.checked)}
-                />{" "}
-                Скопировать в новую систему
-              </label>
-              <form
+              <WorkspaceForm
+                draft={JSON.stringify(["system-edit", code, card.base])}
+                onRestore={(values) => mode(values.get("copy") === true)}
+                onReset={() => mode(false)}
+                closeOnSuccess
                 onSubmit={async (e) => {
-                  e.preventDefault();
-                  const { new_code, ...row } = Object.fromEntries(
-                    new FormData(e.currentTarget),
-                  ) as Row;
+                  const data = new FormData(e.currentTarget);
+                  data.delete("copy");
+                  const { new_code, ...row } = Object.fromEntries(data) as Row;
                   await change(copy ? "copy" : "edit", row, new_code);
                 }}
               >
+                <label>
+                  <input
+                    type="checkbox"
+                    name="copy"
+                    checked={copy}
+                    onChange={(e) => mode(e.target.checked)}
+                  />
+                  Скопировать в новую систему
+                </label>
                 {copy && (
                   <label>
                     Новый код
@@ -129,8 +129,8 @@ export default function SystemCard({
                     <option value="high">Высокая</option>
                   </select>
                 </label>
-                <button>Создать проект</button>
-              </form>
+                <button className="primary">Создать проект</button>
+              </WorkspaceForm>
             </Sheet>
             <Sheet
               title={<> {archived ? "Вернуть из архива" : "Архивировать"} </>}
@@ -140,9 +140,15 @@ export default function SystemCard({
                 Потребуется согласование. Связанные потоки ({card.total}) и
                 история сохранятся. В архиве нельзя создавать новые потоки.
               </p>
-              <button onClick={() => change(archived ? "restore" : "archive")}>
-                Предложить изменение статуса
-              </button>
+              <WorkspaceForm
+                draft={JSON.stringify(["system-status", code, card.base])}
+                closeOnSuccess
+                onSubmit={() => change(archived ? "restore" : "archive")}
+              >
+                <button className="primary">
+                  Предложить изменение статуса
+                </button>
+              </WorkspaceForm>
             </Sheet>
           </>
         )}

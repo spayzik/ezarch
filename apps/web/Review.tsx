@@ -1,3 +1,5 @@
+import WorkspaceForm from "./WorkspaceForm";
+import { AliasJournal } from "./AliasJournal";
 import { Feeds, Samples } from "./Feeds";
 import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
@@ -18,7 +20,7 @@ type Proposal = {
   owner_conflict?: boolean;
   conflicting_claims?: boolean;
   claim_count?: number;
-  published?: { owner_group: string; external_id: string };
+  published?: { owner_group: string | null; external_id: string };
   claims?: { source: string; owner: string; id: number }[];
   evidence: {
     kind: string;
@@ -37,6 +39,12 @@ type Proposal = {
     new?: { name: string; type: string; required: boolean };
   };
 };
+function headline(e: Proposal["evidence"]) {
+  if (e.kind === "Наблюдение вызова" && /^[a-f0-9]{64}$/.test(e.title)) {
+    return "Агрегат · " + e.title.slice(0, 12);
+  }
+  return e.title;
+}
 export default function Review() {
   const selected = useRef<HTMLButtonElement>(null);
   const [busy, wait] = useState(true);
@@ -161,6 +169,7 @@ export default function Review() {
       >
         {" "}
         <Schedules />
+        <AliasJournal />
         <Feeds />
         <Sheet title={<> Журнал источников · {sources.length} </>}>
           {sources.map((x) => (
@@ -217,7 +226,7 @@ export default function Review() {
         )}
         {role !== "architect" && (
           <Sheet primary title={<> Начать с анкеты владельца </>}>
-            <form
+            <WorkspaceForm draft="survey-owner" closeOnSuccess
               onSubmit={async (x) => {
                 x.preventDefault();
                 const node = x.currentTarget;
@@ -244,8 +253,8 @@ export default function Review() {
                   <input name={key} required={key !== "peer"} />
                 </label>
               ))}
-              <button>Передать анкету</button>
-            </form>
+              <button className="primary">Передать анкету</button>
+            </WorkspaceForm>
           </Sheet>
         )}
         <Link to="/map?layer=observations">
@@ -296,7 +305,7 @@ export default function Review() {
                   {x.evidence.kind}
                   {x.owner_conflict && " · конфликт владельцев"}
                 </p>
-                <b>{x.evidence.title}</b>
+                <b>{headline(x.evidence)}</b>
                 <p>{x.evidence.fact}</p>
               </button>
             ))}
@@ -305,7 +314,7 @@ export default function Review() {
             className="comparison"
             style={{ overflowWrap: "anywhere", minWidth: 0, maxWidth: "100%" }}
           >
-            <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
+            <h2>{e.new ? "Новый атрибут в ответе" : headline(e)}</h2>
             <p>
               {e.fact} · {r.source} ·{" "}
               {new Date(r.observed).toLocaleString("ru")}
@@ -332,7 +341,8 @@ export default function Review() {
                       "/systems/" + encodeURIComponent(r.published.external_id)
                     }
                   >
-                    Опубликовано · {r.published.owner_group}
+                    Опубликовано ·{" "}
+                    {r.published.owner_group || "Владелец не указан"}
                   </Link>
                 )}
                 {r.claims?.map((x) => (
