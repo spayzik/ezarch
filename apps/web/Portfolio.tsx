@@ -1,17 +1,19 @@
 import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
-import { role } from "./auth";
+import { role, headers } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 import Scenario, { type Plan, money } from "./Scenario";
+import Initiatives, { type Initiative } from "./Initiatives";
 type Line = {
   source: string;
   amount: string;
-  share: number;
+  share: number | null;
+  redacted?: boolean;
   contract?: string;
   vendor?: string;
   currency?: string;
@@ -30,6 +32,10 @@ type Data = {
   }[];
   vendors: { vendor: string; exact_amount: string; percent: number | null }[];
   exact_total: string | null;
+  restricted: boolean;
+  baseline_coverage: number;
+  initiatives: Initiative[];
+  exact_approved: string;
   exact_potential: string | null;
   exact_confirmed: string | null;
   rows: {
@@ -81,7 +87,8 @@ type Data = {
     potential: string | null;
     document?: string;
     needs_review: boolean;
-    can_reduce?: boolean;
+    can_reduce?: boolean | null;
+    reason?: string;
   }[];
   assessed: number;
   revision: number;
@@ -89,21 +96,37 @@ type Data = {
   plans: { id: number; base: number; plan: Plan; overlap: boolean }[];
 };
 export default function Portfolio() {
+  const location = useLocation();
+  return (
+    <PortfolioView
+      key={location.search}
+      params={new URLSearchParams(location.search)}
+    />
+  );
+}
+
+function PortfolioView({ params }: { params: URLSearchParams }) {
+  const [simulation, selectContract] = useState("");
+  const [pending, wait] = useState(false);
+  const [exportError, failExport] = useState("");
   const [data, set] = useState<Data>(),
-    [domain, scope] = useState(""),
+    [domain, scope] = useState(params.get("domain") || ""),
     [error, warn] = useState(""),
     [tick, refresh] = useState(0),
     [year, period] = useState(() => {
-      const value = new URLSearchParams(location.search).get("period");
+      const value = params.get("period");
       return value && /^(20[0-9]{2}|2100)$/.test(value) ? value : "2026";
     }),
-    [kind, mode] = useState("plan"),
+    [kind, mode] = useState(
+      params.get("kind") === "actual" ? "actual" : "plan",
+    ),
     [min, limit] = useState(""),
-    [detail, open] = useState(""),
+    [detail, open] = useState(params.get("system") || ""),
     [pair, preview] = useState<string[]>();
   useEffect(() => {
     let active = true;
     warn("");
+    wait(true);
     api(
       "portfolio?period=" +
         year +
@@ -111,21 +134,37 @@ export default function Portfolio() {
         kind +
         "&domain=" +
         encodeURIComponent(domain) +
+        (simulation ? "&simulation=" + encodeURIComponent(simulation) : "") +
         (min ? "&minimum=" + min : ""),
     )
       .then((d) => {
-        if (active) set(d);
+        if (active) {
+          set(d);
+          wait(false);
+        }
       })
       .catch((e) => {
-        if (active) warn(e.message);
+        if (active) {
+          set(undefined);
+          wait(false);
+          warn(e.message);
+        }
       });
     return () => {
       active = false;
     };
-  }, [year, kind, min, domain, tick]);
+  }, [year, kind, min, domain, tick, simulation]);
   if (error && !data)
     return (
-      <Feedback kind="error" text={error} retry={() => refresh(tick + 1)} />
+      <Feedback
+        kind="error"
+        text={error}
+        retry={() => {
+          limit("");
+          selectContract("");
+          refresh(tick + 1);
+        }}
+      />
     );
   if (!data) return <Feedback kind="loading" text="Загрузка портфеля…" />;
   const { exact_total: total, rows, estimate: e, terms: t } = data;
@@ -134,8 +173,28 @@ export default function Portfolio() {
     open("");
     preview(undefined);
     limit("");
+    selectContract("");
+    failExport("");
     set(undefined);
   };
+  async function download() {
+    failExport("");
+    try {
+      const response = await fetch(
+        "/api/v1/portfolio/export?" +
+          new URLSearchParams({ period: year, domain, kind }),
+        { headers, cache: "no-store" },
+      );
+      if (!response.ok) throw Error();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await response.blob());
+      a.download = "ezcost-" + year + "-" + kind + ".csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch {
+      failExport("Выгрузка недоступна. Проверьте права или повторите запрос.");
+    }
+  }
 
   const full = rows.filter((r) => r.exact_amount !== null).length;
   return (
@@ -179,7 +238,7 @@ export default function Portfolio() {
           <option value="plan">План</option>
           <option value="actual">Факт</option>
         </select>
-        {role === "finance" && !domain && (
+        {role === "finance" && !data.restricted && !domain && (
           <FinanceImport
             key={"file" + year + kind}
             year={year}
@@ -187,7 +246,7 @@ export default function Portfolio() {
             refresh={() => refresh(tick + 1)}
           />
         )}
-        {role === "finance" && !domain && (
+        {role === "finance" && !data.restricted && !domain && (
           <CostEntry
             key={year + kind}
             year={year}
@@ -197,13 +256,35 @@ export default function Portfolio() {
           />
         )}
       </div>
+      {exportError && <p role="alert">{exportError}</p>}
       {error && (
-        <Feedback kind="error" text={error} retry={() => refresh(tick + 1)} />
+        <Feedback
+          kind="error"
+          text={error}
+          retry={() => {
+            limit("");
+            selectContract("");
+            refresh(tick + 1);
+          }}
+        />
       )}
       {Number(data.exact_remaining) > 0 && (
         <p>
           Включено в общий итог без распределения ·{" "}
           {money(data.exact_remaining)}
+        </p>
+      )}
+      {data.baseline_coverage < rows.length && (
+        <p>
+          Годовая база · {data.baseline_coverage}/{rows.length}. В известную
+          сумму включены дополнительные статьи. Системы без сумм не приравнены к
+          нулю.
+        </p>
+      )}
+      {data.initiatives.some((x) => x.conflict) && (
+        <p role="status">
+          Есть конфликт инициатив. Спорные суммы исключены до выбора
+          альтернативы.
         </p>
       )}
       <section className="metrics">
@@ -218,10 +299,14 @@ export default function Portfolio() {
           </h2>
         </div>
         <div>
-          Потенциал продлений · {data.assessed}/{data.renewals.length}
+          Потенциал · договоры {data.assessed}/{data.renewals.length}
           <h2>
             <Link to={licenseUrl}>{money(data.exact_potential)}</Link>
           </h2>
+        </div>
+        <div>
+          Утверждённый план эффекта
+          <h2>{money(data.exact_approved)}</h2>
         </div>
         <div>
           Подтверждённая экономия
@@ -231,7 +316,21 @@ export default function Portfolio() {
         </div>
       </section>
       <div className="toolbar">
-        {role === "finance" && <Feeds onApplied={() => refresh(tick + 1)} />}
+        <Initiatives
+          items={data.initiatives}
+          systems={rows}
+          year={year}
+          domain={domain}
+          restricted={data.restricted}
+          refresh={() => {
+            limit("");
+            selectContract("");
+            refresh(tick + 1);
+          }}
+        />
+        {role === "finance" && !data.restricted && (
+          <Feeds onApplied={() => refresh(tick + 1)} />
+        )}
         <Sheet title={<>Очередь продлений · {data.renewals.length}</>}>
           <p>
             Потенциал рассчитан только по договорам без подтверждения. Срок
@@ -255,15 +354,16 @@ export default function Portfolio() {
                 До {r.review_by} · {r.owner || "Нет владельца"}
               </p>
               <p>
-                {r.needs_review
-                  ? "Проверить документ"
-                  : r.document
-                    ? "Сверено · " + r.document
-                    : r.can_reduce === false
-                      ? "Сокращение запрещено"
-                      : r.potential === null
-                        ? "Уточнить использование и условия"
-                        : "Потенциал · " + money(r.potential)}
+                {r.reason ||
+                  (r.needs_review
+                    ? "Проверить документ"
+                    : r.document
+                      ? "Сверено · " + r.document
+                      : r.can_reduce === false
+                        ? "Сокращение запрещено"
+                        : r.potential === null
+                          ? "Уточнить использование и условия"
+                          : "Потенциал · " + money(r.potential))}
               </p>
             </section>
           ))}
@@ -278,8 +378,7 @@ export default function Portfolio() {
               <button
                 disabled={x.exact_total == null || x.year < 2000}
                 onClick={(e) => {
-                  limit("");
-                  preview(undefined);
+                  changeFilter();
                   period(String(x.year));
                   mode(x.kind);
                   open("*");
@@ -292,7 +391,8 @@ export default function Portfolio() {
             </p>
           ))}
         </Sheet>
-        {!domain && (
+        <button onClick={download}>Выгрузить CSV</button>
+        {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
               Доля в известных расходах за {year} год. Базовые суммы без
@@ -350,6 +450,26 @@ export default function Portfolio() {
                 Продление {t.contract}
               </Link>
             </h2>
+            {data.renewals.length > 1 && (
+              <label>
+                Симуляция договора
+                <select
+                  value={t.contract}
+                  onChange={(event) => {
+                    limit("");
+                    selectContract(event.target.value);
+                  }}
+                >
+                  {data.renewals
+                    .filter(
+                      (x) => !x.reason && !x.document && x.potential != null,
+                    )
+                    .map((x) => (
+                      <option key={x.contract}>{x.contract}</option>
+                    ))}
+                </select>
+              </label>
+            )}
             <p>До {t.review_by}</p>
             <p>
               {e.used} из {t.paid_seats} ·{" "}
@@ -371,10 +491,14 @@ export default function Portfolio() {
                 onChange={(x) => limit(x.target.value)}
               />
             </label>
-            <b>
-              {e.seats} × {money(t.annual_unit_price_rub)} ={" "}
-              {money(e.exact_potential)}
-            </b>
+            {pending ? (
+              <span role="status">Пересчёт…</span>
+            ) : (
+              <b>
+                {e.seats} × {money(t.annual_unit_price_rub)} ={" "}
+                {money(e.exact_potential)}
+              </b>
+            )}
             {t.included_in_plan && <p>Лицензии уже включены в план</p>}
             {min && (
               <p>
@@ -387,6 +511,9 @@ export default function Portfolio() {
       </div>
       {detail && (
         <section>
+          {detail !== "*" && !rows.some((x) => x.id === detail) && (
+            <p>Система недоступна в выбранном периметре.</p>
+          )}
           <button onClick={() => open("")}>Закрыть</button>
           {rows
             .filter((r) => detail === "*" || detail === r.id)
@@ -404,7 +531,8 @@ export default function Portfolio() {
                 {[...(r.lines || []), ...(r.included || [])].map((l, i) => (
                   <p key={i}>
                     {r.included?.includes(l) && "В составе годовой суммы · "}
-                    {l.source} · {l.share}% · {money(l.amount)}
+                    {l.source} · {l.share != null && l.share + "% · "}
+                    {money(l.amount)}
                     {l.vendor && " · " + l.vendor}
                     {l.contract && (
                       <>
@@ -421,7 +549,7 @@ export default function Portfolio() {
                         </Link>
                       </>
                     )}
-                    {!l.baseline && (
+                    {!l.baseline && !l.redacted && (
                       <>
                         {" "}
                         · НДС {l.vat_percent}% · {l.currency} × {l.rate}{" "}
@@ -481,6 +609,9 @@ export default function Portfolio() {
         </>
       )}
       <h2>Пересечения функций</h2>
+      {!data.overlaps.length && (
+        <Empty>Нет подтверждённых пересечений в выбранном периметре</Empty>
+      )}
       {data.overlaps.map((o) => (
         <div key={o.capability} className="row">
           {o.capability} · {o.systems.join(" и ")}

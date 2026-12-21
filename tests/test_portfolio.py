@@ -84,6 +84,7 @@ def test_license_metrics_and_proof():
         "system": "ERP",
         "contract": "ERP-C",
         "metric": "concurrent",
+        "can_reduce": True,
         "publisher": "Demo",
         "paid_seats": 60,
         "peak": 44,
@@ -192,6 +193,11 @@ def test_scenario_costs_and_snapshot():
 def test_renewal_right_and_growth():
     t = dict(
         coverage="complete",
+        can_reduce=True,
+        metric="named",
+        as_of="2026-03-16",
+        renewal="2027-01-01",
+        review_by="2026-11-15",
         paid_seats=500,
         min_seats=400,
         reserved_seats=0,

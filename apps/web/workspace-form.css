@@ -1,0 +1,20 @@
+.workspaceForm > fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.workspaceForm > fieldset > button:not([type="button"]) {
+  background: var(--blue);
+  color: white;
+  border-color: #1556b9;
+}
+.workspaceForm > fieldset > button:not([type="button"]):hover {
+  background: #104da9;
+}
+.workspaceForm > fieldset > button[type="button"] {
+  white-space: normal;
+}
+.workspaceForm [role="alert"] {
+  overflow-wrap: anywhere;
+}

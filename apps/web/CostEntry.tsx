@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
 import { api } from "./main";
 import { useState } from "react";
@@ -17,7 +18,12 @@ export default function CostEntry({
   return (
     <>
       <Sheet primary title={<> Добавить статью расходов </>}>
-        <form
+        <WorkspaceForm
+          draft={"expense-" + year + "-" + kind}
+          onRestore={(values) =>
+            change(String(values.get("currency") || "RUB"))
+          }
+          onReset={() => change("RUB")}
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -119,7 +125,11 @@ export default function CostEntry({
           </label>
           <label>
             Валюта
-            <select value={currency} onChange={(e) => change(e.target.value)}>
+            <select
+              name="currency"
+              value={currency}
+              onChange={(e) => change(e.target.value)}
+            >
               {["RUB", "USD", "EUR", "CNY"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
@@ -169,7 +179,7 @@ export default function CostEntry({
             </label>
           ))}
           <button className="primary">Учесть расходы</button>
-        </form>
+        </WorkspaceForm>
       </Sheet>
       {notice && <p role="status">{notice}</p>}
     </>

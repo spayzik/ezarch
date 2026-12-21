@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import event, require
+from .initiatives import allowed_domains, global_finance
 
 
 class Expense(BaseModel):
@@ -70,7 +71,7 @@ def baseline_detail(c, period, kind, systems):
 def register(api, User, DB):
     @api.post("/costs")
     def add(expense: Expense, user=User, c=DB):
-        require(user == "finance")
+        global_finance(c, user)
         net, amounts, remainder = split(expense)
         key = (expense.period, expense.kind, expense.reference)
         require(
@@ -104,6 +105,15 @@ def register(api, User, DB):
                 "Проверьте договор, систему и период",
                 422,
             )
+        if not expense.included:
+            require(
+                not c.execute(
+                    """select 1 from costs where period=%s and kind=%s and lower(source)=lower(%s) and system=any(%s)""",
+                    (*key, list(amounts)),
+                ).fetchone(),
+                "Источник уже включён в базовую сумму",
+                409,
+            )
         if expense.included:
             require(
                 sum(expense.shares.values()) == 100,
@@ -130,9 +140,17 @@ def register(api, User, DB):
         elif expense.kind == "plan":
             require(
                 not c.execute(
-                    """select 1 from licenses where (contract=%s or lower(contract)=lower(%s))
+                    """select 1 from licenses where (contract=%s or lower(contract)=lower(%s)
+                          or (%s='license' and %s::text is null and system=any(%s)))
                         and terms->>'included_in_plan'='true' and left(terms->>'as_of',4)=%s""",
-                    (contract, expense.reference, str(expense.period)),
+                    (
+                        contract,
+                        expense.reference,
+                        expense.category,
+                        contract,
+                        list(amounts),
+                        str(expense.period),
+                    ),
                 ).fetchone(),
                 "Договор уже включён в план",
                 409,
@@ -153,7 +171,8 @@ def register(api, User, DB):
                 expense.account,
                 expense.vat_percent,
                 net,
-                expense.rate_source,
+                expense.rate_source
+                or ("Ввод финансиста" if expense.currency != "RUB" else None),
                 contract,
                 expense.included,
             ),
@@ -176,7 +195,8 @@ def register(api, User, DB):
         }
 
 
-def breakdown(c, period, kind, domain):
+def breakdown(c, period, kind, domain, user=None):
+    domains = allowed_domains(c, user)
     rows = c.execute(
         """
     with lines as (
@@ -192,18 +212,34 @@ def breakdown(c, period, kind, domain):
     )
     select s.id,s.data->>'name' as name,s.data->>'domain' as domain,nullif(trim(s.data->>'owner_group'),'') as owner,
            sum(l.amount) filter(where not l.included) as amount,
+           coalesce(bool_or((l.detail->>'baseline')::boolean),false) has_baseline,
            jsonb_agg(l.detail order by l.source) filter(where not l.included) as lines,
            jsonb_agg(l.detail order by l.source) filter(where l.included) as included
     from systems s left join lines l on l.system=s.id
-    where (%s='' or s.data->>'domain'=%s)
+    where (%s='' or s.data->>'domain'=%s) and (%s::text[] is null or s.data->>'domain'=any(%s))
     group by s.id order by amount desc nulls last,s.id""",
-        (period, kind, period, kind, domain, domain),
+        (period, kind, period, kind, domain, domain, domains, domains),
     ).fetchall()
     for row in rows:
+        if domains is not None:
+            # The share and rate would allow a reader to reconstruct the
+            # original, out-of-scope invoice. Never return its identifiers.
+            for line in (row["lines"] or []) + (row["included"] or []):
+                base = bool(line.get("baseline"))
+                if base or line["share"] < 100:
+                    amount = line["amount"]
+                    line.clear()
+                    line.update(
+                        redacted=True,
+                        source="Годовая база" if base else "Распределённая статья",
+                        amount=amount,
+                        share=None,
+                        baseline=base,
+                    )
         row["exact_amount"] = str(row["amount"]) if row["amount"] is not None else None
     ledger = (
         []
-        if domain
+        if domain or domains is not None
         else c.execute(
             """select e.*,e.rub_net::text exact_rub_net,e.amount::text exact_amount,e.rate::text exact_rate,rub_net-coalesce(sum(a.amount),0) as remaining from expenses e
         left join allocations a using(period,kind,reference)
@@ -218,6 +254,8 @@ def breakdown(c, period, kind, domain):
     total = sum(known) + remainder if known or (ledger and not domain) else None
     return {
         "rows": rows,
+        "restricted": domains is not None,
+        "baseline_coverage": sum(r["has_baseline"] for r in rows),
         "total": total,
         "exact_total": str(total) if total is not None else None,
         "exact_remaining": str(remainder),
@@ -226,7 +264,8 @@ def breakdown(c, period, kind, domain):
         "domains": [
             x["domain"]
             for x in c.execute(
-                "select distinct data->>'domain' as domain from systems order by domain"
+                "select distinct data->>'domain' as domain from systems where (%s::text[] is null or data->>'domain'=any(%s)) order by domain",
+                (domains, domains),
             )
         ],
     }

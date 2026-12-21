@@ -11,5 +11,11 @@
   "coverage": "complete",
   "vat": "excluded",
   "included_in_plan": true,
-  "confirmed_savings_rub": 0
+  "confirmed_savings_rub": 0,
+  "can_reduce": true,
+  "permission_source": "SYN-CONTROL",
+  "permission_explicit": true,
+  "renewal": "2027-02-15",
+  "notice_days": 30,
+  "metric": "named"
 }
