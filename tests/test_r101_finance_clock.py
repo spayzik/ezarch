@@ -2,9 +2,14 @@
 
 import os
 from pathlib import Path
+from uuid import uuid4
 
+import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import event
+from sqlalchemy.schema import CreateSchema, DropSchema
 from test_core import client, post
 from test_portfolio_safety import setup_catalog
 
@@ -13,19 +18,56 @@ from apps.api.db import engine
 from apps.api.worker import claim, finish, process, work
 
 
-def test_reinstalled_finance_clock_does_not_restore_stale_amount():
-    assert os.environ["DB_NAME"] == engine.url.database == "ezarch_test"
+@pytest.fixture
+def isolated_schema():
+    if (
+        os.environ.get("DB_NAME") != "ezarch_test"
+        or engine.url.database != "ezarch_test"
+    ):
+        raise RuntimeError("Only a dedicated ezarch_test database is supported")
+    name = "qa_clock_" + uuid4().hex
+
+    # Fresh connections (NullPool) must never fall back to the public schema.
+    def bind(_dialect, _record, _args, params):
+        params["options"] = params.get("options", "") + " -c search_path=" + name
+
+    with engine.begin() as conn:
+        conn.execute(CreateSchema(name))
+    event.listen(engine, "do_connect", bind)
+    try:
+        verify_schema(name)
+        yield name
+    finally:
+        event.remove(engine, "do_connect", bind)
+        with engine.begin() as conn:
+            conn.execute(DropSchema(name, cascade=True))
+
+
+def verify_schema(name):
+    with tx() as c:
+        row = c.execute(
+            "select current_database() db,current_schema() ns,current_schemas(false) path"
+        ).fetchone()
+    if row != {"db": "ezarch_test", "ns": name, "path": [name]}:
+        raise RuntimeError("Refusing to change a nonisolated schema")
+
+
+def test_reinstalled_finance_clock_does_not_restore_stale_amount(isolated_schema):
     config = Config(str(Path.cwd() / "alembic.ini"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    command.upgrade(config, head)
     setup_catalog()
 
     def reinstall(previous=()):
-        # This regression concerns migration 028 only and must never drop any
-        # subsequent feature tables when the schema grows.
+        # Only the disposable schema belongs to this test. Never downgrade public.
+        verify_schema(isolated_schema)
         with tx() as c:
-            rev = c.execute("select version_num from alembic_version").fetchone()[
-                "version_num"
-            ]
-        assert rev == "028", "Use an isolated 028 database for this migration case"
+            assert (
+                c.execute("select version_num from alembic_version").fetchone()[
+                    "version_num"
+                ]
+                == head
+            )
         command.downgrade(config, "027")
         try:
             if previous:
@@ -42,7 +84,7 @@ def test_reinstalled_finance_clock_does_not_restore_stale_amount():
                         for r in rows
                     )
         finally:
-            command.upgrade(config, "028")
+            command.upgrade(config, head)
 
     def ask():
         return post(
