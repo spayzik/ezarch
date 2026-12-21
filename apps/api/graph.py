@@ -2,11 +2,14 @@ import re
 
 from fastapi import Query
 
+from . import map_layers
 from .core import columns, field_roles, require, roles, visible
 from .operations import service_evidence
 
 
 def register(api, User, DB):
+    map_layers.register(api, User, DB)
+
     @api.get("/graph/path")
     def path(
         interaction: str,
@@ -16,7 +19,7 @@ def register(api, User, DB):
         c=DB,
     ):
         rows = c.execute(
-            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code',id limit 151 offset %s",
+            f"select data from {visible(user, 'flows')} where data->>'interaction_id'=%s and data->>'environment'=%s order by data->>'local_code' collate catalog_numeric,id limit 151 offset %s",
             (interaction, environment, offset),
         ).fetchall()
         return {"steps": [r["data"] for r in rows[:150]], "truncated": len(rows) > 150}

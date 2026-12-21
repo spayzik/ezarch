@@ -111,7 +111,11 @@ def validate(c, items):
         require(i not in ids[k], "Повтор кода " + i, 422)
         ids[k].add(i)
         old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
-        if k == "aliases":
+        if k == "aliases" and d.get("restore_from"):
+            from .alias_ledger import check
+
+            check(c, d)
+        elif k == "aliases":
             require(
                 not old or old["data"] == d,
                 "Алиас уже закреплён за другой системой",
@@ -250,6 +254,9 @@ def advance(c, user, id, action, match=None):
             "update org set rev=rev+1 where rev=%s returning rev", (row["base"],)
         ).fetchone()
         require(rev, "Нужна повторная сверка", 409)
+        from .peer import verify_publication
+
+        verify_publication(c, row)
         versions = validate_versions(c, row["body"])
         affected = touched(c, row["body"])
         if row["removed_fields"]:
@@ -263,6 +270,11 @@ def advance(c, user, id, action, match=None):
         for k in tables:
             for t, d in row["body"]:
                 if k == t:
+                    if k == "aliases":
+                        from .alias_ledger import publish as publish_alias
+
+                        publish_alias(c, d, rev["rev"], id, user)
+                        continue
                     if k == "systems":
                         d = {
                             key: value

@@ -1,3 +1,4 @@
+import { Drafts } from "./Drafts";
 import {
   createContext,
   useEffect,
@@ -213,7 +214,9 @@ export function Sheet({
               )
                 node.current.close();
             }}
-            onClose={() => {
+            onClose={(event) => {
+              event.stopPropagation();
+              if (event.target !== event.currentTarget) return;
               set(false);
               opener.current?.focus();
             }}
@@ -246,10 +249,9 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 // Scoped to a single authenticated workspace. Never persist message text in storage.
-type Draft = { text: string; mention: string; reply?: number };
-export const DraftContext = createContext<Map<string, Draft> | null>(null);
+export const DraftContext = createContext<Drafts | null>(null);
 export function DraftScope({ children }: { children: ReactNode }) {
-  const [drafts] = useState(() => new Map<string, Draft>());
+  const [drafts] = useState(() => new Drafts());
   return (
     <DraftContext.Provider value={drafts}>{children}</DraftContext.Provider>
   );

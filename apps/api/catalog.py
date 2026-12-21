@@ -66,6 +66,7 @@ def register(api, User, DB):
         receiver: str = "",
         transport: str = "",
         lifecycle: Literal["", "archived", "active"] = "",
+        missing: Literal["", "owner", "fields"] = "",
         sort: str = "",
         dir: Literal["asc", "desc"] = "asc",
         after: str = "",
@@ -77,6 +78,18 @@ def register(api, User, DB):
         table = visible(user, kind)
         clauses = []
         args = []
+        if missing:
+            require(user == "analyst")
+            require(
+                (kind, missing) in (("systems", "owner"), ("flows", "fields")),
+                "Неизвестный фильтр",
+                422,
+            )
+            clauses.append(
+                "nullif(trim(r.data->>'owner_group'),'') is null"
+                if missing == "owner"
+                else "not exists(select 1 from fields p where p.flow=r.id)"
+            )
         if q.strip():
             terms = {
                 "systems": ["name", "purpose", "domain", "owner_group"],
@@ -116,10 +129,14 @@ def register(api, User, DB):
             args.append(lifecycle)
         filters = " and ".join(clauses) or "true"
         totals = c.execute(
-            f"select count(*) total,count(distinct r.data->>'interaction_id') interactions from {table} r where {filters}",
-            args,
+            f"select bool_or(r.id=%s) cursor_found,count(*) total,count(distinct r.data->>'interaction_id') interactions from {table} r where {filters}",
+            (before or after, *args),
         ).fetchone()
         require(not (before and after), "Укажите один курсор", 422)
+        found = totals.pop("cursor_found")
+        reset = bool(before or after) and not found
+        if reset:
+            before = after = ""
         desc = bool(before)
         extra = "r.id<%s" if desc else "r.id>%s"
         order = "desc" if desc else "asc"
@@ -146,11 +163,22 @@ def register(api, User, DB):
         else:
             sql = f"select r.data from {table} r where {filters} and {extra} order by r.id {order} limit %s"
         rows = c.execute(sql, (*args, before or after, limit + 1)).fetchall()
+        # A stale link may also name the very first/last item at the wrong end.
+        if not rows and totals["total"] and (before or after):
+            reset = True
+            before = after = ""
+            desc = False
+            if not sort:
+                sql = f"select r.data from {table} r where {filters} and r.id>%s order by r.id limit %s"
+            else:
+                sql = f"select r.data from {table} r where {filters} and r.id>%s order by {value} collate catalog_numeric {dir} nulls last,r.id limit %s"
+            rows = c.execute(sql, (*args, "", limit + 1)).fetchall()
         contents = [r["data"] for r in rows[:limit]]
         if desc:
             contents.reverse()
         return {
             **totals,
+            "cursor_reset": reset,
             "rows": contents,
             "has_previous": len(rows) > limit if desc else bool(after),
             "has_next": bool(before) if desc else len(rows) > limit,

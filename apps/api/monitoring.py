@@ -8,9 +8,9 @@ from urllib.parse import urlencode, urlsplit
 import httpx
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from .core import event, require, tx
+from .core import Jsonb, event, require, tx, who
 
 
 def seed(c):
@@ -46,14 +46,21 @@ def seed(c):
 
 def timeline(c, environment):
     return c.execute(
-        """select i.*,s.data->>'owner_group' as team from incident i join instances x on (i.instance,i.environment)=(x.id,x.environment) join systems s on s.id=x.system where i.environment=%s order by occurred""",
+        """select i.*,e.revision,e.source,e.up,e.recorded,
+           coalesce(e.snapshot->>'team',s.data->>'owner_group') as team
+           from incident i join instances x on (i.instance,i.environment)=(x.id,x.environment)
+           join systems s on s.id=x.system left join incident_evidence e on e.event_id=i.id
+           where i.environment=%s order by occurred,i.id""",
         (environment,),
     ).fetchall()
 
 
 def observe(instance, endpoint):
     if not endpoint:
-        return {"status": "Источник не настроен"}
+        return {
+            "status": "Источник не настроен",
+            "availability": "Нет актуальных данных",
+        }
     names = [
         "up",
         "cpu_ratio",
@@ -83,7 +90,16 @@ def observe(instance, endpoint):
             trust_env=False,
         )
         r.raise_for_status()
-        rows = r.json()["data"]["result"]
+        payload = r.json()
+        if (
+            not isinstance(payload, dict)
+            or payload.get("status", "success") != "success"
+            or payload.get("error")
+        ):
+            raise ValueError("Ошибка запроса к источнику")
+        rows = payload["data"]["result"]
+        if not isinstance(rows, list):
+            raise TypeError("Некорректный ответ источника")
         values = []
         for row in rows:
             labels = row["metric"]
@@ -99,9 +115,14 @@ def observe(instance, endpoint):
                 stamp, raw = max(row["values"], key=lambda pair: float(pair[0]))
             else:
                 stamp, raw = row["value"]
-            age = int(time.time() - float(stamp))
+            elapsed = time.time() - float(stamp)
+            if not math.isfinite(elapsed) or elapsed < 0:
+                continue
+            age = math.ceil(elapsed)
             value = float(raw)
-            if not math.isfinite(value) or age < 0:
+            if not math.isfinite(value) or (
+                labels["__name__"] == "up" and value not in (0, 1)
+            ):
                 continue
             status = "Норма"
             if age > instance["ttl"]:
@@ -123,12 +144,31 @@ def observe(instance, endpoint):
                     "status": status,
                 }
             )
+        live = {
+            v["value"]
+            for v in values
+            if v["name"] == "up" and v["age"] <= instance["ttl"]
+        }
+        availability = {
+            frozenset({1}): "Доступен",
+            frozenset({0}): "Отказ",
+            frozenset(): "Нет актуальных данных",
+        }.get(frozenset(live), "Противоречивые показатели")
         return {
+            "availability": availability,
             "status": "Получены показатели" if values else "Нет наблюдений",
             "values": values,
         }
-    except (httpx.HTTPError, ValueError, TypeError, KeyError, OverflowError):
-        return {"status": "Ошибка источника"}
+    except (
+        httpx.HTTPError,
+        ValueError,
+        TypeError,
+        KeyError,
+        OverflowError,
+        IndexError,
+        OSError,
+    ):
+        return {"status": "Ошибка источника", "availability": "Нет актуальных данных"}
 
 
 class Instance(BaseModel):
@@ -167,7 +207,128 @@ def grafana(row, events):
     return url.rstrip("/") + "/d/" + row["dashboard"] + "?" + urlencode(values)
 
 
+class Observation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    instance: str = Field(min_length=1, max_length=80)
+    environment: Literal["PROD", "TEST", "DEV"]
+    occurred: datetime
+    fact: str = Field(min_length=1, max_length=600)
+    classification: Literal["Факт", "Проверка", "Гипотеза", "Восстановление"]
+    source: str = Field(min_length=1, max_length=180)
+    up: int | None = Field(default=None, ge=0, le=1, strict=True)
+    flows: list[str] = Field(default_factory=list, max_length=150)
+
+
+def recorded_signal(row, signal, at):
+    # A recorded operator check is independent from live Prometheus data.
+    up = signal["up"]
+    age = max(0, math.ceil((at - signal["occurred"]).total_seconds()))
+    availability = (
+        ("Доступен" if up else "Отказ")
+        if up is not None and age <= row["ttl"]
+        else "Нет актуальных данных"
+    )
+    return {
+        "availability": availability,
+        "status": "Проверка эксплуатации",
+        "source": signal["source"],
+        "event": signal["id"],
+        "values": []
+        if up is None
+        else [
+            {
+                "name": "up",
+                "value": up,
+                "observed": signal["occurred"],
+                "age": age,
+                "status": "Устарело"
+                if age > row["ttl"]
+                else "Норма"
+                if up
+                else "Отказ",
+            }
+        ],
+    }
+
+
+def record(c, user, data):
+    require(
+        data.occurred.tzinfo and data.occurred <= datetime.now(UTC),
+        "Нужна дата с часовым поясом не позднее текущего момента",
+        422,
+    )
+    require(
+        data.classification != "Гипотеза" or data.up is None,
+        "Гипотеза не подтверждает доступность",
+        422,
+    )
+    require(len(data.flows) == len(set(data.flows)), "Повтор потока", 422)
+    rev = c.execute("select rev from org for share").fetchone()
+    require(rev, "Реестр не создан", 409)
+    instance = c.execute(
+        """select x.*,s.data->>'owner_group' team from instances x
+        join systems s on s.id=x.system where x.id=%s and x.environment=%s for share""",
+        (data.instance, data.environment),
+    ).fetchone()
+    require(instance, "Нет экземпляра в этом окружении", 404)
+    flows = c.execute(
+        """select data from flows where id=any(%s) and data->>'environment'=%s and
+        (sender=%s or receiver=%s) order by id for share""",
+        (data.flows, data.environment, instance["system"], instance["system"]),
+    ).fetchall()
+    require(len(flows) == len(data.flows), "Нужны потоки этой системы и среды", 422)
+    request = data.model_dump(mode="json")
+    request["flows"] = sorted(data.flows)
+    request["occurred"] = data.occurred.astimezone(UTC).isoformat()
+    created = c.execute(
+        """insert into incident(instance,environment,occurred,fact,classification)
+            values(%s,%s,%s,%s,%s) on conflict do nothing returning id""",
+        (
+            data.instance,
+            data.environment,
+            data.occurred,
+            data.fact,
+            data.classification,
+        ),
+    ).fetchone()
+    if not created:
+        old = c.execute(
+            """select i.id,e.revision,e.snapshot->'request' request from incident i
+          left join incident_evidence e on e.event_id=i.id where i.instance=%s and i.environment=%s and i.occurred=%s""",
+            (data.instance, data.environment, data.occurred),
+        ).fetchone()
+        require(
+            old and old.pop("request") == request,
+            "На этот момент зафиксированы другие сведения",
+            409,
+        )
+        return old
+    snapshot = {
+        "request": request,
+        "instance": instance,
+        "team": instance["team"],
+        "flows": [x["data"] for x in flows],
+    }
+    c.execute(
+        """insert into incident_evidence(event_id,revision,source,up,snapshot,actor)
+       values(%s,%s,%s,%s,%s,%s)""",
+        (created["id"], rev["rev"], data.source, data.up, Jsonb(snapshot), who(user)),
+    )
+    event(
+        c,
+        user,
+        "incident_observation",
+        {"event": created["id"], "revision": rev["rev"]},
+    )
+    return {"id": created["id"], "revision": rev["rev"]}
+
+
 def register(api, User, DB):
+    @api.post("/health/events")
+    def add_event(data: Observation, user=User, c=DB):
+        require(user == "ops")
+        return record(c, user, data)
+
     @api.post("/health/instances")
     def save(instance: Instance, user=User, c=DB):
         require(user == "ops")
@@ -204,7 +365,12 @@ def register(api, User, DB):
         return row
 
     @api.get("/health/instances")
-    def health(environment: str, user=User):
+    def health(
+        environment: str,
+        event_id: int | None = None,
+        flow_id: str | None = None,
+        user=User,
+    ):
         require(user in ("ops", "architect"))
         with tx() as c:
             rows = c.execute(
@@ -220,17 +386,90 @@ def register(api, User, DB):
                 """select e.proof,i.id as incident_id,i.instance,i.occurred,l.process,l.service,l.consumer,l.id service_id from incident_effects e join incident i on i.id=e.incident_id join operational_links l on l.id=e.service_id where i.environment=%s order by i.occurred""",
                 (environment,),
             ).fetchall()
+            if event_id is not None:
+                selected = next((x for x in events if x["id"] == event_id), None)
+                require(selected, "Нет события в выбранном окружении", 404)
+                evidence = c.execute(
+                    "select snapshot from incident_evidence where event_id=%s",
+                    (event_id,),
+                ).fetchone()
+                saved = evidence["snapshot"] if evidence else None
+                require(
+                    not flow_id
+                    or (
+                        saved
+                        and any(x["external_id"] == flow_id for x in saved["flows"])
+                    ),
+                    "Событие не относится к потоку",
+                    404,
+                )
+                instance = (
+                    saved["instance"]
+                    if saved
+                    else next(x for x in rows if x["id"] == selected["instance"])
+                )
+                signal = (
+                    recorded_signal(instance, selected, selected["occurred"])
+                    if saved
+                    else {
+                        "availability": "Нет актуальных данных",
+                        "status": "Исторический снимок отсутствует",
+                    }
+                )
+                return {
+                    "historical": True,
+                    "captured": bool(saved),
+                    "events": events,
+                    "placements": [],
+                    "effects": [x for x in effects if x["incident_id"] == event_id],
+                    "instances": [
+                        {**instance, "grafana": grafana(instance, [selected]), **signal}
+                    ],
+                    "paths": [
+                        {
+                            "instance": instance["id"],
+                            "data": flow,
+                            "evidence": selected["source"],
+                        }
+                        for flow in saved["flows"]
+                    ]
+                    if saved
+                    else [],
+                }
+            if flow_id:
+                target = c.execute(
+                    "select sender,receiver from flows where id=%s and data->>'environment'=%s",
+                    (flow_id, environment),
+                ).fetchone()
+                require(target, "Поток не найден в выбранной среде", 404)
+                rows = [
+                    x
+                    for x in rows
+                    if x["system"] in (target["sender"], target["receiver"])
+                ]
+                included = {x["id"] for x in rows}
+                events = [x for x in events if x["instance"] in included]
+                placements = [x for x in placements if x["instance"] in included]
+                effects = [x for x in effects if x["instance"] in included]
             paths = c.execute(
                 """select p.instance,p.evidence,f.data from incident_paths p join flows f on f.id=p.flow
                where p.environment=%s and f.data->>'environment'=p.environment order by f.data->>'local_code'""",
                 (environment,),
             ).fetchall()
+        if flow_id:
+            paths = [x for x in paths if x["data"]["external_id"] == flow_id]
+        endpoint = os.getenv("PROMETHEUS_URL")
+        latest = {x["instance"]: x for x in events if x["up"] is not None}
         return {
             "instances": [
                 {
                     **x,
                     "grafana": grafana(x, events),
-                    **observe(x, os.getenv("PROMETHEUS_URL")),
+                    **(
+                        recorded_signal(x, latest[x["id"]], datetime.now(UTC))
+                        if not endpoint and x["id"] in latest
+                        else observe(x, endpoint)
+                    ),
                 }
                 for x in rows
             ],

@@ -1,77 +1,132 @@
 import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
-import { role } from "./auth";
+import { role, headers } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
-import Scenario, { type Plan } from "./Scenario";
+import Scenario, { type Plan, money } from "./Scenario";
+import Initiatives, { type Initiative } from "./Initiatives";
+type Line = {
+  source: string;
+  amount: string;
+  share: number | null;
+  redacted?: boolean;
+  contract?: string;
+  vendor?: string;
+  currency?: string;
+  rate?: string;
+  rated?: string;
+  rate_source?: string;
+  vat_percent?: number;
+  baseline?: boolean;
+};
 type Data = {
   comparison: {
     year: number;
     kind: string;
-    total: number | null;
+    exact_total: string | null;
     covered: number;
   }[];
-  vendors: { vendor: string; amount: number; percent: number | null }[];
-  confirmed: number | null;
-  total: number | null;
+  vendors: { vendor: string; exact_amount: string; percent: number | null }[];
+  exact_total: string | null;
+  restricted: boolean;
+  baseline_coverage: number;
+  initiatives: Initiative[];
+  exact_approved: string;
+  exact_potential: string | null;
+  exact_confirmed: string | null;
   rows: {
     id: string;
     name: string;
-    amount: number | null;
-    lines: { source: string; amount: number; share: number }[] | null;
+    owner: string;
+    exact_amount: string | null;
+    lines: Line[] | null;
+    included: Line[] | null;
   }[];
   domains: string[];
-  remaining: number;
+  exact_remaining: string;
   expenses: {
     reference: string;
     vendor: string;
-    amount: number;
+    exact_amount: string;
     currency: string;
-    rate: string;
+    exact_rate: string;
     rated: string;
-    rub_net: number;
-    remaining: number;
+    rate_source?: string;
+    exact_rub_net: string;
+    exact_remaining: string;
     account: string;
     vat_percent: string;
+    contract?: string;
+    included: boolean;
   }[];
   estimate: {
     inactive: number;
+    used: number;
     seats: number;
-    potential: number;
-    confirmed: number;
-  };
+    exact_potential: string;
+  } | null;
   terms: {
     paid_seats: number;
-    annual_unit_price_rub: number;
-    active_unique_90d: number;
+    annual_unit_price_rub: number | string;
     min_seats: number;
     review_by: string;
     contract: string;
+    included_in_plan?: boolean;
+    metric?: string;
   };
   overlaps: { capability: string; systems: string[] }[];
+  renewals: {
+    contract: string;
+    system: string;
+    review_by: string;
+    owner: string;
+    potential: string | null;
+    document?: string;
+    needs_review: boolean;
+    can_reduce?: boolean | null;
+    reason?: string;
+  }[];
+  assessed: number;
   revision: number;
-  plans: { id: number; base: number; plan: Plan }[];
+  more_plans: boolean;
+  plans: { id: number; base: number; plan: Plan; overlap: boolean }[];
 };
-const money = (n: number | null) =>
-  n == null ? "Нет данных" : Number(n).toLocaleString("ru") + " ₽";
 export default function Portfolio() {
+  const location = useLocation();
+  return (
+    <PortfolioView
+      key={location.search}
+      params={new URLSearchParams(location.search)}
+    />
+  );
+}
+
+function PortfolioView({ params }: { params: URLSearchParams }) {
+  const [simulation, selectContract] = useState("");
+  const [pending, wait] = useState(false);
+  const [exportError, failExport] = useState("");
   const [data, set] = useState<Data>(),
-    [domain, scope] = useState(""),
+    [domain, scope] = useState(params.get("domain") || ""),
+    [error, warn] = useState(""),
     [tick, refresh] = useState(0),
     [year, period] = useState(() => {
-      const value = new URLSearchParams(location.search).get("period");
-      return value && /^20[0-9]{2}$/.test(value) ? value : "2026";
+      const value = params.get("period");
+      return value && /^(20[0-9]{2}|2100)$/.test(value) ? value : "2026";
     }),
-    [kind, mode] = useState("plan"),
+    [kind, mode] = useState(
+      params.get("kind") === "actual" ? "actual" : "plan",
+    ),
     [min, limit] = useState(""),
-    [detail, open] = useState(""),
+    [detail, open] = useState(params.get("system") || ""),
     [pair, preview] = useState<string[]>();
   useEffect(() => {
     let active = true;
+    warn("");
+    wait(true);
     api(
       "portfolio?period=" +
         year +
@@ -79,17 +134,69 @@ export default function Portfolio() {
         kind +
         "&domain=" +
         encodeURIComponent(domain) +
+        (simulation ? "&simulation=" + encodeURIComponent(simulation) : "") +
         (min ? "&minimum=" + min : ""),
-    ).then((d) => {
-      if (active) set(d);
-    });
+    )
+      .then((d) => {
+        if (active) {
+          set(d);
+          wait(false);
+        }
+      })
+      .catch((e) => {
+        if (active) {
+          set(undefined);
+          wait(false);
+          warn(e.message);
+        }
+      });
     return () => {
       active = false;
     };
-  }, [year, kind, min, domain, tick]);
+  }, [year, kind, min, domain, tick, simulation]);
+  if (error && !data)
+    return (
+      <Feedback
+        kind="error"
+        text={error}
+        retry={() => {
+          limit("");
+          selectContract("");
+          refresh(tick + 1);
+        }}
+      />
+    );
   if (!data) return <Feedback kind="loading" text="Загрузка портфеля…" />;
-  const { total, rows, estimate: e, terms: t } = data;
-  const full = rows.filter((r) => r.amount !== null).length;
+  const { exact_total: total, rows, estimate: e, terms: t } = data;
+  const licenseUrl = "/costs?" + new URLSearchParams({ period: year, domain });
+  const changeFilter = () => {
+    open("");
+    preview(undefined);
+    limit("");
+    selectContract("");
+    failExport("");
+    set(undefined);
+  };
+  async function download() {
+    failExport("");
+    try {
+      const response = await fetch(
+        "/api/v1/portfolio/export?" +
+          new URLSearchParams({ period: year, domain, kind }),
+        { headers, cache: "no-store" },
+      );
+      if (!response.ok) throw Error();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await response.blob());
+      a.download = "ezcost-" + year + "-" + kind + ".csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch {
+      failExport("Выгрузка недоступна. Проверьте права или повторите запрос.");
+    }
+  }
+
+  const full = rows.filter((r) => r.exact_amount !== null).length;
   return (
     <>
       <h1>ИТ-портфель</h1>
@@ -99,7 +206,7 @@ export default function Portfolio() {
           aria-label="Домен"
           value={domain}
           onChange={(e) => {
-            open("");
+            changeFilter();
             scope(e.target.value);
           }}
         >
@@ -111,22 +218,27 @@ export default function Portfolio() {
         <select
           value={year}
           aria-label="Год"
-          onChange={(x) => period(x.target.value)}
+          onChange={(x) => {
+            changeFilter();
+            period(x.target.value);
+          }}
         >
-          {!["2025", "2026", "2027"].includes(year) && <option>{year}</option>}
-          <option>2025</option>
-          <option>2026</option>
-          <option>2027</option>
+          {Array.from({ length: 101 }, (_, i) => (
+            <option key={i}>{2000 + i}</option>
+          ))}
         </select>
         <select
           value={kind}
           aria-label="Вид расходов"
-          onChange={(x) => mode(x.target.value)}
+          onChange={(x) => {
+            changeFilter();
+            mode(x.target.value);
+          }}
         >
           <option value="plan">План</option>
           <option value="actual">Факт</option>
         </select>
-        {role === "finance" && !domain && (
+        {role === "finance" && !data.restricted && !domain && (
           <FinanceImport
             key={"file" + year + kind}
             year={year}
@@ -134,7 +246,7 @@ export default function Portfolio() {
             refresh={() => refresh(tick + 1)}
           />
         )}
-        {role === "finance" && !domain && (
+        {role === "finance" && !data.restricted && !domain && (
           <CostEntry
             key={year + kind}
             year={year}
@@ -144,8 +256,36 @@ export default function Portfolio() {
           />
         )}
       </div>
-      {Number(data.remaining) > 0 && (
-        <p>Включено в общий итог без распределения · {money(data.remaining)}</p>
+      {exportError && <p role="alert">{exportError}</p>}
+      {error && (
+        <Feedback
+          kind="error"
+          text={error}
+          retry={() => {
+            limit("");
+            selectContract("");
+            refresh(tick + 1);
+          }}
+        />
+      )}
+      {Number(data.exact_remaining) > 0 && (
+        <p>
+          Включено в общий итог без распределения ·{" "}
+          {money(data.exact_remaining)}
+        </p>
+      )}
+      {data.baseline_coverage < rows.length && (
+        <p>
+          Годовая база · {data.baseline_coverage}/{rows.length}. В известную
+          сумму включены дополнительные статьи. Системы без сумм не приравнены к
+          нулю.
+        </p>
+      )}
+      {data.initiatives.some((x) => x.conflict) && (
+        <p role="status">
+          Есть конфликт инициатив. Спорные суммы исключены до выбора
+          альтернативы.
+        </p>
       )}
       <section className="metrics">
         <div>
@@ -159,18 +299,75 @@ export default function Portfolio() {
           </h2>
         </div>
         <div>
-          Потенциальная экономия
-          <h2 style={{ color: "#1464da" }}>{money(e?.potential)}</h2>
+          Потенциал · договоры {data.assessed}/{data.renewals.length}
+          <h2>
+            <Link to={licenseUrl}>{money(data.exact_potential)}</Link>
+          </h2>
+        </div>
+        <div>
+          Утверждённый план эффекта
+          <h2>{money(data.exact_approved)}</h2>
         </div>
         <div>
           Подтверждённая экономия
           <h2>
-            <Link to={"/costs?period=" + year}>{money(data.confirmed)}</Link>
+            <Link to={licenseUrl}>{money(data.exact_confirmed)}</Link>
           </h2>
         </div>
       </section>
       <div className="toolbar">
-        {role === "finance" && <Feeds onApplied={() => refresh(tick + 1)} />}
+        <Initiatives
+          items={data.initiatives}
+          systems={rows}
+          year={year}
+          domain={domain}
+          restricted={data.restricted}
+          refresh={() => {
+            limit("");
+            selectContract("");
+            refresh(tick + 1);
+          }}
+        />
+        {role === "finance" && !data.restricted && (
+          <Feeds onApplied={() => refresh(tick + 1)} />
+        )}
+        <Sheet title={<>Очередь продлений · {data.renewals.length}</>}>
+          <p>
+            Потенциал рассчитан только по договорам без подтверждения. Срок
+            указан для решения о продлении.
+          </p>
+          {!data.renewals.length && (
+            <Empty>Договоры за этот год не зарегистрированы</Empty>
+          )}
+          {data.renewals.map((r) => (
+            <section key={r.contract}>
+              <h3>
+                <Link
+                  to={
+                    licenseUrl + "&contract=" + encodeURIComponent(r.contract)
+                  }
+                >
+                  {r.contract} · {r.system}
+                </Link>
+              </h3>
+              <p>
+                До {r.review_by} · {r.owner || "Нет владельца"}
+              </p>
+              <p>
+                {r.reason ||
+                  (r.needs_review
+                    ? "Проверить документ"
+                    : r.document
+                      ? "Сверено · " + r.document
+                      : r.can_reduce === false
+                        ? "Сокращение запрещено"
+                        : r.potential === null
+                          ? "Уточнить использование и условия"
+                          : "Потенциал · " + money(r.potential))}
+              </p>
+            </section>
+          ))}
+        </Sheet>
         <Sheet title="План и факт за два года">
           <p>
             Покрытие по системам · {rows.length} всего. Выберите сумму для
@@ -179,8 +376,9 @@ export default function Portfolio() {
           {data.comparison.map((x) => (
             <p key={x.year + x.kind}>
               <button
-                disabled={x.total == null || x.year < 2025}
+                disabled={x.exact_total == null || x.year < 2000}
                 onClick={(e) => {
+                  changeFilter();
                   period(String(x.year));
                   mode(x.kind);
                   open("*");
@@ -188,12 +386,13 @@ export default function Portfolio() {
                 }}
               >
                 {x.year} · {x.kind === "plan" ? "План" : "Факт"} ·{" "}
-                {money(x.total)} · {x.covered}/{rows.length}
+                {money(x.exact_total)} · {x.covered}/{rows.length}
               </button>
             </p>
           ))}
         </Sheet>
-        {!domain && (
+        <button onClick={download}>Выгрузить CSV</button>
+        {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
               Доля в известных расходах за {year} год. Базовые суммы без
@@ -203,14 +402,14 @@ export default function Portfolio() {
             {data.vendors.map((v) => (
               <section key={v.vendor}>
                 <h3>
-                  {v.vendor} · {money(v.amount)} ·{" "}
+                  {v.vendor} · {money(v.exact_amount)} ·{" "}
                   {v.percent == null ? "—" : v.percent + "%"}
                 </h3>
                 {data.expenses
                   .filter((x) => x.vendor === v.vendor)
                   .map((x) => (
                     <p key={x.reference}>
-                      {x.reference} · {money(x.rub_net)}
+                      {x.reference} · {money(x.exact_rub_net)}
                     </p>
                   ))}
               </section>
@@ -218,64 +417,147 @@ export default function Portfolio() {
           </Sheet>
         )}
       </div>
-      <div className="money">
+      <div
+        className="money"
+        style={e ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}
+      >
         <div>
           <h2>Расходы по системам</h2>
           {!rows.length && <Empty>Нет систем по выбранным условиям</Empty>}
           {rows.map((r) => (
             <button className="bar" key={r.id} onClick={() => open(r.id)}>
-              {r.name}
+              <span style={{ overflowWrap: "anywhere" }}>{r.name}</span>
               <i
                 style={{
                   width:
-                    (100 * Number(r.amount)) / (Number(rows[0].amount) || 1) +
+                    (100 * Number(r.exact_amount)) /
+                      (Number(rows[0].exact_amount) || 1) +
                     "%",
                 }}
               />
-              {money(r.amount)}
+              <span style={{ overflowWrap: "anywhere" }}>
+                {money(r.exact_amount)}
+              </span>
             </button>
           ))}
         </div>
         {e && (
           <section>
-            <h2>Продление {t.contract}</h2>
+            <h2>
+              <Link
+                to={licenseUrl + "&contract=" + encodeURIComponent(t.contract)}
+              >
+                Продление {t.contract}
+              </Link>
+            </h2>
+            {data.renewals.length > 1 && (
+              <label>
+                Симуляция договора
+                <select
+                  value={t.contract}
+                  onChange={(event) => {
+                    limit("");
+                    selectContract(event.target.value);
+                  }}
+                >
+                  {data.renewals
+                    .filter(
+                      (x) => !x.reason && !x.document && x.potential != null,
+                    )
+                    .map((x) => (
+                      <option key={x.contract}>{x.contract}</option>
+                    ))}
+                </select>
+              </label>
+            )}
             <p>До {t.review_by}</p>
             <p>
-              {t.active_unique_90d} активных из {t.paid_seats} за 90 дней ·{" "}
-              {e.inactive} к проверке
+              {e.used} из {t.paid_seats} ·{" "}
+              {t.metric === "concurrent"
+                ? "пик"
+                : t.metric === "server"
+                  ? "развёрнуто"
+                  : "активных за 90 дней"}{" "}
+              · {e.inactive} к проверке
             </p>
-            <progress value={t.active_unique_90d} max={t.paid_seats} />
+            <progress value={e.used} max={t.paid_seats} />
             <label>
               Минимум по договору · сценарий
               <input
                 type="number"
-                min="0"
+                min={t.min_seats}
                 max={t.paid_seats}
                 value={min || t.min_seats}
                 onChange={(x) => limit(x.target.value)}
               />
             </label>
-            <b>
-              {e.seats} × {money(t.annual_unit_price_rub)} ={" "}
-              {money(e.potential)}
-            </b>
-            <p>Лицензии уже включены в план</p>
+            {pending ? (
+              <span role="status">Пересчёт…</span>
+            ) : (
+              <b>
+                {e.seats} × {money(t.annual_unit_price_rub)} ={" "}
+                {money(e.exact_potential)}
+              </b>
+            )}
+            {t.included_in_plan && <p>Лицензии уже включены в план</p>}
+            {min && (
+              <p>
+                Сценарий ограничен минимумом договора ({t.min_seats}). Итоговый
+                потенциал вверху дан по договорным условиям.
+              </p>
+            )}
           </section>
         )}
       </div>
       {detail && (
         <section>
+          {detail !== "*" && !rows.some((x) => x.id === detail) && (
+            <p>Система недоступна в выбранном периметре.</p>
+          )}
           <button onClick={() => open("")}>Закрыть</button>
           {rows
             .filter((r) => detail === "*" || detail === r.id)
             .map((r) => (
               <div key={r.id}>
                 <b>
-                  {r.id} · {year} · {money(r.amount)}
+                  {r.id} · {year} · {money(r.exact_amount)}
                 </b>
-                {r.lines?.map((l, i) => (
+                <p>
+                  <Link to={"/systems/" + encodeURIComponent(r.id)}>
+                    {r.name}
+                  </Link>{" "}
+                  · {r.owner || "Владелец не указан"}
+                </p>
+                {[...(r.lines || []), ...(r.included || [])].map((l, i) => (
                   <p key={i}>
-                    {l.source} · {l.share}% · {money(l.amount)}
+                    {r.included?.includes(l) && "В составе годовой суммы · "}
+                    {l.source} · {l.share != null && l.share + "% · "}
+                    {money(l.amount)}
+                    {l.vendor && " · " + l.vendor}
+                    {l.contract && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <Link
+                          to={
+                            licenseUrl +
+                            "&contract=" +
+                            encodeURIComponent(l.contract)
+                          }
+                        >
+                          {l.contract}
+                        </Link>
+                      </>
+                    )}
+                    {!l.baseline && !l.redacted && (
+                      <>
+                        {" "}
+                        · НДС {l.vat_percent}% · {l.currency} × {l.rate}{" "}
+                        {l.rated}{" "}
+                        {l.currency !== "RUB" &&
+                          (l.rate_source || "Источник курса не указан")}
+                      </>
+                    )}
                   </p>
                 ))}
               </div>
@@ -285,37 +567,51 @@ export default function Portfolio() {
       {data.expenses.length > 0 && (
         <>
           <h2>Статьи расходов</h2>
-          <table>
-            <thead>
-              <tr>
-                <th>Источник</th>
-                <th>Сумма с НДС</th>
-                <th>Курс</th>
-                <th>Без НДС</th>
-                <th>Остаток</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.expenses.map((x) => (
-                <tr key={x.reference}>
-                  <td>
-                    {x.reference} · {x.vendor} · {x.account}
-                  </td>
-                  <td>
-                    {x.amount} {x.currency} · {x.vat_percent}%
-                  </td>
-                  <td>
-                    {x.rate} {x.rated}
-                  </td>
-                  <td>{money(x.rub_net)}</td>
-                  <td>{money(x.remaining)}</td>
+          <div
+            className="tableFrame"
+            tabIndex={0}
+            role="region"
+            aria-label="Статьи расходов"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th>Источник</th>
+                  <th>Сумма с НДС</th>
+                  <th>Курс</th>
+                  <th>Без НДС</th>
+                  <th>Остаток</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.expenses.map((x) => (
+                  <tr key={x.reference}>
+                    <td>
+                      {x.reference} · {x.vendor} · {x.account}
+                      {x.included && " · В составе годовой суммы"}
+                      {x.contract && " · " + x.contract}
+                    </td>
+                    <td>
+                      {x.exact_amount} {x.currency} · {x.vat_percent}%
+                    </td>
+                    <td>
+                      {x.exact_rate} {x.rated}{" "}
+                      {x.currency !== "RUB" &&
+                        (x.rate_source || "Источник не указан")}
+                    </td>
+                    <td>{money(x.exact_rub_net)}</td>
+                    <td>{money(x.exact_remaining)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       <h2>Пересечения функций</h2>
+      {!data.overlaps.length && (
+        <Empty>Нет подтверждённых пересечений в выбранном периметре</Empty>
+      )}
       {data.overlaps.map((o) => (
         <div key={o.capability} className="row">
           {o.capability} · {o.systems.join(" и ")}
@@ -342,6 +638,14 @@ export default function Portfolio() {
           }}
         />
       )}
+      {!!data.plans.length && <h2>Решения о замене</h2>}
+      {data.plans.some((r) => r.overlap) && (
+        <p>
+          Варианты с общими системами пересекаются. Эффекты рассматриваются по
+          отдельности и не входят в подтверждённую экономию.
+        </p>
+      )}
+      {data.more_plans && <p>Показаны 25 последних вариантов за год.</p>}
       {data.plans.map((r) => (
         <Sheet
           key={r.id}
@@ -350,7 +654,8 @@ export default function Portfolio() {
             <>
               {" "}
               Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} ·
-              ревизия {r.base}{" "}
+              ревизия {r.base} {r.overlap && " · Пересечение"}
+              {r.plan.inputs?.due && " · до " + r.plan.inputs.due}{" "}
               {r.base !== data.revision ? "· Нужна повторная сверка" : ""}{" "}
             </>
           }

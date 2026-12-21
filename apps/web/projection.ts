@@ -1,6 +1,7 @@
 type Row = Record<string, string>;
 export function project(systems: Row[], flows: Row[], params: URLSearchParams) {
   const keys = [
+    "domain",
     "system",
     "direction",
     "environment",
@@ -43,6 +44,8 @@ export function project(systems: Row[], flows: Row[], params: URLSearchParams) {
         ? "archived"
         : "active";
     if (params.get("status") && params.get("status") !== status) return false;
+    const domain = params.get("domain");
+    if (domain && a.domain !== domain && b.domain !== domain) return false;
     const zone = params.get("zone");
     return !zone || zone === a.zone || zone === b.zone;
   });
@@ -55,6 +58,7 @@ export function project(systems: Row[], flows: Row[], params: URLSearchParams) {
 }
 export function mapLink(search: string, flow: string) {
   const p = new URLSearchParams(search);
+  if (p.get("flow") !== flow) p.delete("field");
   p.set("flow", flow);
   return "/map?" + p;
 }

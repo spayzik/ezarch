@@ -1,0 +1,42 @@
+.reviewTitle > button {
+  display: none;
+}
+@media (max-width: 640px) {
+  .reviewTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .reviewTitle h1 {
+    margin: 0;
+    font-size: 21px;
+  }
+  .reviewTitle > button {
+    display: inline-flex;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .toolbar.reviewTools:not(.expanded) {
+    display: none;
+  }
+  .reviewTitle ~ .queue .comparison form.reviewFieldForm {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .reviewFieldForm label:first-child {
+    grid-column: 1 / -1;
+  }
+  .reviewFieldForm label {
+    min-width: 0;
+    align-self: end;
+  }
+  .reviewFieldForm button {
+    white-space: normal;
+    padding-inline: 5px;
+  }
+  .reviewFieldForm button:not([value]) {
+    grid-column: 1 / -1;
+  }
+}

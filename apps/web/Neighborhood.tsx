@@ -1,14 +1,18 @@
-import { Feedback } from "./Workspace";
-import { useEffect, useState } from "react";
+import { useMapData } from "./MapContext";
+import { identity } from "./auth";
+import { mapLink } from "./projection";
+import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ReactFlow,
+  BaseEdge,
+  type EdgeProps,
   Background,
   Controls,
   Position,
   MarkerType,
 } from "@xyflow/react";
-import { api } from "./main";
+
 type Neighbor = {
   neighbor: string;
   incoming: number;
@@ -18,20 +22,37 @@ type Neighbor = {
 type Flow = Record<string, string>;
 type Group = { neighbors: Neighbor[]; truncated: boolean };
 
-function useData<T>(path: string) {
-  const [result, set] = useState<{ path: string; data: T }>();
-  useEffect(() => {
-    let mounted = true;
-    if (path)
-      api(path).then((data) => {
-        if (mounted) set({ path, data });
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [path]);
-  return result?.path === path ? result.data : undefined;
+function DirectionalEdge({
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  markerEnd,
+  style,
+}: EdgeProps) {
+  const dir = sourceX < targetX ? 1 : -1;
+  const bend = dir * 15;
+  const x = (sourceX + targetX) / 2;
+  return (
+    <BaseEdge
+      path={[
+        "M",
+        sourceX,
+        sourceY + bend / 2,
+        "C",
+        x,
+        sourceY + bend,
+        x,
+        targetY + bend,
+        targetX,
+        targetY + bend / 2,
+      ].join(" ")}
+      markerEnd={markerEnd}
+      style={style}
+    />
+  );
 }
+const edgeTypes = { directional: DirectionalEdge };
 
 export default function Neighborhood({ hub }: { hub: string }) {
   const [params, go] = useSearchParams();
@@ -41,24 +62,59 @@ export default function Neighborhood({ hub }: { hub: string }) {
     group = params.get("group") || "",
     offset = Number(params.get("offset") || 0),
     direction = params.get("direction") || "both",
-    cursor = params.get("cursor") || "";
+    cursor = params.get("cursor") || "",
+    before = params.get("before") || "",
+    list =
+      (params.get("list") ?? (window.innerWidth <= 640 ? "1" : "0")) === "1";
+  const cameraKey = JSON.stringify([
+    identity,
+    "groups",
+    system,
+    environment,
+    groupBy,
+    offset,
+  ]);
+  const camera = JSON.parse(sessionStorage[cameraKey] || "null");
+  const panel = useRef<HTMLElement>(null);
+  const prior = useRef(group);
+  useEffect(() => {
+    if (panel.current) panel.current.scrollTop = 0;
+    if (group)
+      panel.current?.querySelector("h2")?.focus({ preventScroll: true });
+    else if (prior.current)
+      [...(panel.current?.querySelectorAll<HTMLButtonElement>(".group") ?? [])]
+        .find((el) => el.value === prior.current)
+        ?.focus();
+    prior.current = group;
+  }, [group, cursor, before, direction]);
   const query = { system, environment, groupBy };
-  const data = useData<Group>(
+  const { data, feedback } = useMapData<Group>(
     "graph/neighbors?" +
       new URLSearchParams({ ...query, offset: String(offset) }),
   );
-  const detail = useData<{ rows: Flow[]; truncated: boolean }>(
+  const { data: detail, feedback: loading } = useMapData<{
+    rows: Flow[];
+    truncated: boolean;
+    has_previous: boolean;
+  }>(
     group
       ? "graph/groups?" +
-          new URLSearchParams({ ...query, group, cursor, direction })
+          new URLSearchParams({ ...query, group, cursor, before, direction })
       : "",
   );
   const update = (patch: Record<string, string>) =>
-    go({ system, env: environment, by: groupBy, ...patch });
+    go({
+      system,
+      env: environment,
+      by: groupBy,
+      list: list ? "1" : "0",
+      ...patch,
+    });
   if (!data)
     return (
       <article>
-        <Feedback kind="loading" text="Загрузка связей…" />
+        {feedback}
+        <Link to="/map">Сбросить выбор</Link>
       </article>
     );
   const groups = data.neighbors;
@@ -90,7 +146,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
   ];
   return (
     <>
-      <header>
+      <header className="groupHeader">
         <h2>Связи · {system}</h2>
         <select
           aria-label="Окружение"
@@ -110,86 +166,152 @@ export default function Neighborhood({ hub }: { hub: string }) {
           <option value="interface">Интерфейсы</option>
           <option value="neighbor">Соседние ИС</option>
         </select>
+        <button
+          onClick={() => {
+            const next = new URLSearchParams(params);
+            next.set("list", list ? "0" : "1");
+            go(next);
+          }}
+        >
+          {list ? "Карта" : "Список"}
+        </button>
       </header>
-      <div className="canvas">
-        <div className="graph">
-          <ReactFlow
-            key={system + environment + groupBy + offset}
-            nodes={nodes}
-            edges={groups.flatMap((g, i) =>
-              (["in", "out"] as const).flatMap((dir) => {
-                const incoming = dir === "in";
-                const count = incoming ? g.incoming : g.outgoing;
-                if (!count) return [];
-                const marker = {
-                  type: MarkerType.ArrowClosed,
-                  width: 18,
-                  height: 18,
-                };
-                return [
-                  {
-                    id: i + "-" + dir,
-                    source: incoming ? String(i) : "center",
-                    target: incoming ? "center" : String(i),
-                    type: incoming ? "straight" : "smoothstep",
-                    label: (incoming ? "← " : "→ ") + count,
-                    markerEnd: marker,
-                  },
-                ];
-              }),
-            )}
-            fitView
-            minZoom={0.06}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            onNodeClick={(_, n) => {
-              if (n.id !== "center") selected(groups[+n.id].neighbor);
+      <div className={"canvas" + (list ? " groupList" : "")}>
+        {!list && (
+          <div
+            className="graph groupChart"
+            onKeyDownCapture={(e) => {
+              if (e.key !== "Enter") return;
+              const node = (e.target as HTMLElement).closest<HTMLElement>(
+                ".react-flow__node",
+              );
+              const id = node?.dataset.id;
+              if (id && id !== "center") {
+                e.stopPropagation();
+                selected(groups[Number(id)].neighbor);
+              }
             }}
-            onEdgeClick={(_, e) =>
-              update({
-                group:
-                  groups[Number(e.source === "center" ? e.target : e.source)]
-                    .neighbor,
-                offset: String(offset),
-                direction: e.id.split("-")[1],
-              })
-            }
           >
-            <Controls />
-            <Background gap={19} />
-          </ReactFlow>
-        </div>
-        <article className="groups">
+            <ReactFlow
+              key={cameraKey}
+              edgeTypes={edgeTypes}
+              defaultViewport={camera || undefined}
+              onMoveEnd={(_, view) => {
+                sessionStorage[cameraKey] = JSON.stringify(view);
+              }}
+              nodes={nodes}
+              edges={groups.flatMap((g, i) =>
+                (["in", "out"] as const).flatMap((dir) => {
+                  const incoming = dir === "in";
+                  const count = incoming ? g.incoming : g.outgoing;
+                  if (!count) return [];
+                  const marker = {
+                    type: MarkerType.ArrowClosed,
+                    width: 18,
+                    height: 18,
+                  };
+                  return [
+                    {
+                      id: i + "-" + dir,
+                      source: incoming ? String(i) : "center",
+                      target: incoming ? "center" : String(i),
+                      type: "directional",
+                      ariaLabel:
+                        (incoming ? "Входящие из " : "Исходящие в ") +
+                        g.neighbor +
+                        " · " +
+                        count,
+                      style: {
+                        stroke: incoming ? "#52738b" : "#3f72b5",
+                        strokeWidth: 1.6,
+                      },
+                      markerEnd: marker,
+                    },
+                  ];
+                }),
+              )}
+              fitView={!camera}
+              minZoom={0.06}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              onNodeClick={(_, n) => {
+                if (n.id !== "center") selected(groups[+n.id].neighbor);
+              }}
+              onEdgeClick={(_, e) =>
+                update({
+                  group:
+                    groups[Number(e.source === "center" ? e.target : e.source)]
+                      .neighbor,
+                  offset: String(offset),
+                  direction: e.id.split("-")[1],
+                })
+              }
+            >
+              <Controls />
+              <Background gap={19} />
+            </ReactFlow>
+          </div>
+        )}
+        <article
+          className="groups"
+          ref={panel}
+          onKeyDown={(e) => {
+            if (group && e.key === "Escape") {
+              e.stopPropagation();
+              update({ offset: String(offset) });
+            }
+          }}
+        >
           {group ? (
             <>
               <button onClick={() => update({ offset: String(offset) })}>
                 Все группы
               </button>
-              <h2>{group}</h2>
-              <select
-                aria-label="Направление сообщения"
-                value={direction}
-                onChange={(e) =>
-                  update({
-                    group,
-                    offset: String(offset),
-                    direction: e.target.value,
-                  })
-                }
-              >
-                <option value="both">Все сообщения</option>
-                <option value="in">Входящие</option>
-                <option value="out">Исходящие</option>
-              </select>
-              {cursor && (
-                <button
-                  onClick={() =>
-                    update({ group, offset: String(offset), direction })
+              <h2 tabIndex={-1}>{group}</h2>
+              <p>
+                {system} · {environment}
+              </p>
+              <div className="toolbar">
+                <select
+                  aria-label="Направление сообщения"
+                  value={direction}
+                  onChange={(e) =>
+                    update({
+                      group,
+                      offset: String(offset),
+                      direction: e.target.value,
+                    })
                   }
                 >
-                  В начало группы
-                </button>
-              )}
+                  <option value="both">Все сообщения</option>
+                  <option value="in">Входящие</option>
+                  <option value="out">Исходящие</option>
+                </select>
+                {(cursor || before) && (
+                  <button
+                    onClick={() =>
+                      update({ group, offset: String(offset), direction })
+                    }
+                  >
+                    В начало группы
+                  </button>
+                )}
+                {detail?.has_previous && detail.rows.length > 0 && (
+                  <button
+                    onClick={() =>
+                      update({
+                        group,
+                        offset: String(offset),
+                        direction,
+                        before: detail.rows[0].external_id,
+                      })
+                    }
+                  >
+                    Предыдущие потоки
+                  </button>
+                )}
+              </div>
+              {loading}
               {detail && !detail.rows.length && (
                 <p>Нет потоков в этом направлении</p>
               )}
@@ -201,12 +323,12 @@ export default function Neighborhood({ hub }: { hub: string }) {
               {detail?.rows.map((f) => (
                 <Link
                   key={f.external_id}
-                  to={"/map?flow=" + encodeURIComponent(f.external_id)}
+                  to={mapLink(params.toString(), f.external_id)}
                 >
                   {f.local_code} · {f.sender} → {f.receiver}
                 </Link>
               ))}
-              {detail?.truncated && (
+              {detail?.truncated && detail.rows.length > 0 && (
                 <button
                   onClick={() =>
                     update({
@@ -224,11 +346,15 @@ export default function Neighborhood({ hub }: { hub: string }) {
           ) : (
             <>
               <h2>Выберите группу</h2>
+              <p>
+                {system} · {environment} · направление сообщений
+              </p>
               {!groups.length && <p>Нет доступных связей в этом окружении</p>}
               {groups.map((g) => (
                 <button
                   key={g.neighbor}
                   className="group"
+                  value={g.neighbor}
                   onClick={() => selected(g.neighbor)}
                 >
                   {g.neighbor} · {g.systems} ИС

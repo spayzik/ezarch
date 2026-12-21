@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from . import (
     access,
+    alias_ledger,
     assignments,
     assistant,
     attestation,
@@ -27,6 +28,7 @@ from . import (
     licenses,
     lineage,
     monitoring,
+    onboarding,
     operations,
     peer,
     portfolio,
@@ -176,6 +178,8 @@ def setup(body: Setup, user=User, c=DB):
 
 @api.get("/state")
 def state(user=User, c=DB):
+    if user in ("auditor", "sales_reader"):
+        c.execute("select rev from org for share")
     if user == "auditor":
         c.execute("select version from audit_scope for share")
     data = catalog(c, user)
@@ -190,11 +194,7 @@ def state(user=User, c=DB):
         data.update(fields=[], mapping=[])
     return dict(
         **data,
-        access_version=c.execute("select version from audit_scope").fetchone()[
-            "version"
-        ]
-        if user == "auditor"
-        else None,
+        access_version=access.scope_version(c, user),
         org=c.execute("select * from org").fetchone(),
         changes=c.execute("select * from changes order by id desc limit 50").fetchall()
         if admin
@@ -264,8 +264,27 @@ def job(id: int, user=User, c=DB):
     if kind == "assistant" and row["status"] == "done":
         require(
             row["result"].get("scope") == str(user)
-            and row["result"].get("tool") in assistant.tools(user)
+            and (
+                row["result"].get("tool") in assistant.tools(user)
+                or (
+                    row["result"].get("tool") == ""
+                    and row["result"].get("outcome") in ("clarify", "no_data")
+                    and row["result"].get("facts") == []
+                )
+            )
         )
+        if row["result"]["tool"] in assistant.financial_tools:
+            current = c.execute("select version from finance_clock").fetchone()[
+                "version"
+            ]
+            if row["result"].get("finance_version") != current:
+                return {
+                    "id": id,
+                    "status": "cancelled",
+                    "result": {
+                        "error": "Финансовые данные изменились. Повторите расчёт."
+                    },
+                }
     if kind == "import":
         require(user == "analyst")
     return row
@@ -333,6 +352,7 @@ feeds.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
+alias_ledger.register(api, User, DB)
 attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
@@ -346,6 +366,7 @@ edits.register(api, User, DB)
 comments.register(api, User, DB)
 finance_import.register(api, User, DB)
 peer.register(api, User, DB)
+onboarding.register(api, User, DB)
 app.include_router(api)
 
 

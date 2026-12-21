@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import {
   Panel,
   useReactFlow,
@@ -19,9 +20,11 @@ type View = {
 };
 export default function MapViews({
   flow,
+  cameraKey,
   move,
 }: {
   flow: string;
+  cameraKey: string;
   move: (x: View["layout"]) => void;
 }) {
   const rf = useReactFlow();
@@ -52,7 +55,7 @@ export default function MapViews({
     move(view.layout);
     for (const [code, position] of Object.entries(view.layout))
       localStorage[identity + ":" + code] = JSON.stringify(position);
-    sessionStorage[identity + ":camera"] = JSON.stringify(view.viewport);
+    sessionStorage[cameraKey] = JSON.stringify(view.viewport);
     navigate("/map?flow=" + encodeURIComponent(view.flow));
     await rf.setViewport(view.viewport);
     toggle(false);
@@ -64,7 +67,8 @@ export default function MapViews({
       </button>
       {open && (
         <section>
-          <form
+          <WorkspaceForm
+            draft={"map-view-" + flow}
             onSubmit={async (e) => {
               e.preventDefault();
               const form = new FormData(e.currentTarget);
@@ -96,7 +100,7 @@ export default function MapViews({
               Повторное сохранение с тем же названием обновит ваш вид.
             </small>
             <button className="primary">Сохранить вид</button>
-          </form>
+          </WorkspaceForm>
           {message && <p role="status">{message}</p>}
           {views.map((v) => (
             <div key={v.id} className="row">

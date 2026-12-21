@@ -1,0 +1,35 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "version": "2.1",
+    "title": "Prices"
+  },
+  "paths": {
+    "/prices": {
+      "post": {
+        "operationId": "price",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "input",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "price": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

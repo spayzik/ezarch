@@ -1,9 +1,10 @@
 import { ArrowUpRight } from "lucide-react";
 import { Feedback } from "./Workspace";
 import { useEffect, useState, useRef } from "react";
-import { session } from "./auth";
+import { session, identity, role } from "./auth";
 import { api } from "./main";
-import { Link } from "react-router-dom";
+import { FinancialSnapshot } from "./FinancialSnapshot";
+import { Link, useLocation } from "react-router-dom";
 const names: Record<string, string> = {
   search_catalog: "Поиск системы",
   search_documents: "Поиск по документам",
@@ -18,23 +19,72 @@ const names: Record<string, string> = {
   review_links: "Связи на проверке",
   propose_change: "Предложить изменение",
 };
+type RequestFields = Record<string, string>;
+// Keep only a few inputs in the signed-in document. The history entry
+// contains the numeric job ID, never the question or its answer.
+const recent = new Map<number, { owner: string; fields: RequestFields }>();
+function rememberJob(id?: number, fields?: RequestFields) {
+  const state = { ...history.state };
+  if (state.assistantJob) recent.delete(state.assistantJob);
+  delete state.assistantJob;
+  if (id && fields) {
+    if (recent.size >= 10) recent.delete(recent.keys().next().value!);
+    recent.set(id, { owner: identity, fields });
+    state.assistantJob = id;
+  }
+  history.replaceState(state, "");
+}
 type Result = {
+  jobID?: number;
   revision: number;
+  snapshot?: string;
+  observed_at?: string;
+  outcome?: "answer" | "clarify" | "no_data";
+  clarification?: string;
+  conflicts?: { system: string; source: string; versions: string[] }[];
+  historical?: boolean;
+  period?: number;
+  environment?: string;
   facts: [string, string][];
   gap: string;
   tool?: string;
   error?: string;
 };
-export default function Assistant({
-  context = "",
-  tool = "",
-  embedded = false,
-}: {
-  context?: string;
-  tool?: string;
-  embedded?: boolean;
-}) {
+async function readReply(id: number): Promise<Result> {
+  const { status, result } = await api("jobs/" + id);
+  if (
+    status === "done" &&
+    result?.scope === role &&
+    (result?.tool in names ||
+      (result?.tool === "" &&
+        result?.outcome === "clarify" &&
+        !result?.facts?.length))
+  ) {
+    return { ...result, jobID: id };
+  }
+  return {
+    error:
+      (status === "cancelled" && result?.error) ||
+      "Предыдущий ответ недоступен. Повторите запрос.",
+    revision: 0,
+    gap: "",
+    facts: [],
+  };
+}
+type Props = { context?: string; tool?: string; embedded?: boolean };
+export default function Assistant(props: Props) {
+  const { search } = useLocation();
+  const snapshot = new URLSearchParams(search).get("snapshot");
+  if (snapshot && !props.embedded)
+    return <FinancialSnapshot key={snapshot} id={snapshot} />;
+  return <QuestionForm key={props.context} {...props} />;
+}
+function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
+  const locationParams = new URLSearchParams(location.search);
+  const [restored, restore] = useState<RequestFields>({});
+  const [unavailable, fail] = useState(false);
+  const [attempt, retry] = useState(0);
   const [config, set] = useState<{
       tools: string[];
       configured: boolean;
@@ -44,13 +94,110 @@ export default function Assistant({
     [answer, show] = useState<Result>(),
     [busy, wait] = useState(false);
   useEffect(() => {
-    api("assistant").then(set);
-  }, []);
+    let active = true;
+    api("assistant").then(
+      async (value) => {
+        if (!active) return;
+        const id = history.state?.assistantJob;
+        const saved =
+          !embedded && Number.isSafeInteger(id) ? recent.get(id) : undefined;
+        if (saved && saved.owner === identity) {
+          try {
+            const result = await readReply(id);
+            if (!active) return;
+            if (result.error) rememberJob();
+            else if (
+              value.tools.includes(result.tool) ||
+              result.outcome === "clarify"
+            )
+              restore(saved.fields);
+            else throw Error();
+            show(result);
+          } catch {
+            if (!active) return;
+            rememberJob();
+            show({
+              error:
+                "Предыдущий ответ недоступен. Проверьте права или повторите запрос.",
+              revision: 0,
+              gap: "",
+              facts: [],
+            });
+          }
+        }
+        set(value);
+      },
+      () => {
+        if (active) fail(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt, embedded]);
+  useEffect(() => {
+    const id = answer?.jobID;
+    if (!id) return;
+    let active = true;
+    let pending = false;
+    const verify = async () => {
+      if (pending || document.hidden) return;
+      pending = true;
+      const refreshed = await readReply(id).catch(() => ({
+        error: "Не удалось проверить актуальность ответа. Повторите запрос.",
+        revision: 0,
+        gap: "",
+        facts: [],
+      }));
+      pending = false;
+      if (!active || !refreshed.error) return;
+      if (!embedded && history.state?.assistantJob === id) rememberJob();
+      const input = form.current?.elements.namedItem(
+        "query",
+      ) as HTMLInputElement | null;
+      if (input) input.value = "";
+      restore({});
+      show(refreshed);
+    };
+    const timer = setInterval(verify, 10000);
+    window.addEventListener("focus", verify);
+    document.addEventListener("visibilitychange", verify);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", verify);
+      document.removeEventListener("visibilitychange", verify);
+    };
+  }, [answer?.jobID, embedded]);
+  function clearReply() {
+    show(undefined);
+    if (!embedded && history.state?.assistantJob) rememberJob();
+  }
+  function prepare(key: string, value: string) {
+    const fields = form.current!.elements;
+    (fields.namedItem("tool") as HTMLSelectElement).value = key;
+    const input = fields.namedItem("query") as HTMLInputElement;
+    input.value = value;
+    clearReply();
+    input.focus();
+  }
   return (
     <>
       {!embedded && <h1>AI-архитектор</h1>}
       {context && <p className="context">Контекст · {context}</p>}
-      {!config && <Feedback kind="loading" text="Загрузка инструментов…" />}
+      {unavailable && (
+        <Feedback
+          kind="error"
+          text="Инструменты недоступны"
+          retry={() => {
+            fail(false);
+            retry(attempt + 1);
+          }}
+        />
+      )}
+      {!unavailable && !config && (
+        <Feedback kind="loading" text="Загрузка инструментов…" />
+      )}
       {config && (
         <>
           <p>
@@ -61,6 +208,9 @@ export default function Assistant({
           <form
             ref={form}
             className="ask"
+            aria-busy={busy}
+            autoComplete="off"
+            onChange={clearReply}
             onSubmit={async (e) => {
               e.preventDefault();
               const body = Object.fromEntries(
@@ -76,18 +226,45 @@ export default function Assistant({
               )
                 return;
               wait(true);
-              show(undefined);
+              clearReply();
               try {
                 const j = await api("assistant", {
                   ...body,
+                  ...(embedded &&
+                  context &&
+                  !body.tool &&
+                  ["trace_field", "describe_flow", "search_catalog"].includes(
+                    tool,
+                  )
+                    ? {
+                        entity: context,
+                        entity_kind:
+                          tool === "trace_field"
+                            ? "field"
+                            : tool === "describe_flow"
+                              ? "flow"
+                              : "system",
+                      }
+                    : {}),
                   confirmed: body.tool === "propose_change",
                 });
                 if (body.tool !== "propose_change") track(j.id);
                 for (let i = 0; i < (config.timeout + 18) * 2; i++) {
                   await new Promise((r) => setTimeout(r, 500));
+                  if (!form.current) return;
                   const d = await api("jobs/" + j.id);
+                  if (!form.current) return;
                   if (d.result) {
-                    show(d.result);
+                    if (
+                      !embedded &&
+                      d.status === "done" &&
+                      d.result.tool !== "propose_change"
+                    )
+                      rememberJob(j.id, body as RequestFields);
+                    show({
+                      ...d.result,
+                      jobID: d.status === "done" ? j.id : undefined,
+                    });
                     return;
                   }
                 }
@@ -106,9 +283,13 @@ export default function Assistant({
             }}
           >
             <select
+              disabled={busy}
               aria-label="Инструмент"
               name="tool"
-              defaultValue={config.tools.includes(tool) ? tool : undefined}
+              defaultValue={
+                restored.tool ??
+                (config.tools.includes(tool) ? tool : undefined)
+              }
             >
               {config.configured && <option value="">Выбор моделью</option>}
               {config.tools.map((k) => (
@@ -121,48 +302,60 @@ export default function Assistant({
               Система, шаг, поле или вопрос
               <input
                 name="query"
-                defaultValue={context}
+                disabled={busy}
+                defaultValue={restored.query ?? context}
                 placeholder="ERP, A2, Price, PROD…"
                 maxLength={160}
                 required
               />
             </label>
-            {!embedded && (
-              <>
+            <>
+              <label>
+                Окружение
+                <select
+                  disabled={busy}
+                  name="environment"
+                  defaultValue={
+                    restored.environment ?? locationParams.get("env") ?? ""
+                  }
+                >
+                  <option value="">Из запроса</option>
+                  <option>PROD</option>
+                  <option>TEST</option>
+                  <option>DEV</option>
+                </select>
+              </label>
+              {config.tools.includes("calculate_tco") && (
                 <label>
-                  Окружение
-                  <select name="environment">
-                    <option value="">Из запроса</option>
-                    <option>PROD</option>
-                    <option>TEST</option>
-                    <option>DEV</option>
-                  </select>
+                  Год расходов
+                  <input
+                    name="period"
+                    disabled={busy}
+                    type="number"
+                    min="2000"
+                    max="2099"
+                    defaultValue={
+                      restored.period ?? locationParams.get("period") ?? "2026"
+                    }
+                  />
                 </label>
-                {config.tools.includes("calculate_tco") && (
-                  <label>
-                    Год расходов
-                    <input
-                      name="period"
-                      type="number"
-                      min="2000"
-                      max="2099"
-                      defaultValue="2026"
-                    />
-                  </label>
-                )}
-                {config.tools.includes("trace_field") && (
-                  <label>
-                    Ревизия пути
-                    <input
-                      name="revision"
-                      type="number"
-                      min="1"
-                      placeholder="Текущая"
-                    />
-                  </label>
-                )}
-              </>
-            )}
+              )}
+              {config.tools.includes("trace_field") && (
+                <label>
+                  Ревизия пути
+                  <input
+                    name="revision"
+                    disabled={busy}
+                    defaultValue={
+                      restored.revision ?? locationParams.get("revision") ?? ""
+                    }
+                    type="number"
+                    min="1"
+                    placeholder="Текущая"
+                  />
+                </label>
+              )}
+            </>
             <button disabled={busy} className="primary">
               {busy ? "Проверяю…" : "Выполнить"}
             </button>
@@ -195,16 +388,7 @@ export default function Assistant({
                     key={key}
                     type="button"
                     disabled={busy}
-                    onClick={() => {
-                      const fields = form.current!.elements;
-                      (fields.namedItem("tool") as HTMLSelectElement).value =
-                        key;
-                      const input = fields.namedItem(
-                        "query",
-                      ) as HTMLInputElement;
-                      input.value = q;
-                      input.focus();
-                    }}
+                    onClick={() => prepare(key, q)}
                   >
                     {names[key]} · {q}
                   </button>
@@ -216,18 +400,83 @@ export default function Assistant({
       {answer &&
         (answer.error ? (
           <Feedback kind="error" text={answer.error} />
+        ) : answer.outcome === "clarify" ? (
+          <section className="answer" aria-live="polite">
+            <h2>Уточните запрос</h2>
+            <p>{answer.clarification}</p>
+            <button
+              onClick={() =>
+                form.current
+                  ?.querySelector<HTMLInputElement>("input[name=query]")
+                  ?.focus()
+              }
+            >
+              Уточнить
+            </button>
+          </section>
         ) : (
-          <section className="answer">
-            <h2>
-              {names[answer.tool || ""]} · Ревизия {answer.revision}
-            </h2>
-            {!!answer.facts.length && <h3>Источники</h3>}
+          <section className="answer" aria-live="polite">
+            <h2>{names[answer.tool || ""]}</h2>
+            <p className="context">
+              {answer.historical ? "Снимок контракта" : "Реестр"} · ревизия{" "}
+              {answer.revision}
+              {answer.environment && " · " + answer.environment}
+              {answer.period && " · " + answer.period + " г."}
+              {answer.observed_at &&
+                " · " + new Date(answer.observed_at).toLocaleString("ru")}
+            </p>
+            {answer.facts.length ? (
+              <h3>Источники</h3>
+            ) : (
+              <h3>Нет подтверждённых данных</h3>
+            )}
             {answer.facts.map(([fact, url], i) => (
-              <Link to={url} key={i}>
-                {fact} <ArrowUpRight aria-hidden="true" />
+              <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
+                {fact} <br />
+                {url.startsWith("/contracts?")
+                  ? "Показать путь"
+                  : answer.period
+                    ? "Открыть затраты"
+                    : "Открыть источник"}{" "}
+                <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
+            {answer.snapshot && (
+              <Link to={answer.snapshot}>
+                Открыть снимок расчёта <ArrowUpRight aria-hidden="true" />
+              </Link>
+            )}
+            {answer.conflicts?.map((group) => (
+              <p key={group.system + group.source}>
+                Разные версии источника {group.source} для {group.system} ·{" "}
+                {group.versions.length}. Сверьте расхождения с владельцем.
+              </p>
+            ))}
             <p>{answer.gap}</p>
+            {!answer.historical &&
+              answer.tool !== "propose_change" &&
+              config?.tools.includes("propose_change") && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    prepare(
+                      "propose_change",
+                      "Проверить в ревизии " +
+                        answer.revision +
+                        " · " +
+                        String(
+                          (
+                            form.current!.elements.namedItem(
+                              "query",
+                            ) as HTMLInputElement
+                          ).value,
+                        ).slice(0, 100),
+                    )
+                  }
+                >
+                  Создать предложение
+                </button>
+              )}
           </section>
         ))}
     </>

@@ -1,0 +1,29 @@
+dn: ou=allowed,dc=example,dc=org
+objectClass: organizationalUnit
+ou: allowed
+
+dn: uid=owner,ou=allowed,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: owner
+cn: Synthetic Owner
+sn: Owner
+
+dn: uid=deputy,ou=allowed,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: deputy
+cn: Synthetic Deputy
+sn: Deputy
+
+dn: cn=integration,ou=allowed,dc=example,dc=org
+objectClass: groupOfNames
+cn: integration
+member: uid=owner,ou=allowed,dc=example,dc=org
+member: uid=deputy,ou=allowed,dc=example,dc=org
+owner: uid=owner,ou=allowed,dc=example,dc=org
+seeAlso: uid=deputy,ou=allowed,dc=example,dc=org
+
+dn: uid=outside,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: outside
+cn: Synthetic Outside
+sn: Outside

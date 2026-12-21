@@ -1,8 +1,11 @@
 import csv
 import logging
 import time
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from threading import Event, Thread
 
+import httpx
 from fastapi import HTTPException
 from psycopg import OperationalError
 from sqlalchemy.exc import OperationalError as ConnectionFailure
@@ -49,7 +52,7 @@ def process(j):
     if j["kind"] == "poll":
         from .feeds import process as poll
 
-        return poll(j)
+        return poll(j, complete)
     if j["kind"] == "assistant":
         from .assistant import run
         from .identity import worker_actor
@@ -63,25 +66,50 @@ def process(j):
         return preview(c, parsed)
 
 
-def finish(j, status, result):
+def finish(j, status, result, delay=0):
     with tx() as c:
-        c.execute(
-            """update jobs set
+        complete(c, j, status, result, delay)
+
+
+def complete(c, j, status, result, delay=0):
+    if j["kind"] == "poll" and j["payload"].get("check"):
+        result = {**(result or {}), "check": True}
+    if j["kind"] == "poll" and j["payload"].get("preview"):
+        result = {**(result or {}), "preview_only": True}
+    c.execute(
+        """update jobs set
            payload=case when %s then payload else '{}'::jsonb end,
            result=%s,status=%s,lease=null,
            available=now()+make_interval(secs=>%s),
            finished=case when %s then null else now() end
-           where id=%s and attempt=%s and status='running' and lease>now()""",
-            (
-                status == "retry",
-                Jsonb(result) if result else None,
-                status,
-                2 ** j["attempt"],
-                status == "retry",
-                j["id"],
-                j["attempt"],
-            ),
+           where id=%s and attempt=%s and status='running' and lease>clock_timestamp()""",
+        (
+            status == "retry",
+            Jsonb(result) if result else None,
+            status,
+            max(delay, 2 ** j["attempt"]),
+            status == "retry",
+            j["id"],
+            j["attempt"],
+        ),
+    )
+
+    return c.rowcount == 1
+
+
+def retry_after(value):
+    """Bound a server-requested delay to one day. Never log the response body."""
+    if not value:
+        return 0
+    try:
+        delay = (
+            int(value)
+            if value.isdecimal()
+            else (parsedate_to_datetime(value) - datetime.now(UTC)).total_seconds()
         )
+        return int(max(0, min(delay, 86400)))
+    except (TypeError, OverflowError, ValueError):
+        return 0
 
 
 def work():
@@ -91,9 +119,21 @@ def work():
     stop = Event()
     thread = Thread(target=pulse, args=(j, stop), daemon=True)
     thread.start()
+    delay = 0
     try:
         result = process(j)
+        if j["kind"] == "poll":
+            return True
         status = "failed" if "error" in result else "done"
+    except httpx.HTTPError as e:
+        status = "retry" if j["attempt"] < MAX_ATTEMPTS else "failed"
+        reason = "Источник недоступен"
+        if isinstance(e, httpx.HTTPStatusError):
+            reason = f"Ошибка источника · HTTP {e.response.status_code}"
+            delay = retry_after(e.response.headers.get("Retry-After"))
+        elif isinstance(e, httpx.TimeoutException):
+            reason = "Истекло время ожидания источника"
+        result = {"error": reason}
     except (HTTPException, ValueError, TypeError, csv.Error) as e:
         status = "failed"
         result = {
@@ -108,7 +148,7 @@ def work():
     finally:
         stop.set()
         thread.join(timeout=1)
-    finish(j, status, result)
+    finish(j, status, result, delay)
     return True
 
 

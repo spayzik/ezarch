@@ -1,0 +1,1 @@
+{"mode": "test-ldap", "users": 102, "groups": 1, "outside_returned": false, "stable_ids": true, "assignable_roles": ["lead", "deputy"], "runs": 2, "via_worker": true}

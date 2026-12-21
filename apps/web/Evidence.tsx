@@ -1,4 +1,4 @@
-import { Sheet } from "./Workspace";
+import { Sheet, Feedback } from "./Workspace";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Row = Record<string, string>;
@@ -15,6 +15,9 @@ type Source = Details & {
   external_id: string;
 };
 export type Summary = {
+  duplicates?: { name: string; ids: string[] }[];
+  unassigned?: { kind: string; id: string; file: string; line: number }[];
+  preview_flows?: Row[];
   errors: { file: string; line: number; message: string }[];
   ignored: string[];
   namespace: string;
@@ -50,16 +53,32 @@ export function Evidence({
   id: number;
   items: [string, Row][];
 }) {
+  const [attempt, retry] = useState(0);
+  const [error, warn] = useState(false);
   const [rows, load] = useState<Source[]>([]);
   useEffect(() => {
     let mounted = true;
-    api("changes/" + id + "/evidence").then((x) => {
-      if (mounted) load(x);
-    });
+    load([]);
+    warn(false);
+    api("changes/" + id + "/evidence")
+      .then((x) => {
+        if (mounted) load(x);
+      })
+      .catch(() => {
+        if (mounted) warn(true);
+      });
     return () => {
       mounted = false;
     };
-  }, [id]);
+  }, [id, attempt]);
+  if (error)
+    return (
+      <Feedback
+        kind="error"
+        text="Не удалось загрузить основания проекта"
+        retry={() => retry(attempt + 1)}
+      />
+    );
   if (!rows.length) return null;
   const records = new Map(
     items.map(([kind, r]) => [kind + ":" + r.external_id, r]),

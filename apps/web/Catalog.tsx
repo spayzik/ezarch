@@ -14,6 +14,7 @@ import { headers } from "./auth";
 type Row = Record<string, string>;
 type Page = {
   rows: Row[];
+  cursor_reset?: boolean;
   has_next: boolean;
   has_previous: boolean;
   total: number;
@@ -35,7 +36,16 @@ export default function Catalog({
   const desc = params.get("dir") === "desc";
   const query = new URLSearchParams(params);
   query.delete("row");
+  const opener = useRef<HTMLButtonElement>(null);
+  const filterForm = useRef<HTMLFormElement>(null);
+  function closeFilters() {
+    showFilters(false);
+    if (opener.current?.offsetWidth) opener.current.focus();
+  }
   const [filters, showFilters] = useState(false);
+  useEffect(() => {
+    if (filters) filterForm.current?.querySelector("input")?.focus();
+  }, [filters]);
   const key = query.toString();
   const columns =
     kind === "systems"
@@ -150,6 +160,8 @@ export default function Catalog({
   return (
     <>
       <button
+        ref={opener}
+        aria-controls="catalog-filters"
         className="mobileFilters"
         aria-expanded={filters}
         onClick={() => showFilters(!filters)}
@@ -157,6 +169,15 @@ export default function Catalog({
         Фильтры
       </button>
       <form
+        id="catalog-filters"
+        ref={filterForm}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && filters) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeFilters();
+          }
+        }}
         className={"filters catalogFilters" + (filters ? " open" : "")}
         key={key}
         onSubmit={(e) => {
@@ -164,11 +185,13 @@ export default function Catalog({
           const values = new URLSearchParams();
           for (const [k, v] of new FormData(e.currentTarget))
             if (String(v).trim()) values.set(k, String(v).trim());
+          if (params.get("missing"))
+            values.set("missing", params.get("missing")!);
           if (sort) {
             values.set("sort", sort);
             values.set("dir", desc ? "desc" : "asc");
           }
-          showFilters(false);
+          closeFilters();
           change(values);
         }}
       >
@@ -226,7 +249,13 @@ export default function Catalog({
         <button className="primary" type="submit">
           Применить
         </button>
-        <button type="reset" onClick={() => change({})}>
+        <button
+          type="reset"
+          onClick={() => {
+            closeFilters();
+            change({});
+          }}
+        >
           Сбросить
         </button>
       </form>
@@ -253,6 +282,17 @@ export default function Catalog({
           </>
         )}
       </div>
+      {params.get("missing") && (
+        <button onClick={() => change({})}>
+          {params.get("missing") === "owner"
+            ? "Без владельца"
+            : "Без описания полей"}{" "}
+          <X size={14} />
+        </button>
+      )}
+      {data?.cursor_reset && (
+        <p role="status">Состав выборки изменился. Открыта первая страница.</p>
+      )}
       {error && (
         <Feedback text={error} kind="error" retry={() => location.reload()} />
       )}
@@ -260,7 +300,7 @@ export default function Catalog({
       {data && !rows.length && (
         <Feedback text="Нет доступных записей по указанным условиям" />
       )}
-      {!!data && !!rows.length && (
+      {(!data || !!rows.length) && (
         <div
           className="catalogSplit"
           onKeyDown={(e) => {
@@ -268,7 +308,7 @@ export default function Catalog({
           }}
         >
           <div className="tableFrame">
-            <table className="registry" data-kind={kind}>
+            <table className="registry" aria-busy={!data} data-kind={kind}>
               <thead>
                 <tr>
                   {kind === "systems" && (
@@ -276,9 +316,10 @@ export default function Catalog({
                       <input
                         type="checkbox"
                         aria-label="Выбрать страницу"
-                        checked={rows.every((r) =>
-                          picked.includes(r.external_id),
-                        )}
+                        checked={
+                          rows.length > 0 &&
+                          rows.every((r) => picked.includes(r.external_id))
+                        }
                         onChange={(e) =>
                           pick(
                             e.target.checked

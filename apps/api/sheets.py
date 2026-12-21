@@ -40,7 +40,7 @@ def spreadsheet(encoded, columns, delimiter):
                     raise ValueError
         book = load_workbook(stream, read_only=True, keep_links=False)
         try:
-            if not set(book.sheetnames) <= set(columns):
+            if columns is not None and not set(book.sheetnames) <= set(columns):
                 raise ValueError
             for sheet in book:
                 out = io.StringIO()

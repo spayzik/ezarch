@@ -1,0 +1,76 @@
+.inventoryPreview {
+  height: clamp(230px, 40vh, 460px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-block: 12px;
+}
+.inventoryInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 184px), 1fr));
+  gap: 6px 12px;
+}
+.inventoryInputs label {
+  margin: 0;
+  min-width: 0;
+}
+.inventoryInputs select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.route-imports .importSetup {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 920px;
+  align-items: end;
+  gap: 12px;
+}
+.importSetup > :is(section, .filePicker, p, .toolbar) {
+  grid-column: 1/-1;
+}
+.importSetup > label {
+  margin: 0;
+  min-width: 0;
+}
+.importSetup label :is(input, select) {
+  max-width: 100%;
+}
+.importLayout {
+  padding: 16px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.importLayout h2 {
+  margin-top: 0;
+}
+.route-imports .importSelection {
+  max-width: 920px;
+}
+.importSelection .toolbar {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  background: white;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .route-imports .importSetup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .importSetup > label:first-child {
+    grid-column: 1/-1;
+  }
+  .importLayout {
+    padding: 12px;
+  }
+  .inventoryInputs {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .inventoryInputs:first-of-type {
+    grid-template-columns: 1fr;
+  }
+  .route-imports .issues {
+    overflow: auto;
+  }
+}

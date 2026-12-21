@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
 import { api } from "./main";
 import { useState } from "react";
@@ -17,7 +18,12 @@ export default function CostEntry({
   return (
     <>
       <Sheet primary title={<> Добавить статью расходов </>}>
-        <form
+        <WorkspaceForm
+          draft={"expense-" + year + "-" + kind}
+          onRestore={(values) =>
+            change(String(values.get("currency") || "RUB"))
+          }
+          onReset={() => change("RUB")}
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -32,6 +38,9 @@ export default function CostEntry({
             );
             const result = await api("costs", {
               reference: body.reference,
+              contract: body.contract || null,
+              rate_source: body.rate_source || null,
+              included: body.included === "true",
               kind,
               period: Number(year),
               category: body.category,
@@ -49,9 +58,9 @@ export default function CostEntry({
             change("RUB");
             set(
               "Учтено без НДС · " +
-                result.net +
+                result.exact_net +
                 " ₽. Остаток · " +
-                result.remaining +
+                result.exact_remaining +
                 " ₽",
             );
             onSaved();
@@ -65,6 +74,17 @@ export default function CostEntry({
             <input name="reference" required maxLength={96} />
           </label>
           <label>
+            Номер договора в реестре
+            <input name="contract" maxLength={96} />
+          </label>
+          <label>
+            Связь с годовой суммой
+            <select name="included" defaultValue="false">
+              <option value="false">Добавить сверх годовой суммы</option>
+              <option value="true">Уже включено · только детализация</option>
+            </select>
+          </label>
+          <label>
             Поставщик
             <input name="vendor" required />
           </label>
@@ -73,6 +93,9 @@ export default function CostEntry({
             <select name="category">
               <option value="infra">Инфраструктура</option>
               <option value="service">Услуги</option>
+              <option value="purchase">Приобретение</option>
+              <option value="contractor">Подрядчики</option>
+              <option value="shared">Общие расходы</option>
               <option value="license">Лицензии</option>
               <option value="support">Поддержка</option>
             </select>
@@ -102,7 +125,11 @@ export default function CostEntry({
           </label>
           <label>
             Валюта
-            <select value={currency} onChange={(e) => change(e.target.value)}>
+            <select
+              name="currency"
+              value={currency}
+              onChange={(e) => change(e.target.value)}
+            >
               {["RUB", "USD", "EUR", "CNY"].map((x) => (
                 <option key={x}>{x}</option>
               ))}
@@ -118,6 +145,14 @@ export default function CostEntry({
                   name="rate"
                   min=".000001"
                   step=".000001"
+                />
+              </label>
+              <label>
+                Источник курса
+                <input
+                  name="rate_source"
+                  maxLength={150}
+                  placeholder="Укажите источник для сверки"
                 />
               </label>
               <label>
@@ -144,7 +179,7 @@ export default function CostEntry({
             </label>
           ))}
           <button className="primary">Учесть расходы</button>
-        </form>
+        </WorkspaceForm>
       </Sheet>
       {notice && <p role="status">{notice}</p>}
     </>

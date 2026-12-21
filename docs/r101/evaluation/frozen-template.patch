@@ -1,0 +1,49 @@
+--- a/apps/api/assistant_evidence.py
++++ b/apps/api/assistant_evidence.py
+@@ -52,17 +51,0 @@
+-        evidence = row["evidence"]
+-        if (
+-            domains is not None
+-            and evidence["tool"] == "calculate_tco"
+-            and evidence.get("scope_format") != 1
+-        ):
+-            # Older records flattened shares and invoice metadata into one
+-            # string. Never try to infer visibility by parsing that string.
+-            evidence["lines"] = [
+-                {
+-                    "system": line["system"],
+-                    "amount": line["amount"],
+-                    "reference": "Архивная строка",
+-                    "basis": "Доступная часть статьи",
+-                }
+-                for line in evidence["lines"]
+-            ]
+@@ -83 +65,0 @@
+-        remaining = entry["remaining_potential"]
+@@ -90,5 +71,0 @@
+-
+-            def known(value):
+-                return value if value is not None else "нет данных"
+-
+-            available = remaining + " ₽" if remaining is not None else "не определён"
+@@ -96,2 +73,2 @@
+-                f"{t['contract']} · оплачено {t['paid_seats']}, использовано {known(estimate['used'])}, минимум {known(t.get('min_seats'))}, резерв {known(t.get('reserved_seats'))}"
+-                f" · потенциал {available} · подтверждено {estimate['confirmed']} ₽"
++                f"{t['contract']} · оплачено {t['paid_seats']}, использовано {estimate['used']}, минимум {t['min_seats']}, резерв {t.get('reserved_seats', 0)}"
++                f" · потенциал {estimate['potential']} ₽ · подтверждено {estimate['confirmed']} ₽"
+@@ -114 +91 @@
+-                "amount": remaining,
++                "amount": str(estimate["potential"]) if estimate else None,
+@@ -175,2 +151,0 @@
+-                            else "Доступная часть статьи"
+-                            if line.get("redacted")
+@@ -199,8 +174 @@
+-        {
+-            "tool": tool,
+-            "period": period,
+-            "facts": facts,
+-            "gap": gap,
+-            "lines": details,
+-            "scope_format": 1,
+-        },
++        {"tool": tool, "period": period, "facts": facts, "gap": gap, "lines": details},

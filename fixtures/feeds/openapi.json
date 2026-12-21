@@ -1,0 +1,53 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "version": "2.2",
+    "title": "Prices"
+  },
+  "paths": {
+    "/prices": {
+      "post": {
+        "operationId": "price",
+        "x-sender": "ESB",
+        "x-receiver": "CPQ",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "partNumber": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Price"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Price": {
+        "type": "object",
+        "properties": {
+          "price": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}

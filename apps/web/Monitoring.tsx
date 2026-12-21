@@ -1,21 +1,28 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { ArrowUpRight } from "lucide-react";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import { DependencyForm, Impact, type Effect, type Placement } from "./Impact";
 import { role } from "./auth";
 import { useEffect, useState } from "react";
 import { api } from "./main";
-import { Link, useSearchParams } from "react-router-dom";
+import { IncidentForm } from "./IncidentForm";
+import { Link, useSearchParams, useLocation } from "react-router-dom";
 type Health = {
+  historical?: boolean;
+  captured?: boolean;
   effects: Effect[];
   placements: Placement[];
   instances: {
     id: string;
     ttl: number;
     status: string;
+    availability: string;
     system: string;
     metric_label: string;
     grafana?: string;
     dashboard: string;
+    source?: string;
+    event?: number;
     values?: {
       name: string;
       value: number;
@@ -32,16 +39,28 @@ type Health = {
     fact: string;
     team: string;
     classification: string;
+    revision?: number;
+    source?: string;
+    recorded?: string;
   }[];
 };
 export default function Monitoring() {
   const [params, update] = useSearchParams();
   const env = params.get("env") || "PROD";
+  const [error, warn] = useState("");
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [snapshot, set] = useState<{ env: string; data: Health }>(),
     [tick, refresh] = useState(0);
-  const data = snapshot?.env === env ? snapshot.data : undefined;
+
   const reload = () => refresh((n) => n + 1);
   const eventId = params.get("event");
+  const key = JSON.stringify([env, eventId]);
+  const data = snapshot?.env === key ? snapshot.data : undefined;
+  const { state } = useLocation();
   const incident = data?.events.find((e) => e.id === Number(eventId));
   const instance = incident?.instance || params.get("instance");
   const selected =
@@ -55,16 +74,28 @@ export default function Monitoring() {
   useEffect(() => {
     let active = true;
     set(undefined);
-    api("health/instances?environment=" + encodeURIComponent(env)).then((d) => {
-      if (active) set({ env, data: d });
-    });
+    warn("");
+    api(
+      "health/instances?environment=" +
+        encodeURIComponent(env) +
+        (eventId ? "&event_id=" + encodeURIComponent(eventId) : ""),
+    )
+      .then((d) => {
+        if (active) set({ env: key, data: d });
+      })
+      .catch((e) => {
+        if (active) warn(e.message || "Нет актуальных данных");
+      });
     return () => {
       active = false;
     };
-  }, [env, tick]);
+  }, [env, eventId, key, tick]);
   return (
     <>
       <h1>Мониторинг</h1>
+      {typeof state?.back === "string" && state.back.startsWith("/map?") && (
+        <Link to={state.back}>Вернуться к выбору карты</Link>
+      )}
       <div className="toolbar">
         <span>Окружение</span>
         {["PROD", "TEST", "DEV"].map((x) => (
@@ -80,16 +111,44 @@ export default function Monitoring() {
           </button>
         ))}
         <button onClick={() => refresh(tick + 1)}>Обновить</button>
+        {eventId && (
+          <button onClick={() => update({ env })}>К текущим показателям</button>
+        )}
       </div>
-      {!data && (
+      {data?.historical && incident && (
+        <p role="status">
+          {data.captured
+            ? "Снимок события · ревизия " +
+              incident.revision +
+              " · " +
+              incident.source
+            : "Исторический снимок отсутствует. Показана запись журнала"}{" "}
+          · {new Date(incident.occurred).toLocaleString("ru")}
+        </p>
+      )}
+      {error && <Feedback kind="error" text={error} retry={reload} />}
+      {!data && !error && (
         <Feedback kind="loading" text="Получаем состояние экземпляров…" />
       )}
       <div className="toolbar instances">
         <h2>Экземпляры</h2>
         <div className="spacer" />
-        {role === "ops" && (
+        {role === "ops" &&
+          data &&
+          !data.historical &&
+          data.instances.length > 0 && (
+            <IncidentForm
+              key={env}
+              env={env}
+              instances={data.instances.map((x) => x.id)}
+              onSaved={(id) => update({ env, event: String(id) })}
+            />
+          )}
+        {role === "ops" && !eventId && (
           <Sheet key={env} primary title={<> Настроить экземпляр </>}>
-            <form
+            <WorkspaceForm
+              draft={"instance-" + env}
+              closeOnSuccess
               onSubmit={async (e) => {
                 e.preventDefault();
                 const node = e.currentTarget;
@@ -136,10 +195,10 @@ export default function Monitoring() {
                 <input name="dashboard" />
               </label>
               <button className="primary">Сохранить привязку</button>
-            </form>
+            </WorkspaceForm>
           </Sheet>
         )}
-        {data && (
+        {data && !eventId && (
           <DependencyForm
             environment={env}
             instances={data.instances.map((x) => x.id)}
@@ -157,12 +216,37 @@ export default function Monitoring() {
               {i.system} / {i.id}
             </b>
             <p>
-              {i.metric_label} · <span className="health">{i.status}</span> ·
-              порог свежести {i.ttl} с
+              {i.metric_label} ·{" "}
+              <span className="health">
+                {data.historical
+                  ? i.availability
+                  : i.values?.some(
+                        (v) =>
+                          v.name === "up" &&
+                          now - Date.parse(v.observed) <= i.ttl * 1000 &&
+                          v.status !== "Устарело",
+                      )
+                    ? i.availability
+                    : "Нет актуальных данных"}
+                {!i.values?.length && " · " + i.status}
+              </span>{" "}
+              · порог свежести {i.ttl} с
             </p>
-            <button onClick={() => update({ env, instance: i.id })}>
-              Зависимости {i.id}
-            </button>
+            {i.source && (
+              <p>
+                {i.status} · {i.source}
+              </p>
+            )}
+            {i.event && !eventId && (
+              <button onClick={() => update({ env, event: String(i.event) })}>
+                Снимок события
+              </button>
+            )}
+            {!eventId && (
+              <button onClick={() => update({ env, instance: i.id })}>
+                Зависимости {i.id}
+              </button>
+            )}
           </div>
           {data.placements
             .filter((p) => p.instance === i.id)
@@ -192,15 +276,27 @@ export default function Monitoring() {
               Показать интервал в Grafana <ArrowUpRight aria-hidden="true" />
             </a>
           )}
-          {i.values?.map((v) => (
-            <div key={v.name} className="row">
-              {v.name} · {v.value} · {new Date(v.observed).toLocaleString("ru")}{" "}
-              · возраст при проверке {v.age} с ·{" "}
-              {v.status === "Устарело"
-                ? "Нет актуальных данных · устарело"
-                : v.status}
-            </div>
-          ))}
+          {i.values?.map((v) => {
+            const age = data.historical
+              ? v.age
+              : Math.max(
+                  v.age,
+                  Math.floor((now - Date.parse(v.observed)) / 1000),
+                );
+            return (
+              <div key={v.name + v.observed + v.value} className="row">
+                {v.name} · {v.value} ·{" "}
+                {new Date(v.observed).toLocaleString("ru")} ·{" "}
+                {data.historical
+                  ? "на момент события"
+                  : "возраст " + age + " с"}{" "}
+                ·{" "}
+                {v.status === "Устарело" || age > i.ttl
+                  ? "Нет актуальных данных · устарело"
+                  : v.status}
+              </div>
+            );
+          })}
         </section>
       ))}
       {data && eventId && !incident && <p>Нет события в выбранном окружении</p>}
@@ -220,6 +316,16 @@ export default function Monitoring() {
           <time>{new Date(e.occurred).toLocaleString("ru")}</time>
           <b>{e.classification}</b>
           {e.instance} · {e.fact} · {e.team}
+          {e.source && (
+            <small>
+              {e.source} · рев. {e.revision}
+            </small>
+          )}
+          {e.classification !== "Факт" && e.source && (
+            <button onClick={() => update({ env, event: String(e.id) })}>
+              Снимок события
+            </button>
+          )}
           {e.classification === "Факт" && (
             <button onClick={() => update({ env, event: String(e.id) })}>
               Проверить влияние
@@ -229,12 +335,19 @@ export default function Monitoring() {
       ))}
       {!!data?.paths.length && (
         <>
-          <h2>Проверенный маршрут</h2>
+          <h2>
+            {data.historical
+              ? "Потоки из свидетельства"
+              : "Проверенный маршрут"}
+          </h2>
           {data.paths.map(({ instance, evidence, data: f }) => (
             <Link
               key={instance + f.external_id}
               to={
-                "/integrations/" + f.interaction_id + "?flow=" + f.external_id
+                "/integrations/" +
+                encodeURIComponent(f.interaction_id) +
+                "?flow=" +
+                encodeURIComponent(f.external_id)
               }
             >
               {instance} · {evidence} · {f.local_code} · {f.sender} →{" "}

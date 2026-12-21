@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api } from "./main";
 type Inputs = Record<string, string>;
 export type Plan = {
@@ -15,8 +15,15 @@ export type Plan = {
     next_receiver: string;
     fields: number;
     interaction_name: string;
+    environment?: string;
+    move?: boolean;
+    rationale?: string;
+    processes?: { process: string; service: string; fallback: string }[];
   }[];
   total: number;
+  partial?: boolean;
+  base: number;
+  costs?: Record<string, string | null>;
   owners: Record<string, string>;
   before: string | null;
   after: string | null;
@@ -33,8 +40,23 @@ export type Plan = {
   inputs?: Inputs;
   fingerprint: string;
 };
-const rub = (n: string | null) =>
-  n === null ? "Нет расчёта" : Number(n).toLocaleString("ru") + " ₽";
+// Exact SQL decimals stay strings until formatting, including beyond MAX_SAFE_INTEGER.
+export function money(
+  value: string | number | null | undefined,
+  empty = "Нет данных",
+) {
+  if (value == null) return empty;
+  const [whole, cents] = String(value).split(".");
+  if (!/^-?\d+$/.test(whole)) return empty;
+  const amount = BigInt(whole).toLocaleString("ru");
+  return (
+    (whole === "-0" ? "−" : "") +
+    amount +
+    (cents && /[1-9]/.test(cents) ? "," + cents.padEnd(2, "0") : "") +
+    " ₽"
+  );
+}
+const rub = (n: string | null) => money(n, "Нет расчёта");
 const decisions: Inputs = {
   study: "Проверить",
   hold: "Отложить",
@@ -71,12 +93,23 @@ function Comparison({ plan }: { plan: Plan }) {
       </div>
       <p>
         План за {plan.inputs.period} год.{" "}
-        {Number(plan.inputs.retained) > 0
+        {plan.partial || Number(plan.inputs.retained) > 0
           ? "Частичный перенос. Остаточные годовые расходы " +
             rub(plan.inputs.retained) +
             ". В таблице показаны кандидаты на перенос."
           : "Полная замена " + plan.system + "."}{" "}
         Разница не входит в подтверждённую экономию.
+      </p>
+      <p>
+        План {plan.system} · {rub(plan.costs?.[plan.system] ?? null)}. План{" "}
+        {plan.replacement} · {rub(plan.costs?.[plan.replacement] ?? null)}.{" "}
+        <a
+          target="_blank"
+          rel="noopener"
+          href={"/portfolio?period=" + plan.inputs.period}
+        >
+          Проверить текущие статьи
+        </a>
       </p>
       {plan.economics && (
         <p>
@@ -89,38 +122,75 @@ function Comparison({ plan }: { plan: Plan }) {
             : plan.economics.months + " мес."}
         </p>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>Обмен</th>
-            <th>Сейчас</th>
-            <th>Предложение</th>
-            <th>Поля</th>
-            <th>Команда</th>
-          </tr>
-        </thead>
-        <tbody>
-          {plan.affected.map((f) => (
-            <tr key={f.external_id}>
-              <td>
-                <a href={"/map?flow=" + encodeURIComponent(f.external_id)}>
-                  {f.local_code} · {f.interaction_name}
-                </a>
-              </td>
-              <td style={{ textDecoration: "underline dashed" }}>
-                {f.sender} → {f.receiver}
-              </td>
-              <td>
-                {f.internal
-                  ? "Проверить внутреннюю операцию"
-                  : " + " + f.next_sender + " → " + f.next_receiver}
-              </td>
-              <td>{f.fields || "Не описаны"}</td>
-              <td>{f.owner_group}</td>
+      <div
+        className="tableFrame scenarioTable"
+        tabIndex={0}
+        role="region"
+        aria-label="Последствия замены"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>Обмен</th>
+              <th>Сейчас</th>
+              <th>Предложение</th>
+              <th>Поля</th>
+              <th>Команда</th>
+              <th>Процесс и основание</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {plan.affected.map((f) => (
+              <tr key={f.external_id}>
+                <td>
+                  <a
+                    target="_blank"
+                    rel="noopener"
+                    href={
+                      "/map?" +
+                      new URLSearchParams({
+                        flow: f.external_id,
+                        environment: f.environment || "PROD",
+                        context: "changes",
+                        revision: String(plan.base),
+                      })
+                    }
+                  >
+                    {f.local_code} · {f.interaction_name}
+                  </a>
+                </td>
+                <td
+                  data-label="Сейчас"
+                  style={{ textDecoration: "underline dashed" }}
+                >
+                  {f.sender} → {f.receiver}
+                </td>
+                <td data-label="Предложение">
+                  {f.move === false
+                    ? "Без переноса"
+                    : f.internal
+                      ? "Проверить внутреннюю операцию"
+                      : " + " + f.next_sender + " → " + f.next_receiver}
+                </td>
+                <td data-label="Поля">{f.fields || "Не описаны"}</td>
+                <td data-label="Команда">
+                  {f.owner_group?.trim() || "Владелец не назначен"}
+                </td>
+                <td className="scenarioEvidence">
+                  {f.processes?.length
+                    ? f.processes.map((x, j) => (
+                        <p key={j}>
+                          {x.process} · {x.service} · {x.fallback}
+                        </p>
+                      ))
+                    : "Запросить у владельца привязку процесса"}
+                  <p>{f.rationale}</p>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {plan.total > plan.affected.length && (
         <p>Показаны первые {plan.affected.length} потоков</p>
       )}
@@ -154,6 +224,22 @@ export default function Scenario({
   const url =
     "impact/preview?" +
     new URLSearchParams({ system, replacement, revision: String(revision) });
+  const [partial, choose] = useState(false);
+  const [routes, load] = useState<Plan>();
+  useEffect(() => {
+    let live = true;
+    if (partial)
+      api(url, { period: Number(year) })
+        .then((data) => {
+          if (live) load(data);
+        })
+        .catch((e) => {
+          if (live) warn(e.message);
+        });
+    return () => {
+      live = false;
+    };
+  }, [partial, url, year]);
   if (saved)
     return (
       <>
@@ -169,7 +255,7 @@ export default function Scenario({
       </>
     );
   return (
-    <section>
+    <section className="scenarioEditor">
       <h2>
         {system} → {replacement}
       </h2>
@@ -177,8 +263,14 @@ export default function Scenario({
         onChange={() => set(undefined)}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
           const form = e.currentTarget;
-          const input = Object.fromEntries(new FormData(form));
+          const values = new FormData(form);
+          const input = Object.fromEntries(values);
+          if (partial && !values.getAll("transfer").length) {
+            warn("Выберите хотя бы один поток");
+            return;
+          }
           const save =
             (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
             "save";
@@ -187,6 +279,7 @@ export default function Scenario({
           try {
             const result = await api(url + "&save=" + save, {
               ...input,
+              transfer: partial ? values.getAll("transfer") : null,
               due: input.due || null,
               period: Number(year),
               expected: save ? plan?.fingerprint : undefined,
@@ -201,7 +294,7 @@ export default function Scenario({
           }
         }}
       >
-        <fieldset disabled={busy} style={{ border: 0 }}>
+        <fieldset disabled={busy} style={{ border: 0, minWidth: 0 }}>
           <label>
             Горизонт, лет
             <input
@@ -227,7 +320,8 @@ export default function Scenario({
           {Object.entries({
             migration: "Перенос данных и пользователей",
             retirement: "Вывод из эксплуатации",
-            extra_annual: "Дополнительные годовые расходы преемника",
+            extra_annual:
+              "Сопровождение и другие дополнительные годовые расходы преемника",
           }).map(([name, label]) => (
             <label key={name}>
               {label}, ₽ без НДС
@@ -235,13 +329,50 @@ export default function Scenario({
             </label>
           ))}
           <label>
+            Объём переноса
+            <select
+              aria-label="Объём переноса"
+              value={partial ? "some" : "all"}
+              onChange={(e) => choose(e.target.value === "some")}
+            >
+              <option value="all">Полная замена</option>
+              <option value="some">Частичный перенос</option>
+            </select>
+          </label>
+          {partial && (
+            <fieldset className="transferChoices">
+              <legend>Переносимые потоки</legend>
+              {!routes ? (
+                <p>Загрузка…</p>
+              ) : (
+                routes.affected.map((f) => (
+                  <label key={f.external_id}>
+                    <input
+                      type="checkbox"
+                      name="transfer"
+                      value={f.external_id}
+                    />
+                    {f.environment} · {f.local_code} · {f.sender} → {f.receiver}
+                  </label>
+                ))
+              )}
+              {routes && routes.total > routes.affected.length && (
+                <p>
+                  Показаны первые {routes.affected.length} потоков. Остальные
+                  сохраняются на исходной системе.
+                </p>
+              )}
+            </fieldset>
+          )}
+          <label>
             Остаточные годовые расходы при частичном переносе, ₽
             <input
               name="retained"
+              disabled={!partial}
               type="number"
               step=".01"
               min="0"
-              defaultValue="0"
+              placeholder="Подтвердите сумму"
               required
             />
           </label>

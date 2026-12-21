@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 
 from .core import event, require
 from .discovery import digest
+from .expenses import baseline_detail
+from .initiatives import global_finance
 
 
 class LedgerFile(BaseModel):
@@ -70,6 +72,21 @@ def reconcile(c, data):
     require(
         len(known) == len(records), "Сначала опубликуйте все указанные системы", 422
     )
+    require(
+        not c.execute(
+            """select 1 from allocations a join expenses e using(period,kind,reference)
+                       where period=%s and kind=%s and lower(reference)=lower(%s) and system=any(%s) and not included""",
+            (data.period, data.kind, data.filename, list(records)),
+        ).fetchone(),
+        "Источник учтён отдельной статьёй. Сверьте детализацию",
+        409,
+    )
+    used = baseline_detail(c, data.period, data.kind, records)
+    require(
+        all(records[k] >= v for k, v in used.items()),
+        "Годовая сумма меньше уже учтённой детализации",
+        422,
+    )
     diff = [
         {
             "system": k,
@@ -79,7 +96,15 @@ def reconcile(c, data):
         for k, v in sorted(records.items())
         if known[k] != v
     ]
-    checksum = digest([data.period, data.kind, data.filename, diff])
+    checksum = digest(
+        [
+            data.period,
+            data.kind,
+            data.filename,
+            {k: str(v) for k, v in records.items()},
+            diff,
+        ]
+    )
     if data.expected and diff:
         require(
             data.expected == checksum, "Суммы изменились. Сверьте файл повторно", 409
@@ -109,7 +134,7 @@ def reconcile(c, data):
 def register(api, User, DB):
     @api.post("/costs/import")
     def upload(data: LedgerFile, user=User, c=DB):
-        require(user == "finance")
+        global_finance(c, user)
         result = reconcile(c, data)
         if data.expected and result["changes"]:
             event(

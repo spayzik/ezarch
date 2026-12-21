@@ -2,7 +2,9 @@ import csv
 import json
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 
+from . import initiatives
 from .core import Jsonb, require
 from .expenses import breakdown
 from .licenses import contracts, estimate
@@ -20,35 +22,114 @@ def seed(c):
         "insert into licenses select id,%s,%s from systems where id=%s on conflict do nothing",
         (terms["contract"], Jsonb(terms), terms["system"]),
     )
-    c.execute(
-        "insert into functions select id,'Формировать КП' from systems where id in ('CRM','CPQ') on conflict do nothing"
-    )
+    with Path("fixtures/capabilities.csv").open(encoding="utf-8-sig") as file:
+        for row in csv.DictReader(file):
+            c.execute(
+                "insert into functions select id,%s from systems where id=%s on conflict do nothing",
+                (row["capability"], row["system"]),
+            )
 
 
-def report(c, period=2026, kind="plan", minimum=None, domain=""):
-    data = breakdown(c, period, kind, domain)
-    ledger = contracts(c, period, domain)
-    terms = next(
-        (
-            x["terms"]
-            for x in ledger
-            if x["terms"]["contract"] == "CRM-24" and kind == "plan"
-        ),
-        None,
+def report(
+    c, period=2026, kind="plan", minimum=None, domain="", user=None, simulation=None
+):
+    data = breakdown(c, period, kind, domain, user=user)
+    ledger = contracts(c, period, domain, user=user)
+    # Estimates and documented effects have separate ledgers. A contract with
+    # a proof must not also contribute a future opportunity in the same year.
+    opportunities = [
+        entry
+        for entry in ledger
+        if entry["estimate"] is not None and entry["net"] is None
+    ]
+    selectable = [x for x in opportunities if not x.get("blocked")]
+    focus = max(selectable, key=lambda x: x["estimate"]["potential"], default=None)
+    if simulation:
+        focus = next(
+            (x for x in selectable if x["terms"]["contract"] == simulation), None
+        )
+        require(focus, "Нет доступного договора для симуляции", 404)
+    terms = focus["terms"] if focus and kind == "plan" else None
+    renewals = []
+    for entry in ledger:
+        t = entry["terms"]
+        renewals.append(
+            {
+                **{
+                    k: t.get(k)
+                    for k in (
+                        "contract",
+                        "system",
+                        "review_by",
+                        "renewal",
+                        "coverage",
+                        "can_reduce",
+                    )
+                },
+                "owner": entry["owner"],
+                "potential": entry["remaining_potential"],
+                "confirmed": entry["exact"]["confirmed"],
+                "document": entry["document"],
+                "needs_review": entry["needs_review"],
+                "reason": entry.get("reason"),
+            }
+        )
+    potential = (
+        sum(x["estimate"]["potential"] for x in opportunities)
+        if opportunities
+        else None
     )
+    if ledger and all(x["net"] is not None and not x["needs_review"] for x in ledger):
+        potential = Decimal(0)
+    confirmed = (
+        sum(x["terms"]["confirmed_savings_rub"] for x in ledger) if ledger else None
+    )
+    decisions = initiatives.registry(c, period, domain, user)
+    realized = [
+        Decimal(x["realization"]["net"])
+        for x in decisions
+        if x["realization"] and not x["conflict"]
+    ]
+    if realized:
+        confirmed = (confirmed or Decimal(0)) + sum(realized)
+    approved = sum(
+        x["amount"]
+        for x in decisions
+        if x["status"] == "approved" and not x["conflict"]
+    )
+    additional = [
+        x["amount"]
+        for x in decisions
+        if x["status"] == "candidate" and not x["contract"] and not x["conflict"]
+    ]
+    if additional:
+        potential = (potential or Decimal(0)) + sum(additional)
+    visible = [r["id"] for r in data["rows"]]
+    plans = c.execute(
+        """with eligible as (
+       select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s and plan->>'system'=any(%s) and plan->>'replacement'=any(%s)
+    )
+    select a.*,exists(select 1 from eligible b where b.id<>a.id and
+        (a.plan->>'system' in (b.plan->>'system',b.plan->>'replacement')
+        or a.plan->>'replacement' in (b.plan->>'system',b.plan->>'replacement'))) as overlap
+    from eligible a
+    order by a.id desc limit 26""",
+        (str(period), visible, visible),
+    ).fetchall()
     comparison = []
     for year in (period - 1, period):
         for mode in ("plan", "actual"):
             point = (
                 data
                 if (year, mode) == (period, kind)
-                else breakdown(c, year, mode, domain)
+                else breakdown(c, year, mode, domain, user=user)
             )
             comparison.append(
                 {
                     "year": year,
                     "kind": mode,
                     "total": point["total"],
+                    "exact_total": point["exact_total"],
                     "covered": sum(x["amount"] is not None for x in point["rows"]),
                 }
             )
@@ -63,37 +144,180 @@ def report(c, period=2026, kind="plan", minimum=None, domain=""):
             {
                 "vendor": k,
                 "amount": v,
+                "exact_amount": str(v),
                 "percent": round(100 * v / data["total"], 2) if data["total"] else None,
             }
             for k, v in sorted(vendors.items())
         ],
-        "confirmed": sum(x["terms"]["confirmed_savings_rub"] for x in ledger)
-        if ledger
-        else None,
+        "initiatives": decisions,
+        "approved": approved,
+        "exact_approved": str(approved),
+        "confirmed": confirmed,
+        "exact_confirmed": str(confirmed) if confirmed is not None else None,
+        "potential": potential,
+        "exact_potential": str(potential) if potential is not None else None,
+        "renewals": renewals,
+        "assessed": sum(x["estimate"] is not None for x in ledger),
         "terms": terms,
         "estimate": estimate(terms, minimum) if terms else None,
         "overlaps": c.execute(
-            "select capability,array_agg(system order by system) systems from functions group by capability having count(*)>1"
+            """select capability,array_agg(system order by system) systems
+               from functions join systems s on s.id=system
+               where s.id=any(%s) and s.data->>'lifecycle' is distinct from 'archived'
+               group by capability having count(*)>1 order by capability""",
+            (visible,),
         ).fetchall(),
-        "plans": c.execute(
-            "select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s order by id desc limit 25",
-            (str(period),),
-        ).fetchall(),
+        "plans": plans[:25],
+        "more_plans": len(plans) > 25,
         "revision": c.execute("select rev from org").fetchone()["rev"],
     }
 
 
 def register(api, User, DB):
+    initiatives.register(api, User, DB)
+
     @api.get("/portfolio")
     @api.get("/costs")
     @api.get("/opportunities")
     def portfolio(
         period: int = 2026,
         domain: str = "",
-        kind: str = "plan",
+        kind: Literal["plan", "actual"] = "plan",
         minimum: int | None = None,
+        simulation: str = "",
         user=User,
         c=DB,
     ):
         require(user in ("director", "finance"))
-        return report(c, period, kind, minimum, domain)
+        return report(
+            c, period, kind, minimum, domain, user=user, simulation=simulation
+        )
+
+    @api.get("/portfolio/export")
+    def export(
+        period: int = 2026,
+        domain: str = "",
+        kind: Literal["plan", "actual"] = "plan",
+        user=User,
+        c=DB,
+    ):
+        import io
+
+        from fastapi import Response
+
+        require(user in ("director", "finance"))
+        view = report(c, period, kind, domain=domain, user=user)
+        out = io.StringIO()
+        headers = [
+            "type",
+            "period",
+            "kind",
+            "system",
+            "source",
+            "owner",
+            "contract",
+            "reference",
+            "vendor",
+            "amount",
+            "share",
+            "included",
+            "currency",
+            "rate",
+            "rated",
+            "rate_source",
+            "vat_percent",
+            "potential",
+            "approved",
+            "confirmed",
+            "status",
+            "evidence",
+            "reason",
+        ]
+        writer = csv.DictWriter(out, fieldnames=headers)
+        writer.writeheader()
+
+        def add(category, **row):
+            cells = {"type": category, "period": period, **row}
+            writer.writerow(
+                {
+                    k: (
+                        "'" + v
+                        if isinstance(v, str)
+                        and v.lstrip().startswith(("=", "+", "-", "@"))
+                        else v
+                    )
+                    for k, v in cells.items()
+                }
+            )
+
+        for row in view["rows"]:
+            for included, lines in [(False, row["lines"]), (True, row["included"])]:
+                for line in lines or []:
+                    add(
+                        "detail" if included else "cost",
+                        kind=kind,
+                        system=row["id"],
+                        owner=row["owner"],
+                        included=included,
+                        **{k: v for k, v in line.items() if k in headers},
+                    )
+            if row["exact_amount"] is None:
+                add("missing", kind=kind, system=row["id"], owner=row["owner"])
+        for item in view["expenses"]:
+            if item["remaining"]:
+                add(
+                    "unallocated",
+                    kind=kind,
+                    source=item["reference"],
+                    vendor=item["vendor"],
+                    amount=item["exact_remaining"],
+                )
+        for row in view["renewals"]:
+            add(
+                "contract",
+                contract=row["contract"],
+                system=row["system"],
+                owner=row["owner"],
+                potential=row["potential"],
+                confirmed=row["confirmed"],
+                evidence=row["document"],
+                reason=row["reason"],
+                status="unknown"
+                if row["can_reduce"] is None
+                else "allowed"
+                if row["can_reduce"]
+                else "prohibited",
+            )
+        for item in view["initiatives"]:
+            add(
+                "initiative",
+                system=item["system"],
+                owner=item["owner"],
+                source=item["source"],
+                reference=item["reference"],
+                contract=item["contract"],
+                kind=item["kind"],
+                evidence=item["realization"]["document"]
+                if item["realization"]
+                else item["evidence"],
+                confirmed=item["realization"]["net"]
+                if item["realization"] and not item["conflict"]
+                else None,
+                status=item["status"],
+                reason="conflict" if item["conflict"] else "",
+                potential=item["exact_amount"]
+                if not item["contract"]
+                and item["status"] == "candidate"
+                and not item["conflict"]
+                else None,
+                approved=item["exact_amount"]
+                if item["status"] == "approved" and not item["conflict"]
+                else None,
+            )
+        return Response(
+            out.getvalue().encode("utf-8-sig"),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition": f'attachment; filename="ezcost-{period}-{kind}.csv"'
+            },
+        )

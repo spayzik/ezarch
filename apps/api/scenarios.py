@@ -21,12 +21,14 @@ class Inputs(BaseModel):
     migration: Money | None = None
     retirement: Money | None = None
     extra_annual: Money | None = None
+    transfer: list[str] | None = Field(default=None, max_length=150)
+    environment: Literal["PROD", "TEST", "DEV"] | None = None
     decision: Literal["study", "hold", "reject"] = "study"
     rationale: str = Field(default="", max_length=1000)
     expected: str | None = None
 
 
-def compare(c, system, replacement, revision, inputs):
+def compare(c, system, replacement, revision, inputs, user=None):
     # The scenario owns a snapshot. No updates to systems, contracts or flows.
     org = c.execute("select rev from org for share").fetchone()
     require(
@@ -40,8 +42,10 @@ def compare(c, system, replacement, revision, inputs):
         (ids,),
     ).fetchall()
     require(len(systems) == 2, "Выберите две разные действующие системы", 422)
-    rows = breakdown(c, inputs.period, "plan", "")["rows"]
+    rows = breakdown(c, inputs.period, "plan", "", user=user)["rows"]
     costs = {x["id"]: x["amount"] for x in rows if x["id"] in ids}
+    require(len(costs) == 2, "Нет доступного расчёта для пары систем", 404)
+    covered = all(r["has_baseline"] for r in rows if r["id"] in ids)
     capabilities = {i: [] for i in ids}
     for x in c.execute(
         "select * from functions where system=any(%s) order by capability", (ids,)
@@ -50,16 +54,26 @@ def compare(c, system, replacement, revision, inputs):
     routes = c.execute(
         """select f.id,f.data,count(p.id) fields,count(*) over() total
         from flows f left join fields p on p.flow=f.id
-        where sender=%s or receiver=%s group by f.id order by f.id limit 150""",
-        (system, system),
+        where (sender=%s or receiver=%s) and (%s::text is null or f.data->>'environment'=%s) group by f.id order by f.id limit 150""",
+        (system, system, inputs.environment, inputs.environment),
     ).fetchall()
+    chosen = inputs.transfer
+    if chosen is not None:
+        require(
+            chosen
+            and len(set(chosen)) == len(chosen)
+            and set(chosen) <= {r["id"] for r in routes},
+            "Укажите непустой список доступных потоков без повторов",
+            422,
+        )
     before = after = delta = None
-    if all(v is not None for v in costs.values()):
+    if covered and all(v is not None for v in costs.values()):
         before = sum(costs.values())
         if (
             inputs.migration is not None
             and inputs.retirement is not None
             and inputs.extra_annual is not None
+            and (chosen is None or "retained" in inputs.model_fields_set)
         ):
             after = (
                 costs[replacement]
@@ -85,15 +99,34 @@ def compare(c, system, replacement, revision, inputs):
             else None,
         }
     affected = []
+    processes = {}
+    for record in c.execute(
+        """select l.flow,l.environment,l.process,l.service,l.fallback from operational_links l
+        join flows f on f.id=l.flow and f.data->>'environment'=l.environment
+        where l.flow=any(%s) and l.ends is null order by l.id""",
+        ([r["id"] for r in routes],),
+    ):
+        processes.setdefault(record["flow"], []).append(record)
     for row in routes:
         f = row["data"]
+        move = chosen is None or row["id"] in chosen
         sender, receiver = (
-            replacement if f[k] == system else f[k] for k in ("sender", "receiver")
+            replacement if move and f[k] == system else f[k]
+            for k in ("sender", "receiver")
         )
         affected.append(
             {
                 **f,
                 "fields": row["fields"],
+                "move": move,
+                "processes": processes.get(row["id"], []),
+                "rationale": (
+                    "Гипотеза · после переноса обе стороны совпадут. Нужна проверка внутренней операции."
+                    if sender == receiver and move
+                    else "Гипотеза · проверить приём и совместимость сообщения после переноса."
+                    if move
+                    else "Остаётся на исходной системе. Проверить параллельную эксплуатацию."
+                ),
                 "next_sender": sender,
                 "next_receiver": receiver,
                 "internal": sender == receiver,
@@ -104,7 +137,14 @@ def compare(c, system, replacement, revision, inputs):
         "Проверить срок прекращения договоров",
         "Согласовать откат и контрольный запуск",
     ]
-    if inputs.retained:
+    owners = {s["id"]: (s["data"].get("owner_group") or "").strip() for s in systems}
+    for code, team in owners.items():
+        if not team:
+            owners[code] = "Владелец не назначен"
+            unresolved.append("Назначить владельца для " + code)
+    if not covered:
+        unresolved.append("Нет годовой базовой суммы по одной или обеим системам")
+    if chosen is not None or inputs.retained:
         unresolved.append(
             "Определить сохраняемые потоки и подтвердить остаточные расходы"
         )
@@ -119,9 +159,11 @@ def compare(c, system, replacement, revision, inputs):
         "replacement": replacement,
         "base": revision,
         "affected": affected,
+        "coverage": covered,
+        "partial": chosen is not None or inputs.retained > 0,
         "economics": economics,
         "total": routes[0]["total"] if routes else 0,
-        "owners": {s["id"]: s["data"]["owner_group"] for s in systems},
+        "owners": owners,
         "unique": sorted(set(capabilities[system]) - set(capabilities[replacement])),
         "shared": sorted(set(capabilities[system]) & set(capabilities[replacement])),
         "costs": {k: str(v) if v is not None else None for k, v in costs.items()},
@@ -148,7 +190,8 @@ def register(api, User, DB):
         settings = inputs or Inputs()
         if save:
             c.execute("lock table costs,allocations,expenses in share mode")
-        plan = compare(c, system, replacement, revision, settings)
+            c.execute("lock table scenarios in share row exclusive mode")
+        plan = compare(c, system, replacement, revision, settings, user=user)
         fingerprint = digest(plan)
         if save:
             if inputs is not None:
@@ -158,9 +201,16 @@ def register(api, User, DB):
                     409,
                 )
                 require(settings.rationale.strip(), "Укажите основание решения", 422)
+            previous = c.execute(
+                "select id from scenarios where base=%s and actor=%s and plan=%s limit 1",
+                (revision, who(user), Jsonb(plan)),
+            ).fetchone()
+            if previous:
+                return {**plan, "fingerprint": fingerprint, **previous}
             saved = c.execute(
                 "insert into scenarios(base,actor,plan) values(%s,%s,%s) returning id",
                 (revision, who(user), Jsonb(plan)),
             ).fetchone()
             event(c, user, "scenario", saved["id"])
+            return {**plan, "fingerprint": fingerprint, **saved}
         return {**plan, "fingerprint": fingerprint}

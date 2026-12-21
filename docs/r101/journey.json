@@ -1,0 +1,108 @@
+[
+  {
+    "stage": "empty-import",
+    "result": "PASS",
+    "systems": 6,
+    "accounts": 3,
+    "revision": 2
+  },
+  {
+    "stage": "scheduler",
+    "result": "PASS",
+    "formats": [
+      "OTLP JSON",
+      "ESB routes"
+    ],
+    "polls": {
+      "otel": 1,
+      "routes": 1
+    }
+  },
+  {
+    "stage": "identity",
+    "result": "PASS",
+    "precision": [
+      2,
+      2
+    ],
+    "recall": [
+      2,
+      2
+    ],
+    "false_matches": [
+      0,
+      2
+    ],
+    "unresolved": [
+      1,
+      3
+    ],
+    "owner_conflicts_after": [
+      0,
+      1
+    ],
+    "owners": [
+      6,
+      6
+    ]
+  },
+  {
+    "stage": "A4-contract",
+    "result": "PASS",
+    "path": [
+      "Price",
+      "purchasePrice"
+    ],
+    "unpublished_change": 6,
+    "revision": 5
+  },
+  {
+    "stage": "field-impact",
+    "result": "PASS",
+    "owner": "bus",
+    "process": "Расчёт предложения",
+    "consumer": "CPQ"
+  },
+  {
+    "stage": "ESB",
+    "result": "PASS",
+    "PROD": "down",
+    "TEST": "up",
+    "event": 1,
+    "owner": "cpq",
+    "dependencies": 2
+  },
+  {
+    "stage": "costs",
+    "result": "PASS",
+    "potential": 1600000,
+    "confirmed": 0,
+    "alternatives": 2,
+    "first_year": [
+      "5750000.00",
+      "3250000.00"
+    ]
+  },
+  {
+    "stage": "assistant-queue",
+    "result": "PASS",
+    "mode": "explicit tools",
+    "link": "/contracts?flow=F-A4&revision=5",
+    "finance_snapshot": true
+  },
+  {
+    "stage": "restart-and-replay",
+    "result": "PASS",
+    "systems": 6,
+    "flows": 7,
+    "fields": 10,
+    "revision": 5,
+    "proposals": 7,
+    "agreements": 1,
+    "duplicates": [
+      0,
+      3
+    ],
+    "new_proposals": 0
+  }
+]

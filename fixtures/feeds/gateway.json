@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "r1",
+      "name": "price",
+      "methods": [
+        "POST"
+      ],
+      "paths": [
+        "/prices"
+      ],
+      "updated_at": 1773619200,
+      "service": {
+        "id": "upstream-prices"
+      }
+    }
+  ],
+  "next": null
+}

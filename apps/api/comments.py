@@ -1,6 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
+from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, require, roles, who
@@ -37,8 +38,32 @@ def check(c, user, kind, target, revision):
 
 def register(api, User, DB):
     @api.post("/comments")
-    def add(data: Message, user=User, c=DB):
+    def add(
+        data: Message,
+        idempotency_key: str = Header(default="", max_length=128),
+        user=User,
+        c=DB,
+    ):
         check(c, user, data.kind, data.target, data.revision)
+        content = data.model_dump(mode="json")
+        if idempotency_key:
+            # Recheck access even on a replay. Serialize just this actor and request.
+            c.execute(
+                "select pg_advisory_xact_lock(hashtext(%s),hashtext(%s))",
+                (who(user), idempotency_key),
+            )
+            previous = c.execute(
+                """select e.id,e.detail from comment_receipts r join events e on r.message=e.id
+                where r.actor=%s and r.request_id=%s""",
+                (who(user), idempotency_key),
+            ).fetchone()
+            if previous:
+                require(
+                    all(previous["detail"].get(k) == v for k, v in content.items()),
+                    "Ключ использован для другого комментария",
+                    409,
+                )
+                return {"id": previous["id"]}
         if data.reply is not None:
             require(
                 c.execute(
@@ -50,7 +75,6 @@ def register(api, User, DB):
                 "Проверьте исходное сообщение",
                 422,
             )
-        content = data.model_dump(mode="json")
         if data.mention:
             person = c.execute(
                 """select p.display_name from people p left join principals u on p.principal=u.id
@@ -61,10 +85,17 @@ def register(api, User, DB):
             content["display"] = person["display_name"]
         if data.kind == "fields":
             content["field"] = data.target
-        return c.execute(
+        message = c.execute(
             "insert into events(actor,action,detail) values(%s,'comment',%s) returning id",
             (who(user), Jsonb(content)),
         ).fetchone()
+
+        if idempotency_key:
+            c.execute(
+                "insert into comment_receipts(actor,request_id,message) values(%s,%s,%s)",
+                (who(user), idempotency_key, message["id"]),
+            )
+        return message
 
     @api.get("/comments")
     def read(

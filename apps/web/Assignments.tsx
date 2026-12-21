@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 import { role } from "./auth";
@@ -7,27 +8,60 @@ type Member = Person & {
   valid_from: string;
   valid_until?: string;
 };
-type Team = { active: Member[]; available: Person[]; history: Member[] };
+type Team = {
+  suggestions: (Person & { duty: string })[];
+  active: Member[];
+  available: Person[];
+  history: Member[];
+};
 const duty = (v: string) => (v === "lead" ? "Ответственный" : "Заместитель");
-export default function Assignments({
+export default function Assignments(props: {
+  interaction: string;
+  compact?: boolean;
+}) {
+  return <AssignmentForm key={props.interaction} {...props} />;
+}
+function AssignmentForm({
   interaction,
   compact = false,
 }: {
   interaction: string;
   compact?: boolean;
 }) {
+  const [error, warn] = useState("");
   const [team, set] = useState<Team>(),
     [tick, refresh] = useState(0);
   useEffect(() => {
     let active = true;
-    api("assignments?" + new URLSearchParams({ interaction })).then((x) => {
-      if (active) set(x);
-    });
+    api("assignments?" + new URLSearchParams({ interaction }))
+      .then((x: Team) => {
+        if (!active) return;
+        const people = new Map(x.available.map((p) => [p.id, p]));
+        for (const proposal of x.suggestions ?? [])
+          people.set(proposal.id, proposal);
+        set({ ...x, available: [...people.values()] });
+        warn("");
+      })
+      .catch(() => {
+        if (active) {
+          set(undefined);
+          warn("Не удалось проверить назначения");
+        }
+      });
+
     return () => {
       active = false;
     };
   }, [interaction, tick]);
-  if (!team) return null;
+  if (!team)
+    return error ? (
+      <p role="alert">
+        {error}{" "}
+        <button type="button" onClick={() => refresh((n) => n + 1)}>
+          Повторить
+        </button>
+      </p>
+    ) : null;
   return (
     <>
       {team.active.map((r) => (
@@ -35,7 +69,9 @@ export default function Assignments({
           {duty(r.duty)} · {r.display_name} / {r.team}
         </p>
       ))}
-      {!team.active.length && <p>Ответственный не назначен</p>}
+      {!team.active.some((x) => x.duty === "lead") && (
+        <p>Ответственный не назначен</p>
+      )}
       {!compact && (
         <section className="versions assignments">
           <h3>Участники и история назначений</h3>
@@ -44,35 +80,49 @@ export default function Assignments({
             не даёт права подписи.
           </p>
           {role === "architect" && team.available.length > 0 && (
-            <form
+            <WorkspaceForm
+              draft={"assign-" + interaction}
+              onSaved={() => refresh((n) => n + 1)}
               onSubmit={async (e) => {
-                e.preventDefault();
-                await api("assignments", {
-                  interaction,
-                  ...Object.fromEntries(new FormData(e.currentTarget)),
-                });
-                refresh(tick + 1);
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                await api("assignments", { interaction, ...data });
               }}
             >
-              <label>
-                Функция
-                <select name="duty">
-                  <option value="lead">Ответственный</option>
-                  <option value="deputy">Заместитель</option>
-                </select>
-              </label>
-              <label>
-                Сотрудник
-                <select name="person">
-                  {team.available.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.display_name} · {x.team}
-                    </option>
+              {(fill) => (
+                <>
+                  {team.suggestions?.map((x) => (
+                    <button
+                      type="button"
+                      key={x.id + x.duty}
+                      onClick={() => fill({ duty: x.duty, person: x.id })}
+                    >
+                      Из каталога · {duty(x.duty)} · {x.display_name} · {x.team}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <button>Назначить</button>
-            </form>
+                  <label>
+                    Функция
+                    <select name="duty" defaultValue="lead">
+                      <option value="lead">Ответственный</option>
+                      <option value="deputy">Заместитель</option>
+                    </select>
+                  </label>
+                  <label>
+                    Сотрудник
+                    <select name="person" required defaultValue="">
+                      <option value="" disabled>
+                        Выберите сотрудника
+                      </option>
+                      {team.available.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.display_name} · {x.team}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button>Назначить</button>
+                </>
+              )}
+            </WorkspaceForm>
           )}
           {team.history.map((r, i) => (
             <p key={i}>

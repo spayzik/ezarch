@@ -1,3 +1,4 @@
+import WorkspaceForm from "./WorkspaceForm";
 import { Feedback, Empty, Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -81,7 +82,9 @@ export function Documents({ code }: { code: string }) {
       ))}
       {role === "analyst" && (
         <Sheet primary title="Добавить документ">
-          <form
+          <WorkspaceForm
+            draft={"document-" + code}
+            closeOnSuccess
             onSubmit={async (e) => {
               e.preventDefault();
               const saved = await api("documents", {
@@ -108,8 +111,8 @@ export function Documents({ code }: { code: string }) {
               Материал видят аналитики, согласующие обеих сторон и архитекторы.
               Сохранённая копия остаётся в истории.
             </p>
-            <button>Сохранить документ</button>
-          </form>
+            <button className="primary">Сохранить документ</button>
+          </WorkspaceForm>
         </Sheet>
       )}
     </section>

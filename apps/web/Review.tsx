@@ -1,11 +1,14 @@
+import WorkspaceForm from "./WorkspaceForm";
+import { AliasJournal } from "./AliasJournal";
 import { Feeds, Samples } from "./Feeds";
 import { Sheet, Feedback } from "./Workspace";
 import FilePicker from "./FilePicker";
 import Schedules from "./Schedules";
 import { role } from "./auth";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type ChangeEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "./main";
+import "./review-drafts.css";
 type Proposal = {
   id: number;
   status: string;
@@ -14,6 +17,11 @@ type Proposal = {
   environment?: string;
   note?: string;
   change_id?: number;
+  owner_conflict?: boolean;
+  conflicting_claims?: boolean;
+  claim_count?: number;
+  published?: { owner_group: string | null; external_id: string };
+  claims?: { source: string; owner: string; id: number }[];
   evidence: {
     kind: string;
     title: string;
@@ -25,13 +33,54 @@ type Proposal = {
       response?: { schema: unknown[] };
     };
     confirmed_receiver?: string;
+    participants?: { id: string; reason: string }[];
     survey?: Record<string, string>;
     before?: string[];
     new?: { name: string; type: string; required: boolean };
   };
 };
+function headline(e: Proposal["evidence"]) {
+  if (e.kind === "Наблюдение вызова" && /^[a-f0-9]{64}$/.test(e.title)) {
+    return "Агрегат · " + e.title.slice(0, 12);
+  }
+  return e.title;
+}
 export default function Review() {
+  const selected = useRef<HTMLButtonElement>(null);
   const [busy, wait] = useState(true);
+  const [error, warn] = useState("");
+  const [saving, save] = useState<number>();
+  const [tools, expand] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const [drafts, setDrafts] = useState<Record<number, Record<string, string>>>(
+    {},
+  );
+  function clearDraft(id: number) {
+    setDrafts((previous) => {
+      const copy = { ...previous };
+      delete copy[id];
+      return copy;
+    });
+  }
+  function field(name: string, initial = "") {
+    return {
+      name,
+      value: drafts[r.id]?.[name] ?? initial,
+      disabled: saving === r.id,
+      onChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+        const value = event.currentTarget.value;
+        setDrafts((previous) => ({
+          ...previous,
+          [r.id]: { ...previous[r.id], [name]: value },
+        }));
+      },
+    };
+  }
+  function cancel() {
+    clearDraft(r.id);
+    warn("");
+    document.querySelector<HTMLInputElement>(".comparison form input")?.focus();
+  }
   const [rows, set] = useState<Proposal[]>([]),
     [aliases, bindings] = useState<
       {
@@ -48,35 +97,79 @@ export default function Review() {
     [filter, show] = useState("pending"),
     [kind, choose] = useState("routes");
   function update() {
-    api("review").then((data) => {
-      set(data.rows);
-      wait(false);
-      bindings(data.aliases);
-      loaded(data.sources);
-      const requested = Number(
-        new URLSearchParams(location.search).get("proposal"),
-      );
-      const target = data.rows.find((x: Proposal) => x.id === requested);
-      if (target) {
-        show(target.status);
-        select(
-          data.rows
-            .filter((x: Proposal) => x.status === target.status)
-            .indexOf(target),
+    warn("");
+    api("review")
+      .then((data) => {
+        set(data.rows);
+        wait(false);
+        bindings(data.aliases);
+        loaded(data.sources);
+        const requested = Number(
+          new URLSearchParams(location.search).get("proposal"),
         );
-      } else select(0);
-    });
+        const target = data.rows.find((x: Proposal) => x.id === requested);
+        if (target) {
+          show(target.status);
+          select(
+            data.rows
+              .filter((x: Proposal) => x.status === target.status)
+              .indexOf(target),
+          );
+        } else select(0);
+      })
+      .catch(() => {
+        wait(false);
+        warn("Не удалось загрузить очередь");
+      });
   }
   useEffect(update, []);
   const list = rows.filter((r) => r.status === filter),
     r = list[index],
-    e = r?.evidence;
+    e = r?.evidence,
+    unresolved =
+      e?.participants
+        ?.map((p, i) => ({ ...p, side: i ? "receiver" : "sender" }))
+        .filter((p) => p.reason === "требуется проверка") || [];
+  useEffect(() => {
+    const button = selected.current;
+    const queue = button?.parentElement;
+    if (!queue || !button) return;
+    const current = button.getBoundingClientRect();
+    const viewport = queue.getBoundingClientRect();
+    if (current.top < viewport.top || current.bottom > viewport.bottom)
+      queue.scrollTop += current.top - viewport.top;
+  }, [r?.id]);
   return (
     <>
-      <h1>Сверка данных</h1>
-      <div className="toolbar reviewTools">
+      <div className="reviewTitle">
+        <h1>Сверка данных</h1>
+        <button
+          ref={opener}
+          type="button"
+          aria-expanded={tools}
+          aria-controls="reviewTools"
+          onClick={() => expand(!tools)}
+        >
+          Источники и анкеты
+        </button>
+      </div>
+      <div
+        className={"toolbar reviewTools" + (tools ? " expanded" : "")}
+        id="reviewTools"
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            tools &&
+            !document.querySelector("dialog[open]")
+          ) {
+            expand(false);
+            opener.current?.focus();
+          }
+        }}
+      >
         {" "}
         <Schedules />
+        <AliasJournal />
         <Feeds />
         <Sheet title={<> Журнал источников · {sources.length} </>}>
           {sources.map((x) => (
@@ -133,7 +226,7 @@ export default function Review() {
         )}
         {role !== "architect" && (
           <Sheet primary title={<> Начать с анкеты владельца </>}>
-            <form
+            <WorkspaceForm draft="survey-owner" closeOnSuccess
               onSubmit={async (x) => {
                 x.preventDefault();
                 const node = x.currentTarget;
@@ -153,15 +246,15 @@ export default function Review() {
                 purpose: "Назначение",
                 owner: "Группа владельца",
                 domain: "Домен",
-                peer: "Предполагаемый получатель",
+                peer: "Предполагаемый получатель, если известен",
               }).map(([key, title]) => (
                 <label key={key}>
                   {title}
-                  <input name={key} required />
+                  <input name={key} required={key !== "peer"} />
                 </label>
               ))}
-              <button>Передать анкету</button>
-            </form>
+              <button className="primary">Передать анкету</button>
+            </WorkspaceForm>
           </Sheet>
         )}
         <Link to="/map?layer=observations">
@@ -179,9 +272,11 @@ export default function Review() {
         }).map(([v, t]) => (
           <button
             key={v}
+            aria-pressed={filter === v}
             className={filter === v ? "chosen" : ""}
             onClick={() => {
               show(v);
+              warn("");
               select(0);
             }}
           >
@@ -197,18 +292,29 @@ export default function Review() {
             {list.map((x, i) => (
               <button
                 key={x.id}
-                onClick={() => select(i)}
+                ref={i === index ? selected : undefined}
+                style={{ overflowWrap: "anywhere" }}
+                onClick={() => {
+                  select(i);
+                  warn("");
+                }}
                 aria-pressed={i === index}
                 className={i === index ? "chosen" : ""}
               >
-                <p>{x.evidence.kind}</p>
-                <b>{x.evidence.title}</b>
+                <p>
+                  {x.evidence.kind}
+                  {x.owner_conflict && " · конфликт владельцев"}
+                </p>
+                <b>{headline(x.evidence)}</b>
                 <p>{x.evidence.fact}</p>
               </button>
             ))}
           </div>
-          <div className="comparison">
-            <h2>{e.new ? "Новый атрибут в ответе" : e.title}</h2>
+          <div
+            className="comparison"
+            style={{ overflowWrap: "anywhere", minWidth: 0, maxWidth: "100%" }}
+          >
+            <h2>{e.new ? "Новый атрибут в ответе" : headline(e)}</h2>
             <p>
               {e.fact} · {r.source} ·{" "}
               {new Date(r.observed).toLocaleString("ru")}
@@ -220,6 +326,50 @@ export default function Review() {
                 environment={r.environment}
                 external_id={e.title}
               />
+            )}
+            {e.survey && (
+              <section>
+                <h3>
+                  {r.owner_conflict
+                    ? "Конфликт владельцев"
+                    : "Владелец системы"}{" "}
+                  · {e.survey.external_id}
+                </h3>
+                {r.published && (
+                  <Link
+                    to={
+                      "/systems/" + encodeURIComponent(r.published.external_id)
+                    }
+                  >
+                    Опубликовано ·{" "}
+                    {r.published.owner_group || "Владелец не указан"}
+                  </Link>
+                )}
+                {r.claims?.map((x) => (
+                  <p key={x.id}>
+                    Анкета № {x.id} · {x.source} · {x.owner}
+                  </p>
+                ))}
+                {(r.claim_count ?? 0) > 10 && (
+                  <p>
+                    Показаны 10 из {r.claim_count} анкет. Остальные доступны в
+                    очереди.
+                  </p>
+                )}
+                {r.conflicting_claims ? (
+                  <p>
+                    Проверьте основания с владельцами. Отклоните неверные анкеты
+                    с объяснением причины перед созданием проекта.
+                  </p>
+                ) : (
+                  r.owner_conflict && (
+                    <p>
+                      Сверьте основания с владельцами. Опубликованная карточка
+                      сохранится до утверждения проекта.
+                    </p>
+                  )
+                )}
+              </section>
             )}
             {r.note && <p>Комментарий · {r.note}</p>}
             {r.change_id && (
@@ -257,6 +407,7 @@ export default function Review() {
                 <pre>{JSON.stringify(e, null, 2)}</pre>
               </Sheet>
             </div>
+            {error && <p role="alert">{error}</p>}
             {role === "architect" &&
               ["pending", "sent"].includes(filter) &&
               e.route?.flow &&
@@ -268,15 +419,24 @@ export default function Review() {
                     const flow = String(
                       new FormData(x.currentTarget).get("flow"),
                     );
-                    await api(
-                      "review/" +
-                        r.id +
-                        "/match?" +
-                        new URLSearchParams({ flow }),
-                      {},
-                    );
-                    show("matched");
-                    update();
+                    if (saving != null) return;
+                    save(r.id);
+                    try {
+                      await api(
+                        "review/" +
+                          r.id +
+                          "/match?" +
+                          new URLSearchParams({ flow }),
+                        {},
+                      );
+                      clearDraft(r.id);
+                      show("matched");
+                      update();
+                    } catch (err) {
+                      warn((err as Error).message);
+                    } finally {
+                      save(undefined);
+                    }
                   }}
                 >
                   <p>
@@ -286,13 +446,29 @@ export default function Review() {
                   </p>
                   <label>
                     Код подтверждённого потока
-                    <input name="flow" required placeholder="Например, F-A4" />
+                    <input
+                      {...field("flow")}
+                      required
+                      placeholder="Например, F-A4"
+                    />
                   </label>
-                  <button className="primary">Подтвердить соответствие</button>
+                  <button disabled={saving != null} className="primary">
+                    Подтвердить соответствие
+                  </button>
+                  {drafts[r.id] && (
+                    <button
+                      type="button"
+                      disabled={saving === r.id}
+                      onClick={cancel}
+                    >
+                      Отменить ввод
+                    </button>
+                  )}
                 </form>
               )}
             {["pending", "sent"].includes(filter) && role !== "architect" && (
               <form
+                className={e.new ? "reviewFieldForm" : undefined}
                 key={r.id}
                 onSubmit={async (x) => {
                   x.preventDefault();
@@ -302,34 +478,44 @@ export default function Review() {
                       string
                     >,
                   );
-                  p.set(
-                    "action",
-                    (x.nativeEvent as SubmitEvent).submitter!.getAttribute(
-                      "value",
-                    )!,
-                  );
+                  const action = (
+                    x.nativeEvent as SubmitEvent
+                  ).submitter?.getAttribute("value");
+                  if (!action) return;
+                  p.set("action", action);
                   const note = p.get("note") || "";
                   p.delete("note");
-                  const id = await api("review/" + r.id + "?" + p, { note });
-                  if (id) location.assign("/changes/" + id);
-                  else update();
+                  if (saving != null) return;
+                  save(r.id);
+                  try {
+                    const id = await api("review/" + r.id + "?" + p, { note });
+                    clearDraft(r.id);
+                    if (id) location.assign("/changes/" + id);
+                    else update();
+                  } catch (err) {
+                    warn((err as Error).message);
+                  } finally {
+                    save(undefined);
+                  }
                 }}
               >
                 <label>
                   Комментарий
-                  <input name="note" />
+                  <input {...field("note")} />
                 </label>
                 {e.new && (
                   <>
                     <label>
                       Подтверждённый мастер
-                      <input name="master" />
+                      <input {...field("master")} />
                     </label>
                     <label>
                       Версия
-                      <input name="version" />
+                      <input {...field("version")} />
                     </label>
-                    <button value="draft">Создать проект версии</button>
+                    <button disabled={saving != null} value="draft">
+                      Создать проект версии
+                    </button>
                   </>
                 )}
                 {(e.alias || e.route?.receiver_alias) &&
@@ -344,28 +530,88 @@ export default function Review() {
                       <label>
                         Код существующей системы
                         <input
-                          name="target"
+                          {...field("target")}
                           placeholder={
                             e.alias?.possible_system || "Введите код"
                           }
                         />
                       </label>
-                      <button value="draft">Предложить привязку</button>
+                      <button disabled={saving != null} value="draft">
+                        Предложить привязку
+                      </button>
                     </>
                   )}
-                {e.survey && (
-                  <button value="draft">Создать проект карточки</button>
+                {!!unresolved.length && (
+                  <>
+                    <p>
+                      Сопоставьте неизвестное имя. После публикации привязки
+                      повторите опрос для проверки направления.
+                    </p>
+                    <label>
+                      Участник вызова
+                      <select {...field("participant", unresolved[0].side)}>
+                        {unresolved.map((x) => (
+                          <option key={x.side} value={x.side}>
+                            {x.side === "sender" ? "Откуда" : "Куда"} · {x.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Код существующей системы
+                      <input {...field("target")} placeholder="Например, CPQ" />
+                    </label>
+                    <button disabled={saving != null} value="draft">
+                      Предложить привязку
+                    </button>
+                  </>
                 )}
-                <button value="reject">Отклонить</button>
+                {e.survey && !r.published && !r.owner_conflict && (
+                  <button disabled={saving != null} value="draft">
+                    Создать проект карточки
+                  </button>
+                )}
+                {e.survey &&
+                  r.published &&
+                  !r.conflicting_claims &&
+                  r.published.owner_group !== e.survey.owner && (
+                    <>
+                      <p>
+                        В комментарии укажите основание смены владельца. Другие
+                        поля карточки останутся без изменений.
+                      </p>
+                      <button disabled={saving != null} value="owner">
+                        Предложить владельца · {e.survey.owner}
+                      </button>
+                    </>
+                  )}
+                <button disabled={saving != null} value="reject">
+                  Отклонить
+                </button>
                 {filter === "pending" && (
-                  <button className="primary" value="sent">
+                  <button
+                    disabled={saving != null}
+                    className="primary"
+                    value="sent"
+                  >
                     Передать на проверку
+                  </button>
+                )}
+                {drafts[r.id] && (
+                  <button
+                    type="button"
+                    disabled={saving === r.id}
+                    onClick={cancel}
+                  >
+                    Отменить ввод
                   </button>
                 )}
               </form>
             )}
           </div>
         </div>
+      ) : error ? (
+        <Feedback kind="error" text={error} retry={update} />
       ) : (
         <Feedback text="Нет предложений в этой очереди" />
       )}
