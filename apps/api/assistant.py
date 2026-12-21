@@ -1,21 +1,29 @@
 import json
 import os
 import re
-from typing import Literal
 from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import Header
-from pydantic import BaseModel, ConfigDict, Field
 
-from . import assignments, documents
+from . import assignments, assistant_evidence, documents
+from .assistant_intents import (
+    CONTEXT_TOOLS,
+    ENVIRONMENTS,
+    Arguments,
+    Question,
+    RequestContext,
+    authorize_subject,
+    context_problem,
+    object_tokens,
+    unknown,
+)
 from .core import event, field_roles, require, roles, tx, visible
+from .initiatives import allowed_domains
 from .jobs import enqueue
-from .licenses import contracts
 from .lineage import walk
 from .monitoring import timeline
 from .operations import service_evidence
-from .portfolio import report
 
 technical = field_roles
 finance = ["finance", "director"]
@@ -48,27 +56,11 @@ descriptions = {
     "trace_field": "Происхождение поля и правила преобразования в обе стороны. query: точное имя поля.",
     "impact_analysis": "Только дальнейшая передача поля, потребители, последствия смены формата. query: точное имя поля.",
     "compare_capabilities": "Пересечение функций систем.",
-    "calculate_tco": "Годовой план затрат организации.",
+    "calculate_tco": "План и факт расходов за год. query: код системы или год.",
     "license_review": "Объяснить сумму экономии или лимит лицензий по договору.",
     "service_impact": "Что зависит от системы по фактам инцидентов и эксплуатационным связям. query: код системы.",
     "incident_timeline": "Лента инцидента. query: PROD или TEST.",
 }
-
-
-class Arguments(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    query: str = Field(min_length=1, max_length=160)
-
-
-class Question(Arguments):
-    tool: str = ""
-
-
-class RequestContext(Question):
-    period: int = Field(default=2026, ge=2000, le=2100)
-    environment: Literal["PROD", "TEST", "DEV"] | None = None
-    revision: int | None = Field(default=None, ge=1)
-    confirmed: bool = False
 
 
 def tools(user):
@@ -77,7 +69,10 @@ def tools(user):
 
 def identifiers(text):
     return list(
-        dict.fromkeys(re.findall(r"(?<![\w.-])[A-Za-z][A-Za-z0-9._-]*(?![\w-])", text))
+        dict.fromkeys(
+            v.rstrip(".")
+            for v in re.findall(r"(?<![\w.-])[A-Za-z][A-Za-z0-9._-]*(?![\w-])", text)
+        )
     )
 
 
@@ -85,15 +80,15 @@ def identifiers(text):
 # Ambiguous requests remain a model choice among the visible subject types.
 SUBJECTS = {
     "search_documents": r"документ|регламент|цитат|инструкци|\bdocuments?\b",
-    "describe_flow": r"поток|шаг|интеграц|маршрут|\bflows?\b",
-    "review_links": r"свер[яки]|верификац|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
+    "describe_flow": r"поток|шаг|интеграц|маршрут|обмен|\bflows?\b",
+    "review_links": r"свер[яки]|неподтвержд\w* связ|подтвердить связ|верификац|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
     "incident_timeline": r"инцидент|сбо[йяеи]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
-    "license_review": r"лиценз|договор|продлен|экономи|\b(license|renewal)s?\b",
-    "compare_capabilities": r"функци|дублир|пересечен|\bcapabilit(y|ies)\b",
-    "calculate_tco": r"расход|бюджет|затрат|\b(tco|costs?)\b",
+    "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|мест[ао]?\b|\b(license|renewal)s?\b",
+    "compare_capabilities": r"функци|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
+    "calculate_tco": r"фактическ\w* (расход|затрат)|расход|бюджет|затрат|тратим|потрачен|стоимост|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
 UPSTREAM = r"откуда|источник|происхожден|поступа|приш[её]|приход|мастер|upstream|origin"
-DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|затрон|слом|измен|смен[аеыу]|downstream|impact"
+DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 
 
 def field_tools(c, user, values, text):
@@ -103,8 +98,8 @@ def field_tools(c, user, values, text):
         f"""select f.id,
        exists(select 1 from {visible(user, "mapping")} m where m.src=f.id) outbound,
        exists(select 1 from {visible(user, "mapping")} m where m.dst=f.id) inbound
-       from {visible(user, "fields")} f where f.data->>'path'=any(%s) limit 11""",
-        (values,),
+       from {visible(user, "fields")} f where f.data->>'path'=any(%s) or f.id=any(%s) limit 11""",
+        (values, values),
     ).fetchall()
     if not rows and not (
         re.search(r"\b(пол[еяю]|атрибут|реквизит|field)\b", text, re.IGNORECASE)
@@ -127,17 +122,27 @@ def field_tools(c, user, values, text):
     return {"trace_field", "impact_analysis"}
 
 
-def candidates(user, values, text):
-    # No catalog, documents, observations or membership data leave the server.
+def subjects_for(user, text):
     subjects = {
         name
         for name, pattern in SUBJECTS.items()
         if re.search(pattern, text, re.IGNORECASE)
     }
-    if "search_documents" in subjects:
+    if "search_documents" in subjects and not subjects.intersection(
+        {"license_review", "calculate_tco"}
+    ):
         subjects = {"search_documents"}
-    if subjects:
-        require(subjects.intersection(tools(user)), "Запрос недоступен для этой роли")
+    elif "license_review" in subjects:
+        subjects = {"license_review"}
+    elif "review_links" in subjects and "describe_flow" in subjects:
+        subjects.discard("describe_flow")
+    authorize_subject(text, tools(user), subjects)
+    return subjects
+
+
+def candidates(user, values, text):
+    # No catalog, documents, observations or membership data leave the server.
+    subjects = subjects_for(user, text)
     if len(subjects) == 1 and "incident_timeline" not in subjects:
         return subjects
     with tx() as c:
@@ -166,7 +171,9 @@ def candidates(user, values, text):
             user in finance
             and values
             and c.execute(
-                "select 1 from licenses where contract=any(%s)", (values,)
+                """select 1 from licenses l join systems s on s.id=l.system where l.contract=any(%s)
+                and (%s::text[] is null or s.data->>'domain'=any(%s::text[]))""",
+                (values, domains := allowed_domains(c, user), domains),
             ).fetchone()
         ):
             matches.add("license_review")
@@ -181,7 +188,7 @@ def model_argument(tool, query, text, values):
     # Schema enforcement is optional on OpenAI-compatible servers.
     # Verify both protocols locally and reject invented entity identifiers.
     query = query.strip()
-    if tool in {"compare_capabilities", "calculate_tco"}:
+    if tool in {"compare_capabilities", "calculate_tco"} and not object_tokens(values):
         return query
     if not query or (values and tool != "search_documents" and query not in values):
         raise ValueError("Ожидался идентификатор из запроса")
@@ -196,7 +203,10 @@ def choose(user, text):
     if not url or not model:
         raise ValueError("Нет модели")
     values = identifiers(text)
-    matched = candidates(user, values, text)
+    resolved = object_tokens(values)
+    matched = candidates(user, resolved or values, text)
+    if resolved and not matched.intersection({"incident_timeline", "review_links"}):
+        values = resolved
     definitions = [
         {
             "type": "function",
@@ -272,10 +282,23 @@ def choose(user, text):
     )
 
 
-def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
+def execute(
+    c,
+    user,
+    tool,
+    q,
+    *,
+    period=2026,
+    environment=None,
+    revision=None,
+    kind="plan",
+    system=None,
+):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
-    rev = c.execute("select rev from org for share").fetchone()["rev"]
+    org = c.execute("select rev from org for share").fetchone()
+    require(org, "Организация не настроена", 409)
+    rev = org["rev"]
     historical = revision is not None and revision != rev
     if historical:
         require(
@@ -291,11 +314,13 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
     # Capture before reading any amounts. A concurrent commit invalidates the
     # whole answer, even when it finishes before the worker saves its result.
     finance_version = (
-        c.execute("select version from finance_clock").fetchone()["version"]
+        c.execute("select version from finance_clock for share").fetchone()["version"]
         if tool in financial_tools
         else None
     )
     facts = []
+    snapshot = None
+    conflicts = []
     gap = "Нет подтверждённых данных"
     if tool == "review_links":
         env = environment or q.upper()
@@ -354,12 +379,21 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
                 + gap
             )
     elif tool == "search_documents":
-        facts = [
-            [
-                f"Непроверенный документ · рев. {r['revision']} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
-                "/documents/" + str(r["id"]),
-            ]
-            for r in documents.search(c, user, q)
+        matches = documents.search(c, user, q, system)
+        versions = {}
+        for r in matches:
+            url = "/documents/" + str(r["id"])
+            facts.append(
+                [
+                    f"Непроверенный документ · рев. {r['revision']} · {r['created'].isoformat()} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
+                    url,
+                ]
+            )
+            versions.setdefault((r["system_id"], r["source"]), []).append(url)
+        conflicts = [
+            {"system": k[0], "source": k[1], "versions": v}
+            for k, v in versions.items()
+            if len(v) > 1
         ]
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
         if len(facts) > 1:
@@ -414,14 +448,15 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
                 """with versions as (select distinct on(flow) fields from contract_versions
                 where revision<=%s order by flow,revision desc)
                 select f->>'external_id' id from versions cross join lateral jsonb_array_elements(fields) f
-                where lower(f->>'path')=lower(%s) order by id limit 11""",
-                (rev, q),
+                where lower(f->>'path')=lower(%s) or f->>'external_id'=%s order by id limit 11""",
+                (rev, q, q),
             ).fetchall()
         else:
             hits = c.execute(
                 f"""select p.id from {visible(user, "fields")} p join {visible(user, "flows")} f on f.id=p.flow
-                where lower(p.data->>'path')=lower(%s) and (%s::text is null or f.data->>'environment'=%s) order by p.id limit 11""",
-                (q, environment, environment),
+                where (lower(p.data->>'path')=lower(%s) or p.id=%s) and (%s::text is null or f.data->>'environment'=%s)
+                order by p.id=%s desc,p.data->>'path'=%s desc,p.id limit 11""",
+                (q, q, environment, environment, q, q),
             ).fetchall()
         seen = set()
         truncated = len(hits) > 10
@@ -464,70 +499,14 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
         if truncated or len(facts) > 20:
             gap = "Показана часть пути. " + gap
         facts = facts[:20]
-    elif tool in ("calculate_tco", "compare_capabilities", "license_review"):
-        if tool != "license_review":
-            d = report(c, period)
-        if tool == "calculate_tco":
-            facts = (
-                [
-                    [
-                        f"План {period} без НДС · {d['total']} ₽",
-                        f"/portfolio?period={period}",
-                    ]
-                ]
-                if d["total"] is not None
-                else []
-            )
-            covered = sum(r["amount"] is not None for r in d["rows"])
-            gap = f"План указан для {covered} из {len(d['rows'])} систем. Сверьте факт и дополнительные статьи в портфеле."
-            if covered < len(d["rows"]):
-                gap = "Неполное покрытие. " + gap
-        elif tool == "compare_capabilities":
-            facts = [
-                [
-                    x["capability"] + " · " + ", ".join(x["systems"]),
-                    f"/portfolio?period={period}",
-                ]
-                for x in d["overlaps"]
-            ]
-            gap = "Взаимозаменяемость не подтверждена"
-        else:
-            for entry in contracts(c, period):
-                t = entry["terms"]
-                if q.casefold() not in (
-                    t["contract"].casefold(),
-                    t["system"].casefold(),
-                ):
-                    continue
-                e = entry["estimate"]
-                if e is None:
-                    gap = "Недостаточно данных об использовании или условиях договора"
-                    continue
-                evidence = (
-                    " · документ " + entry["document"]
-                    if entry["document"]
-                    else " · без подтверждающего документа"
-                )
-                if entry.get("needs_review"):
-                    evidence += " · нужна повторная сверка суммы"
-                policy = (
-                    " · сокращение запрещено" if t.get("can_reduce") is False else ""
-                )
-                estimate_label = (
-                    "потенциал" if entry["net"] is None else "расчёт до подтверждения"
-                )
-                facts.append(
-                    [
-                        f"{t['contract']} · оплачено {t['paid_seats']}, использовано {e['used']}, минимум {t['min_seats']} · {estimate_label} {e['seats']} × {t['annual_unit_price_rub']} = {e['potential']} ₽ · подтверждено {e['confirmed']} ₽{evidence}{policy}",
-                        "/costs?"
-                        + urlencode({"period": period, "contract": t["contract"]}),
-                    ]
-                )
-                gap = "Подтверждённая сумма вычисляется по фактической статье и документу. Проверьте условия продления."
+    elif tool in financial_tools:
+        facts, gap, snapshot = assistant_evidence.financial_answer(
+            c, user, tool, q, period, rev, finance_version, kind=kind, system=system
+        )
     elif tool == "service_impact":
         facts = [
             [
-                f"{x['status']} · {x['environment']} · {x['label']} · {x['evidence']}",
+                f"{x['status']} · {x['occurred']} · {x['environment']} · {x['label']} · {x['evidence']}",
                 "/monitoring?"
                 + urlencode({"env": x["environment"], "event": x["event"]}),
             ]
@@ -548,7 +527,12 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
         gap = "История событий не доказывает текущее состояние."
         facts = [
             [
-                f"{x['classification']} · {x['occurred'].isoformat()} · {x['instance']} · {x['fact']}",
+                f"{x['classification']} · {x['occurred'].isoformat()} · {x['instance']} · {x['fact']}"
+                + (
+                    f" · рев. {x['revision']} · {x['source']} · up {x.get('up')}"
+                    if x.get("revision") is not None
+                    else " · снимок метрик недоступен"
+                ),
                 "/monitoring?" + urlencode({"env": q.upper(), "event": x["id"]}),
             ]
             for x in timeline(c, q.upper())
@@ -568,6 +552,13 @@ def execute(c, user, tool, q, *, period=2026, environment=None, revision=None):
         gap = "Требуется проверка аналитиком"
     return {
         "revision": rev,
+        "observed_at": c.execute("select transaction_timestamp() at_time")
+        .fetchone()["at_time"]
+        .isoformat(),
+        "outcome": "answer" if facts else "no_data",
+        "resolved_argument": q if tool != "propose_change" else "",
+        "snapshot": snapshot,
+        "conflicts": conflicts,
         "historical": historical,
         "finance_version": finance_version,
         "environment": environment
@@ -600,28 +591,87 @@ def run(user, data):
     )
     environment = data.get("environment")
     period = data.get("period", 2026)
-    if not tool:
+    entity = data.get("entity")
+    entity_kind = data.get("entity_kind")
+    terms = object_tokens(identifiers(q))
+    automatic = not tool
+    if automatic:
+        subjects = subjects_for(user, q)
+        specified = set(re.findall(r"\b(PROD|TEST|DEV)\b", q.upper()))
+        if environment:
+            specified.add(environment)
+        require(len(specified) <= 1, "Выберите одно окружение для ответа", 422)
+        environment = next(iter(specified), None)
+    else:
+        subjects = {tool}
+        require(tool in tools(user))
+    problem = context_problem(
+        {**data, "environment": environment}, identifiers(q), subjects
+    )
+    if problem:
+        return unknown(user, problem)
+    if automatic:
+        if entity and entity not in terms:
+            q += f" · {entity}"
+        if environment and environment not in identifiers(q):
+            q += f" · {environment}"
         try:
-            specified = set(re.findall(r"\b(PROD|TEST|DEV)\b", q.upper()))
-            if environment:
-                specified.add(environment)
-            require(len(specified) <= 1, "Выберите одно окружение для ответа", 422)
-            environment = next(iter(specified), None)
-            if environment and environment not in identifiers(q):
-                q += f" · {environment}"
             tool, q = choose(user, q)
-            require(tool in descriptions)
-            if tool in ("calculate_tco", "license_review"):
-                years = set(re.findall(r"(?<![\w.-])20[0-9]{2}\b", data["query"]))
-                require(
-                    not years or years == {str(period)},
-                    "Год запроса отличается от выбранного периода. Уточните период.",
-                    422,
-                )
+            require(tool in descriptions and tool in tools(user))
         except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
             return {
                 "error": "Модель не ответила или не настроена. Выберите инструмент вручную."
             }
+    if (
+        entity_kind
+        and tool not in CONTEXT_TOOLS[entity_kind]
+        and tool != "propose_change"
+    ):
+        return unknown(user, "Как соотнести выбранный объект с вопросом?")
+    if (
+        tool
+        in (
+            "trace_field",
+            "impact_analysis",
+            "describe_flow",
+            "search_catalog",
+            "service_impact",
+            "license_review",
+        )
+        and entity
+    ):
+        if not automatic and entity != q:
+            return unknown(user, "Проверить выбранный объект или введённый код?")
+        q = entity
+    if tool in ("review_links", "incident_timeline"):
+        if q.upper() in ENVIRONMENTS and environment and q.upper() != environment:
+            return unknown(user, "Какое окружение проверить?")
+        q = environment or q.upper()
+        if q not in ENVIRONMENTS:
+            return unknown(user, "Укажите окружение.")
+    system = entity if entity_kind == "system" else None
+    kind = "plan"
+    if tool in financial_tools:
+        years = set(re.findall(r"(?<![\w.-])20[0-9]{2}\b", data["query"]))
+        if len(years) > 1 or (
+            years
+            and data.get("period_explicit", "period" in data)
+            and str(period) not in years
+        ):
+            return unknown(user, "Какой один год использовать для расчёта?")
+        if years:
+            period = int(next(iter(years)))
+        if tool in ("calculate_tco", "compare_capabilities"):
+            if len(terms) > 1:
+                return unknown(user, "Какую одну систему проверить?")
+            system = system or (terms[0] if terms else None)
+            q = system or str(period)
+        if tool == "calculate_tco" and re.search(
+            r"\bфакт(?!ор)|фактическ", data["query"], re.IGNORECASE
+        ):
+            if re.search(r"\bплан", data["query"], re.IGNORECASE):
+                return unknown(user, "Показать план или факт?")
+            kind = "actual"
     with tx() as c:
         if hasattr(user, "actor"):
             # Recheck after the model round trip and hold the grant until the
@@ -643,10 +693,14 @@ def run(user, data):
             period=period,
             environment=environment,
             revision=data.get("revision"),
+            system=system,
+            kind=kind,
         )
 
 
 def register(api, User, DB):
+    assistant_evidence.register(api, User, DB)
+
     @api.get("/assistant")
     def config(user=User):
         return {
@@ -675,6 +729,10 @@ def register(api, User, DB):
         )
         payload = question.model_dump()
         payload["requested_role"] = str(user)
+        payload["period_explicit"] = "period" in question.model_fields_set
+        require(
+            not question.entity or "\x00" not in question.entity, "Уточните объект", 422
+        )
         if question.tool == "propose_change":
             current = c.execute("select rev from org").fetchone()
             require(

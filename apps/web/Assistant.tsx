@@ -3,7 +3,8 @@ import { Feedback } from "./Workspace";
 import { useEffect, useState, useRef } from "react";
 import { session, identity, role } from "./auth";
 import { api } from "./main";
-import { Link } from "react-router-dom";
+import { FinancialSnapshot } from "./FinancialSnapshot";
+import { Link, useLocation } from "react-router-dom";
 const names: Record<string, string> = {
   search_catalog: "Поиск системы",
   search_documents: "Поиск по документам",
@@ -36,6 +37,11 @@ function rememberJob(id?: number, fields?: RequestFields) {
 type Result = {
   jobID?: number;
   revision: number;
+  snapshot?: string;
+  observed_at?: string;
+  outcome?: "answer" | "clarify" | "no_data";
+  clarification?: string;
+  conflicts?: { system: string; source: string; versions: string[] }[];
   historical?: boolean;
   period?: number;
   environment?: string;
@@ -46,7 +52,14 @@ type Result = {
 };
 async function readReply(id: number): Promise<Result> {
   const { status, result } = await api("jobs/" + id);
-  if (status === "done" && result?.scope === role && result?.tool in names) {
+  if (
+    status === "done" &&
+    result?.scope === role &&
+    (result?.tool in names ||
+      (result?.tool === "" &&
+        result?.outcome === "clarify" &&
+        !result?.facts?.length))
+  ) {
     return { ...result, jobID: id };
   }
   return {
@@ -58,15 +71,15 @@ async function readReply(id: number): Promise<Result> {
     facts: [],
   };
 }
-export default function Assistant({
-  context = "",
-  tool = "",
-  embedded = false,
-}: {
-  context?: string;
-  tool?: string;
-  embedded?: boolean;
-}) {
+type Props = { context?: string; tool?: string; embedded?: boolean };
+export default function Assistant(props: Props) {
+  const { search } = useLocation();
+  const snapshot = new URLSearchParams(search).get("snapshot");
+  if (snapshot && !props.embedded)
+    return <FinancialSnapshot key={snapshot} id={snapshot} />;
+  return <QuestionForm key={props.context} {...props} />;
+}
+function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const locationParams = new URLSearchParams(location.search);
   const [restored, restore] = useState<RequestFields>({});
@@ -93,7 +106,11 @@ export default function Assistant({
             const result = await readReply(id);
             if (!active) return;
             if (result.error) rememberJob();
-            else if (value.tools.includes(result.tool)) restore(saved.fields);
+            else if (
+              value.tools.includes(result.tool) ||
+              result.outcome === "clarify"
+            )
+              restore(saved.fields);
             else throw Error();
             show(result);
           } catch {
@@ -213,6 +230,22 @@ export default function Assistant({
               try {
                 const j = await api("assistant", {
                   ...body,
+                  ...(embedded &&
+                  context &&
+                  !body.tool &&
+                  ["trace_field", "describe_flow", "search_catalog"].includes(
+                    tool,
+                  )
+                    ? {
+                        entity: context,
+                        entity_kind:
+                          tool === "trace_field"
+                            ? "field"
+                            : tool === "describe_flow"
+                              ? "flow"
+                              : "system",
+                      }
+                    : {}),
                   confirmed: body.tool === "propose_change",
                 });
                 if (body.tool !== "propose_change") track(j.id);
@@ -367,6 +400,20 @@ export default function Assistant({
       {answer &&
         (answer.error ? (
           <Feedback kind="error" text={answer.error} />
+        ) : answer.outcome === "clarify" ? (
+          <section className="answer" aria-live="polite">
+            <h2>Уточните запрос</h2>
+            <p>{answer.clarification}</p>
+            <button
+              onClick={() =>
+                form.current
+                  ?.querySelector<HTMLInputElement>("input[name=query]")
+                  ?.focus()
+              }
+            >
+              Уточнить
+            </button>
+          </section>
         ) : (
           <section className="answer" aria-live="polite">
             <h2>{names[answer.tool || ""]}</h2>
@@ -375,6 +422,8 @@ export default function Assistant({
               {answer.revision}
               {answer.environment && " · " + answer.environment}
               {answer.period && " · " + answer.period + " г."}
+              {answer.observed_at &&
+                " · " + new Date(answer.observed_at).toLocaleString("ru")}
             </p>
             {answer.facts.length ? (
               <h3>Источники</h3>
@@ -391,6 +440,17 @@ export default function Assistant({
                     : "Открыть источник"}{" "}
                 <ArrowUpRight aria-hidden="true" />
               </Link>
+            ))}
+            {answer.snapshot && (
+              <Link to={answer.snapshot}>
+                Открыть снимок расчёта <ArrowUpRight aria-hidden="true" />
+              </Link>
+            )}
+            {answer.conflicts?.map((group) => (
+              <p key={group.system + group.source}>
+                Разные версии источника {group.source} для {group.system} ·{" "}
+                {group.versions.length}. Сверьте расхождения с владельцем.
+              </p>
             ))}
             <p>{answer.gap}</p>
             {!answer.historical &&
