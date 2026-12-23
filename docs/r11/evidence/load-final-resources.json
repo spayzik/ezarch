@@ -1,0 +1,23 @@
+[
+  {
+    "Name": "ezarch-r11-demo-api-1",
+    "CPUPerc": "347.15%",
+    "MemUsage": "10.04GiB / 32GiB",
+    "BlockIO": "5.44GB / 27.2GB",
+    "NetIO": "17.7MB / 20.6MB"
+  },
+  {
+    "Name": "ezarch-r11-demo-worker-1",
+    "CPUPerc": "347.70%",
+    "MemUsage": "10.05GiB / 32GiB",
+    "BlockIO": "5.44GB / 27.2GB",
+    "NetIO": "1.21MB / 1.29MB"
+  },
+  {
+    "Name": "ezarch-r11-demo-db-1",
+    "CPUPerc": "251.89%",
+    "MemUsage": "10.04GiB / 32GiB",
+    "BlockIO": "5.44GB / 27.2GB",
+    "NetIO": "36.1MB / 42.2MB"
+  }
+]

@@ -8,7 +8,7 @@ const home = new URL(address);
 assert.equal(home.hostname, "127.0.0.1");
 const screens = [
   ["map", "analyst", "map?flow=F-A4"],
-  ["review", "analyst", "review"],
+  ["review", "analyst", process.env.R11_REVIEW_ROUTE || "review"],
   ["inventory", "analyst", "onboarding"],
   ["incident", "ops", "monitoring?env=PROD"],
   ["portfolio", "director", "portfolio"],
@@ -29,6 +29,11 @@ const browser = await chromium.launch({
 const data = [];
 try {
   for (const [name, role, route] of screens) {
+    if (
+      process.env.R11_GALLERY_SCREEN &&
+      process.env.R11_GALLERY_SCREEN !== name
+    )
+      continue;
     for (const [width, height] of sizes) {
       const page = await browser.newPage({
         viewport: { width, height },

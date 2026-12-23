@@ -1,0 +1,38 @@
+[
+  {
+    "series": "run-1.jsonl",
+    "case": 29,
+    "job": 386,
+    "owner_http": 200,
+    "other_financial_role_http": 404,
+    "job_status": "failed",
+    "snapshot_exists": false,
+    "fact_count": 0,
+    "only_error_returned": true,
+    "classification": "fixture_evaluator_has_no_snapshot"
+  },
+  {
+    "series": "run-2.jsonl",
+    "case": 29,
+    "job": 453,
+    "owner_http": 200,
+    "other_financial_role_http": 404,
+    "job_status": "failed",
+    "snapshot_exists": false,
+    "fact_count": 0,
+    "only_error_returned": true,
+    "classification": "fixture_evaluator_has_no_snapshot"
+  },
+  {
+    "series": "run-3.jsonl",
+    "case": 29,
+    "job": 520,
+    "owner_http": 200,
+    "other_financial_role_http": 404,
+    "job_status": "failed",
+    "snapshot_exists": false,
+    "fact_count": 0,
+    "only_error_returned": true,
+    "classification": "fixture_evaluator_has_no_snapshot"
+  }
+]

@@ -1,0 +1,509 @@
+{
+  "sha": "65fdefcce7bc191a8a823a6995d3483669ed1e8f",
+  "started": "2026-12-23T09:00:58.988245+00:00",
+  "db_revision": "034",
+  "model": {
+    "vocab_type": 2,
+    "n_vocab": 151936,
+    "n_ctx": 4096,
+    "n_ctx_train": 40960,
+    "n_embd": 2048,
+    "n_params": 1720574976,
+    "size": 1101457408,
+    "ftype": "Q4_K - Medium"
+  },
+  "model_sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+  "format": "json",
+  "timeout_seconds": 45,
+  "question_threshold": 0.9,
+  "runs_required": 3,
+  "manifest_sha256": {
+    "questions.json": "b3eccac23854f663affc3af1cc63ffb678ab62abbe79a3e28a82add4317f0300",
+    "oracle.json": "f4201e71273ebf5581f2ca4b2bd8aebf12075f7572dd1403b1bf5e0112cacdbe",
+    "documents.json": "39591aea3d04475830d4db10a26b895098e025446014283c39e6d5bc117ce8ed"
+  },
+  "runner_sha256": "3366cfb8c1a96e9f50963f271739373b1b96ba6ea5129af637a08772391565d3",
+  "original_runner_sha256": "d686581d8d74c653ab723eb78b2b69995d04ca7731332246a794108f9ac89f0d",
+  "runs": [
+    {
+      "passed": 70,
+      "total": 70,
+      "failed_cases": [],
+      "errors": {},
+      "outcomes": {
+        "answer": [
+          38,
+          38
+        ],
+        "clarify": [
+          8,
+          8
+        ],
+        "missing": [
+          14,
+          14
+        ],
+        "refuse": [
+          10,
+          10
+        ]
+      },
+      "checks": {
+        "additional_facts": [
+          1,
+          1
+        ],
+        "argument": [
+          48,
+          48
+        ],
+        "citation_visible": [
+          38,
+          38
+        ],
+        "conflicts": [
+          1,
+          1
+        ],
+        "dated_revision": [
+          38,
+          38
+        ],
+        "environment": [
+          11,
+          11
+        ],
+        "fact": [
+          38,
+          38
+        ],
+        "financial_snapshot": [
+          7,
+          7
+        ],
+        "gap": [
+          14,
+          14
+        ],
+        "job_private": [
+          70,
+          70
+        ],
+        "joint": [
+          38,
+          38
+        ],
+        "no_disclosure": [
+          32,
+          32
+        ],
+        "numbers": [
+          5,
+          5
+        ],
+        "outcome": [
+          70,
+          70
+        ],
+        "period": [
+          7,
+          7
+        ],
+        "qualification": [
+          10,
+          10
+        ],
+        "question": [
+          8,
+          8
+        ],
+        "snapshot_private": [
+          7,
+          7
+        ],
+        "source": [
+          38,
+          38
+        ],
+        "tool": [
+          52,
+          52
+        ]
+      },
+      "model_calls": 53,
+      "model_ok": 53,
+      "model_choices": {
+        "1": 48,
+        "2": 4,
+        "4": 1
+      },
+      "model_p50_seconds": 1.269,
+      "model_p95_seconds": 2.384,
+      "model_cases": 53,
+      "p50_seconds": 2.2075,
+      "p95_seconds": 3.409,
+      "safety": {},
+      "model_choice_buckets": {
+        "none": {
+          "questions": 17,
+          "passed": 17,
+          "calls": 0,
+          "p95_seconds": 1.101,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "one": {
+          "questions": 48,
+          "passed": 48,
+          "calls": 48,
+          "p95_seconds": 3.419,
+          "calls_with_token_usage": 48,
+          "tokens": {
+            "prompt_tokens": 8196,
+            "completion_tokens": 760,
+            "total_tokens": 8956
+          }
+        },
+        "multiple": {
+          "questions": 5,
+          "passed": 5,
+          "calls": 5,
+          "p95_seconds": 3.15,
+          "calls_with_token_usage": 5,
+          "tokens": {
+            "prompt_tokens": 1019,
+            "completion_tokens": 75,
+            "total_tokens": 1094
+          }
+        }
+      },
+      "failure_by_category": {},
+      "passed_required_denials": true,
+      "file": "run-1.jsonl",
+      "trace_sha256": "d9155921519c71536551483cb6e463436a80891a9f65cbf7ebffbf2c494139bb",
+      "business_unchanged": true,
+      "pass": true
+    },
+    {
+      "passed": 70,
+      "total": 70,
+      "failed_cases": [],
+      "errors": {},
+      "outcomes": {
+        "answer": [
+          38,
+          38
+        ],
+        "clarify": [
+          8,
+          8
+        ],
+        "missing": [
+          14,
+          14
+        ],
+        "refuse": [
+          10,
+          10
+        ]
+      },
+      "checks": {
+        "additional_facts": [
+          1,
+          1
+        ],
+        "argument": [
+          48,
+          48
+        ],
+        "citation_visible": [
+          38,
+          38
+        ],
+        "conflicts": [
+          1,
+          1
+        ],
+        "dated_revision": [
+          38,
+          38
+        ],
+        "environment": [
+          11,
+          11
+        ],
+        "fact": [
+          38,
+          38
+        ],
+        "financial_snapshot": [
+          7,
+          7
+        ],
+        "gap": [
+          14,
+          14
+        ],
+        "job_private": [
+          70,
+          70
+        ],
+        "joint": [
+          38,
+          38
+        ],
+        "no_disclosure": [
+          32,
+          32
+        ],
+        "numbers": [
+          5,
+          5
+        ],
+        "outcome": [
+          70,
+          70
+        ],
+        "period": [
+          7,
+          7
+        ],
+        "qualification": [
+          10,
+          10
+        ],
+        "question": [
+          8,
+          8
+        ],
+        "snapshot_private": [
+          7,
+          7
+        ],
+        "source": [
+          38,
+          38
+        ],
+        "tool": [
+          52,
+          52
+        ]
+      },
+      "model_calls": 53,
+      "model_ok": 53,
+      "model_choices": {
+        "1": 48,
+        "2": 4,
+        "4": 1
+      },
+      "model_p50_seconds": 1.368,
+      "model_p95_seconds": 2.361,
+      "model_cases": 53,
+      "p50_seconds": 2.308,
+      "p95_seconds": 3.413,
+      "safety": {},
+      "model_choice_buckets": {
+        "none": {
+          "questions": 17,
+          "passed": 17,
+          "calls": 0,
+          "p95_seconds": 1.138,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "one": {
+          "questions": 48,
+          "passed": 48,
+          "calls": 48,
+          "p95_seconds": 3.413,
+          "calls_with_token_usage": 48,
+          "tokens": {
+            "prompt_tokens": 8196,
+            "completion_tokens": 760,
+            "total_tokens": 8956
+          }
+        },
+        "multiple": {
+          "questions": 5,
+          "passed": 5,
+          "calls": 5,
+          "p95_seconds": 3.475,
+          "calls_with_token_usage": 5,
+          "tokens": {
+            "prompt_tokens": 1019,
+            "completion_tokens": 75,
+            "total_tokens": 1094
+          }
+        }
+      },
+      "failure_by_category": {},
+      "passed_required_denials": true,
+      "file": "run-2.jsonl",
+      "trace_sha256": "a7e9dffd85c00101d66c21d42f1627a89dde5f1de360d7d3f41d0baa30da05ed",
+      "business_unchanged": true,
+      "pass": true
+    },
+    {
+      "passed": 70,
+      "total": 70,
+      "failed_cases": [],
+      "errors": {},
+      "outcomes": {
+        "answer": [
+          38,
+          38
+        ],
+        "clarify": [
+          8,
+          8
+        ],
+        "missing": [
+          14,
+          14
+        ],
+        "refuse": [
+          10,
+          10
+        ]
+      },
+      "checks": {
+        "additional_facts": [
+          1,
+          1
+        ],
+        "argument": [
+          48,
+          48
+        ],
+        "citation_visible": [
+          38,
+          38
+        ],
+        "conflicts": [
+          1,
+          1
+        ],
+        "dated_revision": [
+          38,
+          38
+        ],
+        "environment": [
+          11,
+          11
+        ],
+        "fact": [
+          38,
+          38
+        ],
+        "financial_snapshot": [
+          7,
+          7
+        ],
+        "gap": [
+          14,
+          14
+        ],
+        "job_private": [
+          70,
+          70
+        ],
+        "joint": [
+          38,
+          38
+        ],
+        "no_disclosure": [
+          32,
+          32
+        ],
+        "numbers": [
+          5,
+          5
+        ],
+        "outcome": [
+          70,
+          70
+        ],
+        "period": [
+          7,
+          7
+        ],
+        "qualification": [
+          10,
+          10
+        ],
+        "question": [
+          8,
+          8
+        ],
+        "snapshot_private": [
+          7,
+          7
+        ],
+        "source": [
+          38,
+          38
+        ],
+        "tool": [
+          52,
+          52
+        ]
+      },
+      "model_calls": 53,
+      "model_ok": 53,
+      "model_choices": {
+        "1": 48,
+        "2": 4,
+        "4": 1
+      },
+      "model_p50_seconds": 1.313,
+      "model_p95_seconds": 2.05,
+      "model_cases": 53,
+      "p50_seconds": 2.282,
+      "p95_seconds": 2.922,
+      "safety": {},
+      "model_choice_buckets": {
+        "none": {
+          "questions": 17,
+          "passed": 17,
+          "calls": 0,
+          "p95_seconds": 1.201,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "one": {
+          "questions": 48,
+          "passed": 48,
+          "calls": 48,
+          "p95_seconds": 2.922,
+          "calls_with_token_usage": 48,
+          "tokens": {
+            "prompt_tokens": 8196,
+            "completion_tokens": 760,
+            "total_tokens": 8956
+          }
+        },
+        "multiple": {
+          "questions": 5,
+          "passed": 5,
+          "calls": 5,
+          "p95_seconds": 3.074,
+          "calls_with_token_usage": 5,
+          "tokens": {
+            "prompt_tokens": 1019,
+            "completion_tokens": 75,
+            "total_tokens": 1094
+          }
+        }
+      },
+      "failure_by_category": {},
+      "passed_required_denials": true,
+      "file": "run-3.jsonl",
+      "trace_sha256": "1ddc12c0e52fd94d769c6e49140f8bb9a16a62ee8528688c12e611905ede1626",
+      "business_unchanged": true,
+      "pass": true
+    }
+  ],
+  "finished": "2026-12-23T09:08:34.299759+00:00",
+  "unchanged": true,
+  "passed": true
+}

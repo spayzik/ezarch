@@ -40,6 +40,10 @@ jobs:
       - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs
+      - name: Stop worker cleanly before restart
+        run: |
+          docker compose --profile local stop worker
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose --profile local ps -a -q worker)")" = 0
       - run: docker compose --profile local restart api worker
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs

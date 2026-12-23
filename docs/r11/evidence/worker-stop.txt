@@ -1,0 +1,6 @@
+ Container ezarch-r11-demo-worker-1  Stopping
+ Container ezarch-r11-demo-worker-1  Stopped
+
+real	0m1.306s
+user	0m0.089s
+sys	0m0.109s

@@ -1,0 +1,57 @@
+{
+  "captured": "2026-12-23T09:27:45.437Z",
+  "rows": [
+    {
+      "limit": 50,
+      "totalNodes": 50,
+      "inView": 50,
+      "edges": 49,
+      "paintMs": 767.2354450000001,
+      "filterMs": 76.62906300000031,
+      "frames": {
+        "fps": 61.49573497321392,
+        "maxFrameMs": 16.800000000000182
+      },
+      "heapBytes": 6626784
+    },
+    {
+      "limit": 100,
+      "totalNodes": 100,
+      "inView": 100,
+      "edges": 99,
+      "paintMs": 762.065748,
+      "filterMs": 172.01941700000043,
+      "frames": {
+        "fps": 61.777600637709995,
+        "maxFrameMs": 16.799999999999955
+      },
+      "heapBytes": 9019476
+    },
+    {
+      "limit": 250,
+      "totalNodes": 250,
+      "inView": 250,
+      "edges": 249,
+      "paintMs": 1025.703598,
+      "filterMs": 124.22039399999994,
+      "frames": {
+        "fps": 56.463595839524515,
+        "maxFrameMs": 50
+      },
+      "heapBytes": 14194952
+    },
+    {
+      "limit": 500,
+      "totalNodes": 500,
+      "inView": 500,
+      "edges": 499,
+      "paintMs": 1019.839860000001,
+      "filterMs": 186.89537799999925,
+      "frames": {
+        "fps": 60.66030230708036,
+        "maxFrameMs": 33.399999999999864
+      },
+      "heapBytes": 18461844
+    }
+  ]
+}

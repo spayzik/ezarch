@@ -1,0 +1,9 @@
+{"chunk": 1, "file": "systems-000.csv", "published": 150, "seconds": 1.409}
+{"chunk": 2, "file": "flows-000.csv", "published": 400, "seconds": 2.138}
+{"chunk": 3, "file": "flows-001.csv", "published": 400, "seconds": 2.166}
+{"chunk": 4, "file": "flows-002.csv", "published": 400, "seconds": 1.485}
+{"chunk": 5, "file": "flows-003.csv", "published": 300, "seconds": 1.604}
+{"chunk": 6, "file": "fields-000.csv", "published": 400, "seconds": 2.064}
+{"chunk": 7, "file": "fields-001.csv", "published": 400, "seconds": 1.781}
+{"chunk": 8, "file": "fields-002.csv", "published": 400, "seconds": 1.58}
+{"published": 2850, "catalog_totals": {"systems": 150, "flows": 1500, "fields": 1200}}

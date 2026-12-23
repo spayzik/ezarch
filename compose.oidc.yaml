@@ -46,6 +46,7 @@ services:
     command: uvicorn apps.api.main:app --no-proxy-headers --no-access-log --host 0.0.0.0 --port 8767 --ssl-certfile /run/tls/cert.pem --ssl-keyfile /run/tls/key.pem
   worker:
     <<: *runtime
+    stop_grace_period: 75s
     build: !reset null
     depends_on: *migrated
     environment:
