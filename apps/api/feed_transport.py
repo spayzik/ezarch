@@ -76,9 +76,13 @@ def page_cursor(kind, data):
     return None, None, None
 
 
-def read_http(feed):
+def read_http(feed, *, reader_token=None):
     headers = {"Accept-Encoding": "identity"}
-    token = os.getenv("EZ_FEED_TOKEN_" + feed.name)
+    token = (
+        reader_token
+        if reader_token is not None
+        else os.getenv("EZ_FEED_TOKEN_" + feed.name)
+    )
     if token:
         headers["Authorization"] = "Bearer " + token
     params = parameters(feed)

@@ -339,6 +339,13 @@ def register(api, User, DB):
             409,
         )
         period = item["period"]
+        from .invoice_reconciliation import document_conflict
+
+        require(
+            not document_conflict(c, period, [body.document.lower()]),
+            "Первичный документ уже учтён",
+            409,
+        )
         require(
             not next(x["conflict"] for x in registry(c, period) if x["id"] == id),
             "Разрешите конфликт альтернатив",

@@ -135,7 +135,7 @@ def test_repeated_expense_and_inclusion():
     ]
     row = next(x for x in result["rows"] if x["id"] == "CRM")
     assert row["amount"] == 8000000 and row["included"][0]["contract"] == "CRM-24"
-    assert sum(Decimal(x["amount"]) for x in row["lines"]) == Decimal("8000000")
+    assert sum(Decimal(x["amount"]) for x in row["lines"]) == Decimal(8000000)
     data = {
         "period": 2026,
         "kind": "plan",
@@ -259,3 +259,43 @@ def test_unknown_owners_are_explicit():
     assert set(scenario["owners"].values()) == {"Владелец не назначен"}
     assert "Назначить владельца для CRM" in scenario["unresolved"]
     assert report()["renewals"][0]["owner"] is None
+
+
+def test_reconcile_partial_invoices_and_cancel():
+    setup_catalog()
+    for ref, amount in (("INV-A", "2500000"), ("INV-B", "3900000")):
+        assert expense(reference=ref, amount=amount, contract="CRM-24").is_success
+    assert proof(reference="INV-A").status_code == 422
+    body = {
+        "contract": "CRM-24",
+        "period": 2026,
+        "document": "Сверка годового остатка",
+        "transition": "100000",
+        "complete": False,
+        "parts": [{"reference": "INV-A", "document": "Акт A"}],
+    }
+    preview = post("savings/reconciliations/preview", "finance", body)
+    assert preview.is_success, preview.text
+    assert preview.json()["paid"] == "2500000.00"
+    assert preview.json()["remaining"] == ["INV-B"]
+    assert preview.json()["confirmed"] == "0.00"
+    body["parts"].append({"reference": "INV-B", "document": "Акт B"})
+    body["complete"] = True
+    result = post("savings/reconciliations/preview", "finance", body).json()
+    body["expected"] = result["fingerprint"]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writes = list(
+            pool.map(
+                lambda _: post("savings/reconciliations", "finance", body), range(2)
+            )
+        )
+    assert all(r.is_success for r in writes)
+    assert writes[0].json()["id"] == writes[1].json()["id"]
+    assert report()["exact_confirmed"] == "1500000.00"
+    result = post(
+        f"savings/reconciliations/{writes[0].json()['id']}/cancel",
+        "finance",
+        {"reason": "Ошибка документа"},
+    )
+    assert result.is_success
+    assert Decimal(report()["exact_confirmed"]) == 0

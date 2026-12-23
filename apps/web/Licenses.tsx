@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "./main";
 import { money as rub } from "./Scenario";
+import InvoiceReconciliation from "./InvoiceReconciliation";
 import WorkspaceForm from "./WorkspaceForm";
 type Row = {
   version: string;
@@ -49,6 +50,7 @@ type Row = {
   };
   needs_review: boolean;
   owner: string;
+  reconciliation?: { id: number; complete: boolean };
   document?: string;
   reference?: string;
   baseline: number;
@@ -497,6 +499,17 @@ function LicenseView() {
             ) : (
               <p>Проверьте полноту журналов и условия договора.</p>
             )}
+            {writable &&
+              (r.reconciliation ||
+                (r.net === null && t.can_reduce === true)) && (
+                <InvoiceReconciliation
+                  key={JSON.stringify([t.contract, year, r.reconciliation?.id])}
+                  contract={t.contract}
+                  period={year}
+                  active={r.reconciliation}
+                  onSaved={() => refresh((previous) => previous + 1)}
+                />
+              )}
             {r.net !== null ? (
               <div>
                 {r.needs_review && (
@@ -506,7 +519,8 @@ function LicenseView() {
                   </p>
                 )}
                 <b>
-                  Документ {r.document} · статья {r.reference}
+                  Документ {r.document}
+                  {r.reference && " · статья " + r.reference}
                 </b>
                 <p>
                   База {rub(r.exact.baseline)} − факт {rub(r.exact.paid)} −
@@ -516,7 +530,8 @@ function LicenseView() {
             ) : (
               writable &&
               e &&
-              t.can_reduce === true && (
+              t.can_reduce === true &&
+              !r.reconciliation && (
                 <Sheet title={<> Подтвердить изменение затрат </>}>
                   <WorkspaceForm
                     draft={"proof-" + r.version}

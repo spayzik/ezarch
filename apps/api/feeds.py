@@ -10,6 +10,7 @@ from decimal import InvalidOperation
 from typing import Literal
 from urllib.parse import unquote, urlsplit
 
+import httpx
 from fastapi import HTTPException, Query
 from pydantic import (
     BaseModel,
@@ -54,6 +55,7 @@ class Feed(BaseModel):
     mode: Literal["test-http", "test-ldap", "service"] | None = None
     revision: str = Field(default="", max_length=64)
     readers: list[str] = Field(default_factory=list, max_length=256)
+    private_object_id: str | None = Field(default=None, pattern=r"^[0-9]{1,32}$")
     paused: bool = False
     environment: Literal["PROD", "TEST", "DEV"]
     url: str
@@ -102,15 +104,17 @@ class Feed(BaseModel):
             r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})", self.revision
         ):
             raise ValueError("Pin a revision")
-        if self.kind in ("jira", "confluence") and not self.readers:
-            raise ValueError("An explicit audience is required")
+        if self.kind in PRIVATE and not (self.readers and self.private_object_id):
+            raise ValueError("Delegated access and a stable object ID are required")
         return self
 
     @property
     def actor(self):
         actor = f"poll/{self.kind}/{self.environment}/{self.name}"
         if self.kind in ("jira", "confluence"):
-            actor += "/" + digest([self.url, sorted(self.readers)])
+            actor += "/delegated/" + digest(
+                [self.url, self.private_object_id, sorted(self.readers)]
+            )
         return actor
 
     def allowed(self, user):
@@ -121,6 +125,51 @@ class Feed(BaseModel):
         if self.kind in ("jira", "confluence") and who(user) not in self.readers:
             return False
         return user in ("analyst", "architect")
+
+
+def private_read(feed, user):
+    # A configured audience is only a local restriction. Permission comes from
+    # a fresh read of the exact source object using the reader's credential.
+    require(feed.allowed(user), "Источник недоступен", 404)
+    suffix = who(user).replace("-", "").replace("_", "")
+    token = os.getenv(f"EZ_FEED_READER_{feed.name}_{suffix}")
+    require(
+        token and token != os.getenv("EZ_FEED_TOKEN_" + feed.name),
+        "Источник недоступен",
+        404,
+    )
+    try:
+        doc = read_http(feed, reader_token=token)
+        _, _, rows, _ = project(feed, doc)
+        require(
+            len(rows) == 1 and rows[0]["id"] == feed.private_object_id,
+            "Источник недоступен",
+            404,
+        )
+        return doc
+    except (
+        httpx.HTTPError,
+        HTTPException,
+        TimeoutError,
+        ValueError,
+        TypeError,
+        KeyError,
+    ) as err:
+        raise HTTPException(404, "Источник недоступен") from err
+
+
+def can_read(feed, user, c):
+    if not feed.allowed(user):
+        return False
+    if feed.kind not in PRIVATE:
+        return True
+    if configured(c, feed).paused:
+        return False
+    try:
+        private_read(feed, user)
+    except HTTPException:
+        return False
+    return True
 
 
 def feeds():
@@ -196,7 +245,9 @@ def configured(c, feed):
     return feed.model_copy(update=options) if options else feed
 
 
-def schedule(c, feed, manual=False, check=False, preview=False):
+def schedule(c, feed, manual=False, check=False, preview=False, requested_by=None):
+    if feed.kind in PRIVATE and not (manual and requested_by):
+        return None
     if manual:
         # A concurrent timer may hold the lock only while checking the deadline.
         # Wait, then recheck the active job below instead of spuriously rejecting.
@@ -224,7 +275,12 @@ def schedule(c, feed, manual=False, check=False, preview=False):
         c,
         feed.actor,
         "poll",
-        {"check": check, "preview": preview, "manual": manual},
+        {
+            "check": check,
+            "preview": preview,
+            "manual": manual,
+            "requested_by": requested_by,
+        },
         None,
     )
 
@@ -260,7 +316,16 @@ def process(job, complete):
     if not job["payload"].get("manual"):
         with tx() as c:
             require(not configured(c, feed).paused, "Опрос приостановлен", 409)
-    doc = fetch(feed)
+    if feed.kind in PRIVATE:
+        from .identity import worker_actor
+
+        requester = job["payload"].get("requested_by")
+        require(requester, "Источник недоступен", 404)
+        doc = private_read(feed, worker_actor(requester))
+        # Verify again even when the first network response granted access.
+        doc = private_read(feed, worker_actor(requester))
+    else:
+        doc = fetch(feed)
     with tx() as c:
         require(
             c.execute(
@@ -273,7 +338,8 @@ def process(job, complete):
         # Commit the snapshot and success together. A lost lease aborts both.
         c.execute("set local statement_timeout='10s'")
         require(
-            job["payload"].get("manual") or not configured(c, feed).paused,
+            (job["payload"].get("manual") and feed.kind not in PRIVATE)
+            or not configured(c, feed).paused,
             "Опрос приостановлен",
             409,
         )
@@ -434,7 +500,7 @@ def register(api, User, DB):
             require(row["kind"] in formats(user), "Снимок недоступен", 404)
         else:
             require(
-                any(f.actor == actor and f.allowed(user) for f in feeds()),
+                any(f.actor == actor and can_read(f, user, c) for f in feeds()),
                 "Снимок недоступен",
                 404,
             )
@@ -534,7 +600,7 @@ def register(api, User, DB):
         permissions(c, user)
         result = []
         for feed in feeds():
-            if not feed.allowed(user):
+            if not can_read(feed, user, c):
                 continue
             feed = configured(c, feed)
             rows = c.execute(
@@ -551,7 +617,7 @@ def register(api, User, DB):
             ).fetchone()
             result.append(
                 {
-                    **feed.model_dump(exclude={"url", "readers"}),
+                    **feed.model_dump(exclude={"url", "readers", "private_object_id"}),
                     "format": FORMATS[feed.kind],
                     "history": rows,
                     "success": last["t"] if last else None,
@@ -571,7 +637,10 @@ def register(api, User, DB):
             "Источник недоступен",
             403,
         )
-        job = schedule(c, feed, True, check, preview)
+        require(can_read(feed, user, c), "Источник недоступен")
+        job = schedule(
+            c, feed, True, check, preview, who(user) if feed.kind in PRIVATE else None
+        )
         require(job, "Уже выполняется", 409)
         event(c, user, "poll", job)
         return job

@@ -13,6 +13,7 @@ def register(api, User, DB):
         environment: str = "PROD",
         groupBy: Literal["neighbor", "domain", "interface"] = "neighbor",
         offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=79, ge=1, le=499),
         user=User,
         c=DB,
     ):
@@ -29,10 +30,10 @@ def register(api, User, DB):
         select {group} neighbor, count(*) filter(where outbound) outgoing,
                count(*) filter(where not outbound) incoming,count(distinct s.id) as systems
           from edges e join {visible(user, "systems")} s on s.id=e.neighbor
-          group by 1 order by count(*) desc,1 limit 80 offset %s""",
-            (system, system, system, system, environment, offset),
+          group by 1 order by count(*) desc,1 limit %s offset %s""",
+            (system, system, system, system, environment, limit + 1, offset),
         ).fetchall()
-        return {"neighbors": rows[:79], "truncated": len(rows) > 79}
+        return {"neighbors": rows[:limit], "truncated": len(rows) > limit}
 
     @api.get("/graph/groups")
     def group_flows(

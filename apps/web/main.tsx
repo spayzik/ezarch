@@ -140,10 +140,12 @@ export async function api(
   key = "",
   match?: string,
   method?: string,
+  signal?: AbortSignal,
 ) {
   const r = await fetch("/api/v1/" + url, {
     method: method ?? (body === undefined ? "GET" : "POST"),
     cache: "no-store",
+    signal,
     headers: {
       ...headers,
       "Content-Type": "application/json",

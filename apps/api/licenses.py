@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import invoice_reconciliation
 from .core import Jsonb, event, require, who
 from .discovery import digest
 from .initiatives import allowed_domains, global_finance, registry
@@ -179,7 +180,16 @@ def contracts(c, period, domain="", user=None, apply_registry=True):
                     blocked[i["contract"]] = "Конфликт инициатив"
                 elif i["status"] == "approved":
                     blocked[i["contract"]] = "Учтено в утверждённом плане"
+    active = {
+        x["contract"]: x
+        for x in c.execute(
+            """select id,contract,evidence from invoice_reconciliations
+            where period=%s and cancellation is null and contract=any(%s)""",
+            (period, [r["terms"]["contract"] for r in rows]),
+        ).fetchall()
+    }
     for r in rows:
+        invoice_reconciliation.augment(c, r, active, period)
         r["version"] = digest(r["terms"])
         t = r["terms"] = stored_terms(r["terms"])
         limit, reason = evaluate(t)
@@ -226,6 +236,8 @@ def serialize(data):
 
 
 def register(api, User, DB):
+    invoice_reconciliation.register(api, User, DB)
+
     @api.get("/licenses")
     def list_licenses(period: int = 2026, domain: str = "", user=User, c=DB):
         require(user in ("finance", "director"))
@@ -424,6 +436,17 @@ def register(api, User, DB):
             limit is not None and baseline - row["amount"] <= limit["potential"],
             "Проверьте полноту данных, право сокращения, сумму и минимальный пакет",
             422,
+        )
+        require(
+            not c.execute(
+                "select 1 from invoice_reconciliations where contract=%s and period=%s and cancellation is null",
+                (data.contract, row["period"]),
+            ).fetchone()
+            and not invoice_reconciliation.document_conflict(
+                c, row["period"], [data.document.lower()]
+            ),
+            "Договор или документ уже учтён в сверке",
+            409,
         )
         require(
             not c.execute(

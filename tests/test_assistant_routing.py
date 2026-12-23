@@ -160,3 +160,19 @@ def test_incomplete_card_keeps_id_and_marks_gaps(patch):
         assert "Владелец не указан" in text
         assert "неполные" in result["gap"]
         assert not execute(c, "sales_reader", "search_catalog", "ERP")["facts"]
+
+
+def test_unknown_field_keeps_direction_without_guessing_an_entity():
+    setup_catalog()
+    term = ["unusedAttribute"]
+    assert candidates("sender", term, "Несуществующее поле · unusedAttribute") == {
+        "impact_analysis"
+    }
+    assert candidates("sender", term, "Откуда приходит поле unusedAttribute?") == {
+        "trace_field"
+    }
+    result = run(
+        "sender",
+        {"tool": "", "query": "Откуда приходит и куда уходит поле unusedAttribute?"},
+    )
+    assert not result["facts"] and "происхождение" in result["gap"]

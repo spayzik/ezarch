@@ -225,19 +225,42 @@ def normalize(doc):
         result["users"].append(
             {"objectGUID": key, "account": account, "enabled": enabled}
         )
-    group_ids = set()
+    by_group = {}
     for group in groups:
         valid(isinstance(group, dict) and isinstance(group.get("members"), list))
         key = guid(group.get("objectGUID", group.get("id")))
-        valid(key not in group_ids | ids, "Повтор GUID группы")
-        group_ids.add(key)
-        members = [guid(x) for x in group["members"]]
+        valid(key not in by_group and key not in ids, "Повтор GUID группы")
+        direct = [guid(x) for x in group["members"]]
         valid(
-            len(set(members)) == len(members)
-            and set(members) <= ids
-            and not group.get("members@odata.nextLink"),
+            len(set(direct)) == len(direct) and not group.get("members@odata.nextLink"),
             "Проверьте состав группы",
         )
+        by_group[key] = (group, direct)
+    known = ids | by_group.keys()
+    valid(
+        all(set(direct) <= known for _, direct in by_group.values()),
+        "Не все участники входят в разрешённую выгрузку",
+    )
+    operations = 0
+    expanded = 0
+    for key, (group, _) in by_group.items():
+        seen = set()
+        pending = [key]
+        members = set()
+        while pending:
+            node = pending.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            if node in ids:
+                members.add(node)
+            else:
+                direct = by_group[node][1]
+                operations += len(direct)
+                valid(operations <= 250000, "Слишком сложная структура вложенных групп")
+                pending.extend(direct)
+        expanded += len(members)
+        valid(expanded <= 15000, "Слишком много участников после раскрытия групп")
         team = label(group.get("team", group.get("name", group.get("displayName"))))
         roles = {}
         for duty in ("lead", "deputy"):
