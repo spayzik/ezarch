@@ -45,6 +45,16 @@ function headline(e: Proposal["evidence"]) {
   }
   return e.title;
 }
+function observationAge(value: string) {
+  const ms = Date.now() - new Date(value).valueOf();
+  if (!Number.isFinite(ms) || ms < 0) return "Возраст неизвестен";
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "Меньше минуты назад";
+  if (minutes < 60) return `Возраст ${minutes} мин`;
+  if (minutes < 1440) return `Возраст ${Math.floor(minutes / 60)} ч`;
+  return `Возраст ${Math.floor(minutes / 1440)} дн`;
+}
+
 export default function Review() {
   const selected = useRef<HTMLButtonElement>(null);
   const [busy, wait] = useState(true);
@@ -226,7 +236,9 @@ export default function Review() {
         )}
         {role !== "architect" && (
           <Sheet primary title={<> Начать с анкеты владельца </>}>
-            <WorkspaceForm draft="survey-owner" closeOnSuccess
+            <WorkspaceForm
+              draft="survey-owner"
+              closeOnSuccess
               onSubmit={async (x) => {
                 x.preventDefault();
                 const node = x.currentTarget;
@@ -317,7 +329,8 @@ export default function Review() {
             <h2>{e.new ? "Новый атрибут в ответе" : headline(e)}</h2>
             <p>
               {e.fact} · {r.source} ·{" "}
-              {new Date(r.observed).toLocaleString("ru")}
+              {new Date(r.observed).toLocaleString("ru")} ·{" "}
+              {observationAge(r.observed)}
             </p>
             {r.source.startsWith("calls/") && r.environment && (
               <Samples
