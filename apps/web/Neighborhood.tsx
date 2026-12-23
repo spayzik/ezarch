@@ -1,11 +1,12 @@
 import { useMapData } from "./MapContext";
 import { identity } from "./auth";
 import { mapLink } from "./projection";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ReactFlow,
   BaseEdge,
+  type Edge,
   type EdgeProps,
   Background,
   Controls,
@@ -21,6 +22,7 @@ type Neighbor = {
 };
 type Flow = Record<string, string>;
 type Group = { neighbors: Neighbor[]; truncated: boolean };
+const EMPTY_NEIGHBORS: Neighbor[] = [];
 
 function DirectionalEdge({
   sourceX,
@@ -119,39 +121,76 @@ export default function Neighborhood({ hub }: { hub: string }) {
       ...(nodeLimit ? { nodes: nodeLimit } : {}),
       ...patch,
     });
-  const groups = data?.neighbors ?? [];
+  const groups = data?.neighbors ?? EMPTY_NEIGHBORS;
   const selected = (name: string) =>
     update({ group: name, offset: String(offset) });
   const expanded = !!nodeLimit && groupBy === "neighbor";
   const columns = Math.ceil(Math.sqrt(groups.length || 1));
-  const nodes = [
-    {
-      id: "center",
-      position: expanded
-        ? { x: 0, y: 0 }
-        : { x: 0, y: Math.max(0, groups.length - 1) * 42 },
-      data: { label: system },
-      sourcePosition: Position.Right,
-      targetPosition: Position.Right,
-    },
-    ...groups.map((g, i) => ({
-      id: String(i),
-      position: expanded
-        ? { x: 230 + (i % columns) * 182, y: Math.floor(i / columns) * 88 }
-        : { x: 360, y: i * 84 },
-      targetPosition: Position.Left,
-      sourcePosition: Position.Left,
-      data: {
-        label: (
-          <>
-            <b>{g.neighbor}</b>
-            <br />
-            Вход {g.incoming} · Выход {g.outgoing}
-          </>
-        ),
+  const nodes = useMemo(
+    () => [
+      {
+        id: "center",
+        position: expanded
+          ? { x: 0, y: 0 }
+          : { x: 0, y: Math.max(0, groups.length - 1) * 42 },
+        data: { label: system },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Right,
       },
-    })),
-  ];
+      ...groups.map((g, i) => ({
+        id: String(i),
+        position: expanded
+          ? { x: 230 + (i % columns) * 182, y: Math.floor(i / columns) * 88 }
+          : { x: 360, y: i * 84 },
+        targetPosition: Position.Left,
+        sourcePosition: Position.Left,
+        data: {
+          label: (
+            <>
+              <b>{g.neighbor}</b>
+              <br />
+              Вход {g.incoming} · Выход {g.outgoing}
+            </>
+          ),
+        },
+      })),
+    ],
+    [columns, expanded, groups, system],
+  );
+  const edges = useMemo<Edge[]>(
+    () =>
+      groups.flatMap((g, i) =>
+        (["in", "out"] as const).flatMap((dir) => {
+          const incoming = dir === "in";
+          const count = incoming ? g.incoming : g.outgoing;
+          if (!count) return [];
+          const marker = {
+            type: MarkerType.ArrowClosed,
+            width: 18,
+            height: 18,
+          };
+          return [
+            {
+              id: i + "-" + dir,
+              source: incoming ? String(i) : "center",
+              target: incoming ? "center" : String(i),
+              type: "directional",
+              ariaLabel:
+                (incoming ? "Входящие из " : "Исходящие в ") +
+                g.neighbor +
+                " · " +
+                count,
+              style: {
+                stroke: incoming ? "#52738b" : "#3f72b5",
+                strokeWidth: 1.6,
+              },
+              markerEnd: marker,
+            },
+          ];
+        }),
+      ),
+    [groups],
+  );
   return (
     <>
       <header className="groupHeader">
@@ -229,36 +268,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
                   sessionStorage[cameraKey] = JSON.stringify(view);
                 }}
                 nodes={nodes}
-                edges={groups.flatMap((g, i) =>
-                  (["in", "out"] as const).flatMap((dir) => {
-                    const incoming = dir === "in";
-                    const count = incoming ? g.incoming : g.outgoing;
-                    if (!count) return [];
-                    const marker = {
-                      type: MarkerType.ArrowClosed,
-                      width: 18,
-                      height: 18,
-                    };
-                    return [
-                      {
-                        id: i + "-" + dir,
-                        source: incoming ? String(i) : "center",
-                        target: incoming ? "center" : String(i),
-                        type: "directional",
-                        ariaLabel:
-                          (incoming ? "Входящие из " : "Исходящие в ") +
-                          g.neighbor +
-                          " · " +
-                          count,
-                        style: {
-                          stroke: incoming ? "#52738b" : "#3f72b5",
-                          strokeWidth: 1.6,
-                        },
-                        markerEnd: marker,
-                      },
-                    ];
-                  }),
-                )}
+                edges={edges}
                 fitView={!camera}
                 minZoom={0.06}
                 nodesDraggable={false}
