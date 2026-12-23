@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import re
 import ssl
 import time
 from datetime import UTC, datetime
@@ -10,6 +11,8 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import HTTPException
+from ldap3.core.exceptions import LDAPInvalidDnError
+from ldap3.utils.dn import parse_dn
 
 from .core import require
 
@@ -92,6 +95,26 @@ def _ldif(text):
     return records
 
 
+def dn_key(value):
+    valid(isinstance(value, str) and 0 < len(value) <= 8192, "Некорректный DN")
+    try:
+        components = parse_dn(value, strip=True)
+        rdns, rdn = [], []
+        for attr, text, sep in components:
+            raw = re.sub(
+                rb"\\([0-9a-fA-F]{2}|.)",
+                lambda m: bytes.fromhex(m[1].decode()) if len(m[1]) == 2 else m[1],
+                text.encode("utf-8"),
+            )
+            rdn.append((attr.casefold(), raw.decode("utf-8").casefold()))
+            if sep != "+":
+                rdns.append(tuple(sorted(rdn)))
+                rdn = []
+        return tuple(rdns)
+    except (LDAPInvalidDnError, UnicodeError) as err:
+        raise HTTPException(422, "Некорректный DN") from err
+
+
 def _entries(entries):
     valid(isinstance(entries, list))
     users, groups = [], []
@@ -116,9 +139,10 @@ def _entries(entries):
             return options[0]
 
         dn = entry.get("dn") if "attributes" in entry else one("dn")
-        valid(isinstance(dn, str) and dn and dn.casefold() not in aliases)
+        key = dn_key(dn)
+        valid(key not in aliases, "Повтор DN")
         stable = guid(one("objectguid", one("entryuuid")))
-        aliases[dn.casefold()] = stable
+        aliases[key] = stable
         classes = {label(x).lower() for x in fields.get("objectclass", [])}
         if classes.intersection({"group", "groupofnames", "groupofuniquenames"}):
             groups.append(
@@ -140,11 +164,12 @@ def _entries(entries):
             users.append(row)
 
     def member(dn):
+        key = dn_key(dn)
         valid(
-            isinstance(dn, str) and dn.casefold() in aliases,
+            key in aliases,
             "Не все участники входят в разрешённую выгрузку",
         )
-        return aliases[dn.casefold()]
+        return aliases[key]
 
     for group in groups:
         group["members"] = [member(x) for x in group["members"]]
@@ -225,19 +250,42 @@ def normalize(doc):
         result["users"].append(
             {"objectGUID": key, "account": account, "enabled": enabled}
         )
-    group_ids = set()
+    by_group = {}
     for group in groups:
         valid(isinstance(group, dict) and isinstance(group.get("members"), list))
         key = guid(group.get("objectGUID", group.get("id")))
-        valid(key not in group_ids | ids, "Повтор GUID группы")
-        group_ids.add(key)
-        members = [guid(x) for x in group["members"]]
+        valid(key not in by_group and key not in ids, "Повтор GUID группы")
+        direct = [guid(x) for x in group["members"]]
         valid(
-            len(set(members)) == len(members)
-            and set(members) <= ids
-            and not group.get("members@odata.nextLink"),
+            len(set(direct)) == len(direct) and not group.get("members@odata.nextLink"),
             "Проверьте состав группы",
         )
+        by_group[key] = (group, direct)
+    known = ids | by_group.keys()
+    valid(
+        all(set(direct) <= known for _, direct in by_group.values()),
+        "Не все участники входят в разрешённую выгрузку",
+    )
+    operations = 0
+    expanded = 0
+    for key, (group, _) in by_group.items():
+        seen = set()
+        pending = [key]
+        members = set()
+        while pending:
+            node = pending.pop()
+            if node in seen:
+                continue
+            seen.add(node)
+            if node in ids:
+                members.add(node)
+            else:
+                direct = by_group[node][1]
+                operations += len(direct)
+                valid(operations <= 250000, "Слишком сложная структура вложенных групп")
+                pending.extend(direct)
+        expanded += len(members)
+        valid(expanded <= 15000, "Слишком много участников после раскрытия групп")
         team = label(group.get("team", group.get("name", group.get("displayName"))))
         roles = {}
         for duty in ("lead", "deputy"):

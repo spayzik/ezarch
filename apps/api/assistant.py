@@ -90,6 +90,13 @@ SUBJECTS = {
 UPSTREAM = r"откуда|источник|происхожден|поступа|приш[её]|приход|мастер|upstream|origin"
 DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 
+EXISTENCE = (
+    r"\b(есть ли|существует ли|присутствует ли|добавлен[ао]? ли|exists?|existence)\b"
+)
+
+INCIDENT_EVIDENCE = r"доказ|причин|гипотез|объясняет ли|cause|evidence"
+SERVICE_EFFECT = r"затрон|последств|влияни|завис|impact|affect|depend"
+
 
 def field_tools(c, user, values, text):
     if user not in technical:
@@ -110,6 +117,12 @@ def field_tools(c, user, values, text):
     downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
     if upstream != downstream:
         return {"trace_field" if upstream else "impact_analysis"}
+    if not upstream and not downstream and re.search(EXISTENCE, text, re.IGNORECASE):
+        return {"trace_field"}
+    if not rows and not upstream:
+        # An unqualified field check starts with potential consumers. The
+        # result stays empty until the accessible registry supports a path.
+        return {"impact_analysis"}
     # A bare field with just one visible transformation direction can
     # only be explained along that direction.
     if (
@@ -180,7 +193,11 @@ def candidates(user, values, text):
         if not matches and set(values) & {"PROD", "TEST", "DEV"}:
             matches.update(["incident_timeline", "review_links"])
     if subjects == {"incident_timeline"} and "service_impact" in matches:
-        subjects.add("service_impact")
+        evidence_only = re.search(
+            INCIDENT_EVIDENCE, text, re.IGNORECASE
+        ) and not re.search(SERVICE_EFFECT, text, re.IGNORECASE)
+        if not evidence_only:
+            subjects.add("service_impact")
     return (subjects or matches).intersection(tools(user))
 
 
@@ -613,6 +630,19 @@ def run(user, data):
     if problem:
         return unknown(user, problem)
     if automatic:
+        if (
+            not subjects
+            and user in technical
+            and terms
+            and re.search(UPSTREAM, q, re.IGNORECASE)
+            and re.search(DOWNSTREAM, q, re.IGNORECASE)
+        ):
+            with tx() as c:
+                directions = field_tools(c, user, terms, q)
+            if directions == {"trace_field", "impact_analysis"}:
+                return unknown(
+                    user, "Проверить происхождение поля или последствия изменения?"
+                )
         if entity and entity not in terms:
             q += f" · {entity}"
         if environment and environment not in identifiers(q):

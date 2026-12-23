@@ -1,5 +1,6 @@
 import csv
 import logging
+import signal
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -152,20 +153,32 @@ def work():
     return True
 
 
-if __name__ == "__main__":
+def serve():
     from .attestation import reconcile
     from .feeds import tick
 
+    stopping = False
+
+    def stop_after_current_job(*_):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, stop_after_current_job)
+    signal.signal(signal.SIGINT, stop_after_current_job)
     next_scan = 0.0
-    while True:
+    while not stopping:
         try:
             if time.monotonic() >= next_scan:
                 with tx() as c:
                     reconcile(c)
                 next_scan = time.monotonic() + 60
             tick()
-            if not work():
+            if not stopping and not work():
                 time.sleep(1)
         except (OperationalError, ConnectionFailure):
             log.warning("База временно недоступна")
             time.sleep(3)
+
+
+if __name__ == "__main__":
+    serve()

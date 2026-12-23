@@ -1,0 +1,15 @@
+Bitmap Heap Scan on flows  (cost=8.74..59.93 rows=15 width=5) (actual time=0.067..0.067 rows=0 loops=1)
+  Recheck Cond: (((sender = 'ERP'::text) AND ((data ->> 'environment'::text) = 'TEST'::text)) OR ((receiver = 'ERP'::text) AND ((data ->> 'environment'::text) = 'TEST'::text)))
+  Buffers: shared read=4
+  ->  BitmapOr  (cost=8.74..8.74 rows=15 width=0) (actual time=0.065..0.065 rows=0 loops=1)
+        Buffers: shared read=4
+        ->  Bitmap Index Scan on flows_sender_environment_idx  (cost=0.00..4.44 rows=15 width=0) (actual time=0.026..0.026 rows=0 loops=1)
+              Index Cond: ((sender = 'ERP'::text) AND ((data ->> 'environment'::text) = 'TEST'::text))
+              Buffers: shared read=2
+        ->  Bitmap Index Scan on flows_receiver_environment_idx  (cost=0.00..4.29 rows=1 width=0) (actual time=0.038..0.038 rows=0 loops=1)
+              Index Cond: ((receiver = 'ERP'::text) AND ((data ->> 'environment'::text) = 'TEST'::text))
+              Buffers: shared read=2
+Planning:
+  Buffers: shared hit=145 read=2
+Planning Time: 0.850 ms
+Execution Time: 0.124 ms

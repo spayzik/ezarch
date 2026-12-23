@@ -243,7 +243,7 @@ def upload(
     c=DB,
 ):
     require(user == "analyst")
-    require(sum(map(len, body.files.values())) <= 1000000, "Слишком большой файл", 413)
+    imports.require_file_size(body.files)
     require(
         not any("\x00" in raw for raw in body.files.values()),
         "Недопустимый символ в файле",

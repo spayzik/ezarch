@@ -1,0 +1,258 @@
+[
+  {
+    "name": "map",
+    "role": "analyst",
+    "width": 1440,
+    "height": 900,
+    "file": "map-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "map",
+    "role": "analyst",
+    "width": 1280,
+    "height": 720,
+    "file": "map-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "map",
+    "role": "analyst",
+    "width": 834,
+    "height": 1112,
+    "file": "map-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "map",
+    "role": "analyst",
+    "width": 390,
+    "height": 844,
+    "file": "map-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "review",
+    "role": "analyst",
+    "width": 1440,
+    "height": 900,
+    "file": "review-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "review",
+    "role": "analyst",
+    "width": 1280,
+    "height": 720,
+    "file": "review-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "review",
+    "role": "analyst",
+    "width": 834,
+    "height": 1112,
+    "file": "review-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "review",
+    "role": "analyst",
+    "width": 390,
+    "height": 844,
+    "file": "review-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "inventory",
+    "role": "analyst",
+    "width": 1440,
+    "height": 900,
+    "file": "inventory-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "inventory",
+    "role": "analyst",
+    "width": 1280,
+    "height": 720,
+    "file": "inventory-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "inventory",
+    "role": "analyst",
+    "width": 834,
+    "height": 1112,
+    "file": "inventory-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "inventory",
+    "role": "analyst",
+    "width": 390,
+    "height": 844,
+    "file": "inventory-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "incident",
+    "role": "ops",
+    "width": 1440,
+    "height": 900,
+    "file": "incident-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "incident",
+    "role": "ops",
+    "width": 1280,
+    "height": 720,
+    "file": "incident-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "incident",
+    "role": "ops",
+    "width": 834,
+    "height": 1112,
+    "file": "incident-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "incident",
+    "role": "ops",
+    "width": 390,
+    "height": 844,
+    "file": "incident-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "portfolio",
+    "role": "director",
+    "width": 1440,
+    "height": 900,
+    "file": "portfolio-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "portfolio",
+    "role": "director",
+    "width": 1280,
+    "height": 720,
+    "file": "portfolio-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "portfolio",
+    "role": "director",
+    "width": 834,
+    "height": 1112,
+    "file": "portfolio-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "portfolio",
+    "role": "director",
+    "width": 390,
+    "height": 844,
+    "file": "portfolio-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "licenses",
+    "role": "finance",
+    "width": 1440,
+    "height": 900,
+    "file": "licenses-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "licenses",
+    "role": "finance",
+    "width": 1280,
+    "height": 720,
+    "file": "licenses-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "licenses",
+    "role": "finance",
+    "width": 834,
+    "height": 1112,
+    "file": "licenses-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "licenses",
+    "role": "finance",
+    "width": 390,
+    "height": 844,
+    "file": "licenses-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "assistant",
+    "role": "analyst",
+    "width": 1440,
+    "height": 900,
+    "file": "assistant-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "assistant",
+    "role": "analyst",
+    "width": 1280,
+    "height": 720,
+    "file": "assistant-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "assistant",
+    "role": "analyst",
+    "width": 834,
+    "height": 1112,
+    "file": "assistant-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "assistant",
+    "role": "analyst",
+    "width": 390,
+    "height": 844,
+    "file": "assistant-390.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "scenario",
+    "role": "director",
+    "width": 1440,
+    "height": 900,
+    "file": "scenario-1440.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "scenario",
+    "role": "director",
+    "width": 1280,
+    "height": 720,
+    "file": "scenario-1280.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "scenario",
+    "role": "director",
+    "width": 834,
+    "height": 1112,
+    "file": "scenario-834.jpg",
+    "documentOverflows": false
+  },
+  {
+    "name": "scenario",
+    "role": "director",
+    "width": 390,
+    "height": 844,
+    "file": "scenario-390.jpg",
+    "documentOverflows": false
+  }
+]

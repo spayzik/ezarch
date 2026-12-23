@@ -11,7 +11,7 @@ services:
       interval: 2s
       retries: 25
   migrate: &runtime
-    image: ezarch-local
+    image: ${EZ_IMAGE:-ezarch-local}
     pull_policy: never
     profiles: [demo, local]
     environment:
@@ -44,8 +44,14 @@ services:
       seed: {condition: service_completed_successfully, required: false}
     command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8765
     ports: ["127.0.0.1:${EZ_PORT:-8766}:8765"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/v1/ready', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   worker:
     <<: *runtime
+    stop_grace_period: 75s
     depends_on: *ready
     command: python -m apps.api.worker
 volumes: {ezdata: {}}

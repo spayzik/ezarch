@@ -1,0 +1,18 @@
+Bitmap Heap Scan on flows  (cost=47.23..473.63 rows=15 width=5) (actual time=5.225..5.226 rows=0 loops=1)
+  Recheck Cond: ((sender = 'ERP'::text) OR (receiver = 'ERP'::text))
+  Filter: ((data ->> 'environment'::text) = 'TEST'::text)
+  Rows Removed by Filter: 3000
+  Heap Blocks: exact=109
+  Buffers: shared hit=115
+  ->  BitmapOr  (cost=47.23..47.23 rows=3020 width=0) (actual time=0.155..0.156 rows=0 loops=1)
+        Buffers: shared hit=6
+        ->  Bitmap Index Scan on flows_sender_idx  (cost=0.00..42.78 rows=3000 width=0) (actual time=0.125..0.125 rows=3000 loops=1)
+              Index Cond: (sender = 'ERP'::text)
+              Buffers: shared hit=4
+        ->  Bitmap Index Scan on flows_receiver_idx  (cost=0.00..4.44 rows=20 width=0) (actual time=0.030..0.030 rows=0 loops=1)
+              Index Cond: (receiver = 'ERP'::text)
+              Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=111
+Planning Time: 0.861 ms
+Execution Time: 5.401 ms

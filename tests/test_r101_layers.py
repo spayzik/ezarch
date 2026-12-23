@@ -183,3 +183,21 @@ def test_esb_capture_scope_replay_and_snapshot(monkeypatch):
     assert len(state) == 2 and all(r["source"] == "MON-1" for r in state)
     with tx() as c:
         assert c.execute("select rev from org").fetchone()["rev"] == 1
+
+
+def test_partial_transfer_continues_and_checks_selection_outside_first_page():
+    setup()
+    with tx() as c:
+        c.execute("""
+            insert into flows(id,data)
+            select 'ZZ-'||lpad(n::text,3,'0'),
+               data || jsonb_build_object('external_id','ZZ-'||lpad(n::text,3,'0'))
+            from flows cross join generate_series(1,151) n where id='F-B1'
+        """)
+    url = "impact/preview?system=CRM&replacement=CPQ&revision=1"
+    first = post(url, "director", {}).json()
+    assert first["next_after"] and first["total"] > 150
+    next_page = post(url + "&after=" + first["next_after"], "director", {}).json()
+    assert any(r["external_id"] == "ZZ-151" for r in next_page["affected"])
+    plan = post(url, "director", {"transfer": ["ZZ-151"]})
+    assert plan.is_success and plan.json()["inputs"]["transfer"] == ["ZZ-151"]

@@ -174,3 +174,49 @@ def test_oidc_group_is_a_suggestion_and_disable_revokes_session(login, monkeypat
     assert [s["duty"] for s in after["suggestions"]] == ["deputy"]
     assert len(after["history"]) == 2
     login("sender", None, True)
+
+
+def test_nested_cyclic_groups_resolve_members_without_truncating():
+    from apps.api.directory_feed import normalize
+    from datetime import UTC, datetime
+
+    person = "00000000-0000-0000-0000-000000000001"
+    outer = "00000000-0000-0000-0000-000000000002"
+    inner = "00000000-0000-0000-0000-000000000003"
+    result = normalize(
+        {
+            "source": "lab",
+            "observed_at": datetime.now(UTC).isoformat(),
+            "users": [{"objectGUID": person, "account": "lab", "enabled": True}],
+            "groups": [
+                {
+                    "objectGUID": outer,
+                    "team": "Outer",
+                    "lead": person,
+                    "members": [inner],
+                },
+                {"objectGUID": inner, "team": "Inner", "members": [outer, person]},
+            ],
+        }
+    )
+    assert all(x["members"] == [person] for x in result["groups"])
+    assert result["groups"][0]["lead"] == person
+
+
+def test_ldif_distinguished_names_match_insignificant_spacing():
+    from datetime import UTC, datetime
+
+    result = normalize(
+        {
+            "source": "lab",
+            "observed_at": datetime.now(UTC).isoformat(),
+            "ldif": (
+                "dn: cn=Lab,ou=People,dc=example\nobjectClass: inetOrgPerson\n"
+                "entryUUID: 00000000-0000-0000-0000-000000000001\nuid: lab\n\n"
+                "dn: cn=Team,ou=Groups,dc=example\nobjectClass: groupOfNames\n"
+                "entryUUID: 00000000-0000-0000-0000-000000000002\ncn: Team\n"
+                "member: CN=lab, OU=people, DC=example\n"
+            ),
+        }
+    )
+    assert result["groups"][0]["members"] == ["00000000-0000-0000-0000-000000000001"]

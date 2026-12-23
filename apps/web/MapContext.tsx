@@ -15,19 +15,19 @@ export function useMapData<T>(path: string) {
     error?: string;
   }>();
   useEffect(() => {
-    let subscribed = true;
+    const controller = new AbortController();
     if (path)
-      api(path).then(
+      api(path, undefined, "", undefined, undefined, controller.signal).then(
         (data) => {
-          if (subscribed) set({ path, data });
+          if (!controller.signal.aborted) set({ path, data });
         },
         (error) => {
-          if (subscribed)
+          if (!controller.signal.aborted)
             set({ path, error: error.message || "Не удалось получить данные" });
         },
       );
     return () => {
-      subscribed = false;
+      controller.abort();
     };
   }, [path, attempt]);
   const current = snapshot?.path === path ? snapshot : undefined;
@@ -61,6 +61,7 @@ export function groupLocation(search: string) {
         "cursor",
         "before",
         "list",
+        "nodes",
       ].includes(key)
     )
       query.set(key, value);

@@ -1,0 +1,128 @@
+
+added 76 packages in 6s
+
+> preflight
+> bash scripts/preflight.sh
+
+OK {'systems': 6, 'interactions': 4, 'flows': 7, 'fields': 10, 'mappings': 5, 'route': ['CPQ', 'ESB', 'ERP', 'ESB', 'CPQ']} {'total_plan_rub': 21000000, 'inactive_seats': 190, 'removable_upper_limit': 100, 'potential_rub': 1600000, 'confirmed_rub': 0}
+Docker Compose version v2.40.3
+                                         version
+------------------------------------------------------------------------------------------
+ PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+(1 row)
+
+BEGIN
+CREATE TABLE
+INSERT 0 1
+DO
+ROLLBACK
+Chromium 156.0.8078.79
+
+> build
+> tsc -p apps/web && vite build apps/web
+
+vite v8.4.4 building client environment for production...
+transforming...
+✓ 2310 modules transformed.
+rendering chunks...
+computing gzip size...
+apps/web/dist/index.html                                              0.31 kB │ gzip:   0.23 kB
+apps/web/dist/assets/inter-vietnamese-wght-normal-DhWuCktV.woff2     10.30 kB
+apps/web/dist/assets/inter-greek-ext-wght-normal-B3KD7d9_.woff2      11.33 kB
+apps/web/dist/assets/inter-cyrillic-wght-normal-2agz58b6.woff2       18.78 kB
+apps/web/dist/assets/inter-greek-wght-normal-Cya7PFu9.woff2          18.90 kB
+apps/web/dist/assets/inter-cyrillic-ext-wght-normal-msQlbvh4.woff2   25.98 kB
+apps/web/dist/assets/inter-latin-wght-normal-B-_oQOMI.woff2          48.36 kB
+apps/web/dist/assets/inter-latin-ext-wght-normal-D1UEuuI2.woff2      85.16 kB
+apps/web/dist/assets/index-CRcsY3-G.css                              53.50 kB │ gzip:  12.10 kB
+apps/web/dist/assets/index-N0PhgSbN.js                              755.27 kB │ gzip: 240.15 kB
+
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/react-router/dist/development/index.mjs" may not be preserved when bundling.
+    ╭─[ node_modules/react-router/dist/development/index.mjs:11:1 ]
+    │
+ 11 │ "use client";
+    │ ──────┬──────
+    │       ╰──────── module level directive may not be preserved
+    │
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/react-router/dist/development/dom-export.mjs" may not be preserved when bundling.
+    ╭─[ node_modules/react-router/dist/development/dom-export.mjs:11:1 ]
+    │
+ 11 │ "use client";
+    │ ──────┬──────
+    │       ╰──────── module level directive may not be preserved
+    │
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/@xyflow/react/dist/index.js" may not be preserved when bundling.
+   ╭─[ node_modules/@xyflow/react/dist/index.js:1:1 ]
+   │
+ 1 │ "use client";
+   │ ──────┬──────
+   │       ╰──────── module level directive may not be preserved
+   │
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use no memo" in "node_modules/react-compiler-runtime/dist/index.js" may not be preserved when bundling.
+    ╭─[ node_modules/react-compiler-runtime/dist/index.js:14:1 ]
+    │
+ 14 │ "use no memo";
+    │ ───────┬──────
+    │        ╰──────── module level directive may not be preserved
+    │
+    │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+────╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/lucide-react/dist/esm/Icon.mjs" may not be preserved when bundling.
+   ╭─[ node_modules/lucide-react/dist/esm/Icon.mjs:2:1 ]
+   │
+ 2 │ "use client";
+   │ ──────┬──────
+   │       ╰──────── module level directive may not be preserved
+   │
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+[MODULE_LEVEL_DIRECTIVE] The semantics of the module level directive "use client" in "node_modules/lucide-react/dist/esm/context.mjs" may not be preserved when bundling.
+   ╭─[ node_modules/lucide-react/dist/esm/context.mjs:2:1 ]
+   │
+ 2 │ "use client";
+   │ ──────┬──────
+   │       ╰──────── module level directive may not be preserved
+   │
+   │ Help: For more information, see https://rolldown.rs/in-depth/directives#other-directives
+───╯
+
+✓ built in 1.61s
+
+> lint
+> oxlint apps/web
+
+
+> test
+> vitest run
+
+
+ RUN  v5.1.2 /workspace/ezarch-r11-clean
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  09:21:59
+   Duration  176ms (transform 63%, import 19%, tests 10%, worker 7%)
+
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+All checks passed!

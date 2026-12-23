@@ -29,9 +29,18 @@ def digest(data):
     ).hexdigest()
 
 
+def require_file_size(files):
+    try:
+        size = sum(len(raw.encode("utf-8")) for raw in files.values())
+    except UnicodeEncodeError:
+        require(False, "Проверьте кодировку файла", 422)
+        return
+    require(size <= 1000000, "Слишком большой файл", 413)
+
+
 def tables(files, delimiter):
     require(delimiter in (",", ";", "\t"), "Неизвестный разделитель", 422)
-    require(sum(map(len, files.values())) <= 1000000, "Слишком большой файл", 413)
+    require_file_size(files)
     for path, raw in sorted(files.items()):
         require(
             0 < len(path) <= 230

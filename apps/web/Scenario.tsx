@@ -21,6 +21,7 @@ export type Plan = {
     processes?: { process: string; service: string; fallback: string }[];
   }[];
   total: number;
+  next_after?: string | null;
   partial?: boolean;
   base: number;
   costs?: Record<string, string | null>;
@@ -226,20 +227,34 @@ export default function Scenario({
     new URLSearchParams({ system, replacement, revision: String(revision) });
   const [partial, choose] = useState(false);
   const [routes, load] = useState<Plan>();
+  const [selected, select] = useState<string[]>([]);
+  const [pages, setPages] = useState([""]);
+  const [page, setPage] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const cursor = pages[page];
   useEffect(() => {
-    let live = true;
-    if (partial)
-      api(url, { period: Number(year) })
-        .then((data) => {
-          if (live) load(data);
-        })
-        .catch((e) => {
-          if (live) warn(e.message);
-        });
-    return () => {
-      live = false;
-    };
-  }, [partial, url, year]);
+    if (!partial) return;
+    const controller = new AbortController();
+    api(
+      url + "&after=" + encodeURIComponent(cursor),
+      { period: Number(year) },
+      "",
+      undefined,
+      undefined,
+      controller.signal,
+    )
+      .then(load)
+      .catch((e) => {
+        if (!controller.signal.aborted) warn(e.message);
+      });
+    return () => controller.abort();
+  }, [partial, url, year, cursor, retry]);
+  function showPage(index: number, after?: string) {
+    if (after) setPages((previous) => [...previous.slice(0, index), after]);
+    load(undefined);
+    warn("");
+    setPage(index);
+  }
   if (saved)
     return (
       <>
@@ -267,7 +282,7 @@ export default function Scenario({
           const form = e.currentTarget;
           const values = new FormData(form);
           const input = Object.fromEntries(values);
-          if (partial && !values.getAll("transfer").length) {
+          if (partial && !selected.length) {
             warn("Выберите хотя бы один поток");
             return;
           }
@@ -279,7 +294,7 @@ export default function Scenario({
           try {
             const result = await api(url + "&save=" + save, {
               ...input,
-              transfer: partial ? values.getAll("transfer") : null,
+              transfer: partial ? [...selected].sort() : null,
               due: input.due || null,
               period: Number(year),
               expected: save ? plan?.fingerprint : undefined,
@@ -333,7 +348,11 @@ export default function Scenario({
             <select
               aria-label="Объём переноса"
               value={partial ? "some" : "all"}
-              onChange={(e) => choose(e.target.value === "some")}
+              onChange={(e) => {
+                choose(e.target.value === "some");
+                load(undefined);
+                warn("");
+              }}
             >
               <option value="all">Полная замена</option>
               <option value="some">Частичный перенос</option>
@@ -343,7 +362,19 @@ export default function Scenario({
             <fieldset className="transferChoices">
               <legend>Переносимые потоки</legend>
               {!routes ? (
-                <p>Загрузка…</p>
+                error ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      warn("");
+                      setRetry(retry + 1);
+                    }}
+                  >
+                    Повторить загрузку потоков
+                  </button>
+                ) : (
+                  <p role="status">Загрузка…</p>
+                )
               ) : (
                 routes.affected.map((f) => (
                   <label key={f.external_id}>
@@ -351,16 +382,38 @@ export default function Scenario({
                       type="checkbox"
                       name="transfer"
                       value={f.external_id}
+                      checked={selected.includes(f.external_id)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        select((ids) =>
+                          checked
+                            ? [...ids, f.external_id]
+                            : ids.filter((id) => id !== f.external_id),
+                        );
+                      }}
                     />
                     {f.environment} · {f.local_code} · {f.sender} → {f.receiver}
                   </label>
                 ))
               )}
-              {routes && routes.total > routes.affected.length && (
-                <p>
-                  Показаны первые {routes.affected.length} потоков. Остальные
-                  сохраняются на исходной системе.
+              {routes && (
+                <p role="status">
+                  Страница {page + 1} · всего {routes.total} · выбрано{" "}
+                  {selected.length}
                 </p>
+              )}
+              {page > 0 && (
+                <button type="button" onClick={() => showPage(page - 1)}>
+                  Назад к потокам
+                </button>
+              )}
+              {routes?.next_after && (
+                <button
+                  type="button"
+                  onClick={() => showPage(page + 1, routes.next_after!)}
+                >
+                  Следующая страница потоков
+                </button>
               )}
             </fieldset>
           )}

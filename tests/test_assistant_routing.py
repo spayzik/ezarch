@@ -160,3 +160,40 @@ def test_incomplete_card_keeps_id_and_marks_gaps(patch):
         assert "Владелец не указан" in text
         assert "неполные" in result["gap"]
         assert not execute(c, "sales_reader", "search_catalog", "ERP")["facts"]
+
+
+def test_unknown_field_keeps_direction_without_guessing_an_entity():
+    setup_catalog()
+    term = ["unusedAttribute"]
+    assert candidates("sender", term, "Несуществующее поле · unusedAttribute") == {
+        "impact_analysis"
+    }
+    assert candidates("sender", term, "Откуда приходит поле unusedAttribute?") == {
+        "trace_field"
+    }
+    result = run(
+        "sender",
+        {"tool": "", "query": "Откуда приходит и куда уходит поле unusedAttribute?"},
+    )
+    assert not result["facts"] and "происхождение" in result["gap"]
+
+
+def test_field_existence_is_distinct_from_impact():
+    setup_catalog()
+    term = ["optionalExpiry"]
+    assert candidates("sender", term, "Существует ли поле optionalExpiry?") == {
+        "trace_field"
+    }
+    assert candidates(
+        "sender", term, "Кого затронет поле optionalExpiry, если появится?"
+    ) == {"impact_analysis"}
+
+
+def test_incident_evidence_is_distinct_from_service_impact():
+    setup_catalog()
+    assert candidates(
+        "ops", ["CRM", "PROD"], "Доказана ли причина сбоя с участием CRM в PROD?"
+    ) == {"incident_timeline"}
+    assert candidates(
+        "ops", ["CRM", "PROD"], "Какие системы затронул инцидент CRM в PROD?"
+    ) == {"incident_timeline", "service_impact"}

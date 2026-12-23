@@ -2,11 +2,13 @@ from datetime import date
 from decimal import ROUND_CEILING, Decimal
 from typing import Literal
 
+from fastapi import Query
 from pydantic import BaseModel, Field
 
 from .core import Jsonb, event, require, who
 from .discovery import digest
 from .expenses import breakdown
+from .initiatives import allowed_domains
 from .licenses import Money
 
 
@@ -21,14 +23,14 @@ class Inputs(BaseModel):
     migration: Money | None = None
     retirement: Money | None = None
     extra_annual: Money | None = None
-    transfer: list[str] | None = Field(default=None, max_length=150)
+    transfer: list[str] | None = Field(default=None, max_length=15000)
     environment: Literal["PROD", "TEST", "DEV"] | None = None
     decision: Literal["study", "hold", "reject"] = "study"
     rationale: str = Field(default="", max_length=1000)
     expected: str | None = None
 
 
-def compare(c, system, replacement, revision, inputs, user=None):
+def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
     # The scenario owns a snapshot. No updates to systems, contracts or flows.
     org = c.execute("select rev from org for share").fetchone()
     require(
@@ -51,21 +53,43 @@ def compare(c, system, replacement, revision, inputs, user=None):
         "select * from functions where system=any(%s) order by capability", (ids,)
     ):
         capabilities[x["system"]].append(x["capability"])
+    domains = allowed_domains(c, user)
+    eligible = """
+        from flows f join systems src on src.id=f.sender join systems dst on dst.id=f.receiver
+        where (f.sender=%s or f.receiver=%s)
+        and (%s::text is null or f.data->>'environment'=%s)
+        and (%s::text[] is null or (src.data->>'domain'=any(%s) and dst.data->>'domain'=any(%s)))
+        """
+    params = (
+        system,
+        system,
+        inputs.environment,
+        inputs.environment,
+        domains,
+        domains,
+        domains,
+    )
+    total = c.execute("select count(*) n " + eligible, params).fetchone()["n"]
     routes = c.execute(
-        """select f.id,f.data,count(p.id) fields,count(*) over() total
-        from flows f left join fields p on p.flow=f.id
-        where (sender=%s or receiver=%s) and (%s::text is null or f.data->>'environment'=%s) group by f.id order by f.id limit 150""",
-        (system, system, inputs.environment, inputs.environment),
+        """select f.id,f.data,(select count(*) from fields p where p.flow=f.id) fields """
+        + eligible
+        + " and f.id>%s order by f.id limit 151",
+        (*params, after_id),
     ).fetchall()
+    next_after = routes[149]["id"] if len(routes) > 150 else None
+    routes = routes[:150]
     chosen = inputs.transfer
     if chosen is not None:
         require(
-            chosen
-            and len(set(chosen)) == len(chosen)
-            and set(chosen) <= {r["id"] for r in routes},
+            chosen and len(set(chosen)) == len(chosen),
             "Укажите непустой список доступных потоков без повторов",
             422,
         )
+        count = c.execute(
+            "select count(*) n " + eligible + " and f.id=any(%s)",
+            (*params, chosen),
+        ).fetchone()["n"]
+        require(count == len(chosen), "В списке есть недоступные потоки", 422)
     before = after = delta = None
     if covered and all(v is not None for v in costs.values()):
         before = sum(costs.values())
@@ -162,7 +186,8 @@ def compare(c, system, replacement, revision, inputs, user=None):
         "coverage": covered,
         "partial": chosen is not None or inputs.retained > 0,
         "economics": economics,
-        "total": routes[0]["total"] if routes else 0,
+        "total": total,
+        "next_after": next_after,
         "owners": owners,
         "unique": sorted(set(capabilities[system]) - set(capabilities[replacement])),
         "shared": sorted(set(capabilities[system]) & set(capabilities[replacement])),
@@ -183,15 +208,19 @@ def register(api, User, DB):
         replacement: str,
         inputs: Inputs | None = None,
         save: bool = False,
+        after: str = Query(default="", max_length=150),
         user=User,
         c=DB,
     ):
         require(user in ("director", "finance"))
         settings = inputs or Inputs()
+        require(not (save and after), "Начните сохранение с первой страницы", 422)
         if save:
             c.execute("lock table costs,allocations,expenses in share mode")
             c.execute("lock table scenarios in share row exclusive mode")
-        plan = compare(c, system, replacement, revision, settings, user=user)
+        plan = compare(
+            c, system, replacement, revision, settings, user=user, after_id=after
+        )
         fingerprint = digest(plan)
         if save:
             if inputs is not None:
