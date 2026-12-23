@@ -176,3 +176,14 @@ def test_unknown_field_keeps_direction_without_guessing_an_entity():
         {"tool": "", "query": "Откуда приходит и куда уходит поле unusedAttribute?"},
     )
     assert not result["facts"] and "происхождение" in result["gap"]
+
+
+def test_field_existence_is_distinct_from_impact():
+    setup_catalog()
+    term = ["optionalExpiry"]
+    assert candidates("sender", term, "Существует ли поле optionalExpiry?") == {
+        "trace_field"
+    }
+    assert candidates(
+        "sender", term, "Кого затронет поле optionalExpiry, если появится?"
+    ) == {"impact_analysis"}

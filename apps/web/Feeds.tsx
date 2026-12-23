@@ -81,6 +81,9 @@ const modes: Record<string, string> = {
   "test-ldap": "Тестовый LDAP",
   service: "Сервис по сети",
 };
+function privateSource(feed: Feed) {
+  return feed.kind === "jira" || feed.kind === "confluence";
+}
 function pending(feed: Feed) {
   return ["queued", "retry", "running"].includes(feed.history[0]?.status);
 }
@@ -93,9 +96,20 @@ function FeedHistory({ onApplied }: FeedProps) {
   const [selected, select] = useState("");
   const [expanded, expand] = useState<number>();
   const sequence = useRef(0);
-  const refresh = useCallback(() => {
+  const active = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    if (document.hidden) return;
     const request = ++sequence.current;
-    return api("feeds")
+    active.current?.abort();
+    active.current = new AbortController();
+    return api(
+      "feeds",
+      undefined,
+      "",
+      undefined,
+      undefined,
+      AbortSignal.any([active.current.signal, AbortSignal.timeout(8000)]),
+    )
       .then((data) => {
         if (request === sequence.current) {
           set(data);
@@ -113,10 +127,34 @@ function FeedHistory({ onApplied }: FeedProps) {
     void refresh();
   }, [refresh]);
   useEffect(() => {
-    if (!items?.some(pending)) return;
-    const timer = setTimeout(refresh, 2000);
-    return () => clearTimeout(timer);
+    if (!items?.some((item) => pending(item) || privateSource(item))) return;
+    const timer = setTimeout(refresh, items.some(pending) ? 2000 : 3500);
+    const expiry = setTimeout(() => {
+      set((current) => current?.filter((item) => !privateSource(item)));
+    }, 5000);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(expiry);
+    };
   }, [items, refresh]);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) {
+        sequence.current++;
+        active.current?.abort();
+        set((current) => current?.filter((item) => !privateSource(item)));
+      } else void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      sequence.current++;
+      active.current?.abort();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refresh]);
+  const choice = items?.some((item) => item.name === selected)
+    ? selected
+    : items?.[0]?.name;
   return (
     <>
       {role === "analyst" && (
@@ -139,7 +177,7 @@ function FeedHistory({ onApplied }: FeedProps) {
         <label>
           Источник
           <select
-            value={selected || items[0].name}
+            value={choice}
             onChange={(e) => {
               select(e.target.value);
               expand(undefined);
@@ -156,7 +194,7 @@ function FeedHistory({ onApplied }: FeedProps) {
         </label>
       )}
       {items
-        ?.filter((x) => x.name === (selected || items[0]?.name))
+        ?.filter((x) => x.name === choice)
         .map((f) => (
           <section key={f.name}>
             <h3>

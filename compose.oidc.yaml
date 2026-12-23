@@ -11,7 +11,7 @@ services:
       interval: 2s
       retries: 25
   migrate: &runtime
-    image: ezarch-oidc-local
+    image: ${EZ_IMAGE:-ezarch-oidc-local}
     pull_policy: never
     environment: &db
       DB_HOST: db
@@ -40,7 +40,7 @@ services:
       LLM_FORMAT: ${LLM_FORMAT:-tools}
     volumes:
       - ${TLS_DIR:?Set directory with TLS material}:/run/tls:ro
-    ports: ["127.0.0.1:8767:8767"]
+    ports: ["127.0.0.1:${EZ_PORT:-8767}:8767"]
     depends_on: &migrated
       migrate: {condition: service_completed_successfully}
     command: uvicorn apps.api.main:app --no-proxy-headers --no-access-log --host 0.0.0.0 --port 8767 --ssl-certfile /run/tls/cert.pem --ssl-keyfile /run/tls/key.pem

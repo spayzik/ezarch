@@ -90,6 +90,10 @@ SUBJECTS = {
 UPSTREAM = r"откуда|источник|происхожден|поступа|приш[её]|приход|мастер|upstream|origin"
 DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 
+EXISTENCE = (
+    r"\b(есть ли|существует ли|присутствует ли|добавлен[ао]? ли|exists?|existence)\b"
+)
+
 
 def field_tools(c, user, values, text):
     if user not in technical:
@@ -110,6 +114,8 @@ def field_tools(c, user, values, text):
     downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
     if upstream != downstream:
         return {"trace_field" if upstream else "impact_analysis"}
+    if not upstream and not downstream and re.search(EXISTENCE, text, re.IGNORECASE):
+        return {"trace_field"}
     if not rows and not upstream:
         # An unqualified field check starts with potential consumers. The
         # result stays empty until the accessible registry supports a path.

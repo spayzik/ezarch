@@ -63,7 +63,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
     offset = Number(params.get("offset") || 0),
     nodeLimit =
       ["50", "100", "250", "500"].find((n) => n === params.get("nodes")) || "",
-    limit = nodeLimit ? Number(nodeLimit) - 1 : 79,
+    limit = nodeLimit && groupBy === "neighbor" ? Number(nodeLimit) - 1 : 79,
     direction = params.get("direction") || "both",
     cursor = params.get("cursor") || "",
     before = params.get("before") || "",
@@ -122,17 +122,23 @@ export default function Neighborhood({ hub }: { hub: string }) {
   const groups = data?.neighbors ?? [];
   const selected = (name: string) =>
     update({ group: name, offset: String(offset) });
+  const expanded = !!nodeLimit && groupBy === "neighbor";
+  const columns = Math.ceil(Math.sqrt(groups.length || 1));
   const nodes = [
     {
       id: "center",
-      position: { x: 0, y: Math.max(0, groups.length - 1) * 42 },
+      position: expanded
+        ? { x: 0, y: 0 }
+        : { x: 0, y: Math.max(0, groups.length - 1) * 42 },
       data: { label: system },
       sourcePosition: Position.Right,
       targetPosition: Position.Right,
     },
     ...groups.map((g, i) => ({
       id: String(i),
-      position: { x: 360, y: i * 84 },
+      position: expanded
+        ? { x: 230 + (i % columns) * 182, y: Math.floor(i / columns) * 88 }
+        : { x: 360, y: i * 84 },
       targetPosition: Position.Left,
       sourcePosition: Position.Left,
       data: {
@@ -162,7 +168,7 @@ export default function Neighborhood({ hub }: { hub: string }) {
         <select
           aria-label="Группировка"
           value={groupBy}
-          onChange={(e) => update({ by: e.target.value })}
+          onChange={(e) => update({ by: e.target.value, nodes: "" })}
         >
           <option value="domain">Домены</option>
           <option value="interface">Интерфейсы</option>
