@@ -29,7 +29,7 @@ insert into saving_proofs(contract,period,reference,system,document,baseline,pai
 insert into aliases(id,data) values('historical-025',jsonb_build_object('external_id','historical-025','system_id','ERP','alias','Legacy-ERP','environment','PROD','source','routes/check'))"
 snapshot "$db" > "$out/025"
 export DB_NAME=$db
-alembic upgrade head
+alembic upgrade 033
 test "$(sql "$db" 'select version_num from alembic_version')" = 033
 test "$(sql "$db" "select count(*) from expenses where included or contract is not null or rate_source is not null")" = 0
 test "$(sql "$db" "select count(*) from alias_decisions where alias='Legacy-ERP' and operation='bind'")" = 1
@@ -38,7 +38,7 @@ diff -u "$out/025" "$out/033"
 alembic downgrade 025
 snapshot "$db" > "$out/rollback"
 diff -u "$out/025" "$out/rollback"
-alembic upgrade head
+alembic upgrade 033
 run_db pg_dump -U postgres -Fc "$db" >"$out/033.dump"
 run_db createdb -U postgres "$restored"
 run_db pg_restore -U postgres --exit-on-error -d "$restored" < "$out/033.dump"

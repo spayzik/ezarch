@@ -39,6 +39,11 @@ if [[ "$mode" == enterprise ]]; then
   config=(--env-file "$R11_ENTERPRISE_ENV" "${config[@]}")
 fi
 dc=(docker compose -p "$project" -f "$compose" "${config[@]}" "${profile[@]}")
+if [[ "$mode" == enterprise && "$action" == up ]]; then
+  : "${R11_TLS_CA:?Укажите CA для Enterprise readiness}"
+  : "${R11_TLS_HOST:?Укажите DNS-имя сертификата}"
+  [[ -f "$R11_TLS_CA" ]] || usage
+fi
 case "$action" in
   up)
     docker compose version
@@ -48,8 +53,6 @@ case "$action" in
     "${dc[@]}" up --no-build -d --wait --wait-timeout 120
     if [[ "$mode" == enterprise ]]; then
       # Validate the serving certificate and configured name with the operator's CA.
-      : "${R11_TLS_CA:?Укажите CA для Enterprise readiness}"
-      : "${R11_TLS_HOST:?Укажите DNS-имя сертификата}"
       curl --noproxy '*' --cacert "$R11_TLS_CA" --resolve "$R11_TLS_HOST:$EZ_PORT:127.0.0.1" \
         --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
         "https://$R11_TLS_HOST:$EZ_PORT/api/v1/ready"

@@ -187,3 +187,13 @@ def test_field_existence_is_distinct_from_impact():
     assert candidates(
         "sender", term, "Кого затронет поле optionalExpiry, если появится?"
     ) == {"impact_analysis"}
+
+
+def test_incident_evidence_is_distinct_from_service_impact():
+    setup_catalog()
+    assert candidates(
+        "ops", ["CRM", "PROD"], "Доказана ли причина сбоя с участием CRM в PROD?"
+    ) == {"incident_timeline"}
+    assert candidates(
+        "ops", ["CRM", "PROD"], "Какие системы затронул инцидент CRM в PROD?"
+    ) == {"incident_timeline", "service_impact"}

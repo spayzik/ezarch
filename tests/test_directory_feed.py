@@ -201,3 +201,22 @@ def test_nested_cyclic_groups_resolve_members_without_truncating():
     )
     assert all(x["members"] == [person] for x in result["groups"])
     assert result["groups"][0]["lead"] == person
+
+
+def test_ldif_distinguished_names_match_insignificant_spacing():
+    from datetime import UTC, datetime
+
+    result = normalize(
+        {
+            "source": "lab",
+            "observed_at": datetime.now(UTC).isoformat(),
+            "ldif": (
+                "dn: cn=Lab,ou=People,dc=example\nobjectClass: inetOrgPerson\n"
+                "entryUUID: 00000000-0000-0000-0000-000000000001\nuid: lab\n\n"
+                "dn: cn=Team,ou=Groups,dc=example\nobjectClass: groupOfNames\n"
+                "entryUUID: 00000000-0000-0000-0000-000000000002\ncn: Team\n"
+                "member: CN=lab, OU=people, DC=example\n"
+            ),
+        }
+    )
+    assert result["groups"][0]["members"] == ["00000000-0000-0000-0000-000000000001"]

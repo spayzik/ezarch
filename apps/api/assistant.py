@@ -94,6 +94,9 @@ EXISTENCE = (
     r"\b(есть ли|существует ли|присутствует ли|добавлен[ао]? ли|exists?|existence)\b"
 )
 
+INCIDENT_EVIDENCE = r"доказ|причин|гипотез|объясняет ли|cause|evidence"
+SERVICE_EFFECT = r"затрон|последств|влияни|завис|impact|affect|depend"
+
 
 def field_tools(c, user, values, text):
     if user not in technical:
@@ -190,7 +193,11 @@ def candidates(user, values, text):
         if not matches and set(values) & {"PROD", "TEST", "DEV"}:
             matches.update(["incident_timeline", "review_links"])
     if subjects == {"incident_timeline"} and "service_impact" in matches:
-        subjects.add("service_impact")
+        evidence_only = re.search(
+            INCIDENT_EVIDENCE, text, re.IGNORECASE
+        ) and not re.search(SERVICE_EFFECT, text, re.IGNORECASE)
+        if not evidence_only:
+            subjects.add("service_impact")
     return (subjects or matches).intersection(tools(user))
 
 

@@ -380,6 +380,8 @@ export default function Scenario({
                   <label key={f.external_id}>
                     <input
                       type="checkbox"
+                      name="transfer"
+                      value={f.external_id}
                       checked={selected.includes(f.external_id)}
                       onChange={(e) => {
                         const checked = e.target.checked;
