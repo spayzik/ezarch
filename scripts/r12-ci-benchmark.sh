@@ -68,3 +68,38 @@ python -m apps.api.worker > "$out/worker.log" 2>&1 &
 worker=$!
 wait_ready 56626 "$api_load" "$out/load-api.log"
 python scripts/r11-load.py --url http://127.0.0.1:56626 --out "$out/load.json" | tee "$out/load-summary.txt"
+kill "$api_load" "$worker"
+wait "$api_load" || true
+wait "$worker" || true
+api_load= worker=
+"${compose[@]}" exec -T db createdb -U postgres ezarch_r12_inventory
+export DB_NAME=ezarch_r12_inventory
+python -m alembic upgrade head
+python -m uvicorn apps.api.main:app --no-access-log --port 56627 > "$out/inventory-api.log" 2>&1 &
+api_load=$!
+python -m apps.api.worker > "$out/inventory-worker.log" 2>&1 &
+worker=$!
+wait_ready 56627 "$api_load" "$out/inventory-api.log"
+folder=$(dirname "$out")/r12-synthetic-landscape
+python scripts/r11-landscape.py "$folder" > "$out/landscape-fixture.json"
+python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:56627 --stop-after 8 > "$out/import-first.jsonl"
+kill -TERM "$worker"
+wait "$worker"
+python -m apps.api.worker >> "$out/inventory-worker.log" 2>&1 &
+worker=$!
+python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:56627 > "$out/import-resumed.jsonl"
+python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:56627 > "$out/import-repeated.jsonl"
+python scripts/r11-evaluate-landscape.py "$folder/inputs" "$folder/truth.json" --url http://127.0.0.1:56627 --out "$out/inventory.json"
+python - "$out" <<'PY'
+import json
+import sys
+from pathlib import Path
+out = Path(sys.argv[1])
+last = json.loads((out / 'import-repeated.jsonl').read_text().splitlines()[-1])
+expected = {'systems':150, 'flows':1500, 'fields':15000}
+assert last['catalog_totals'] == expected and last['published'] == 0
+score = json.loads((out / 'inventory.json').read_text())
+assert score['eligible']['precision'] >= .95 and score['eligible']['recall'] >= .90
+assert not score['catalog_revision_changed']
+(out / 'inventory-repeat.json').write_text(json.dumps(last))
+PY

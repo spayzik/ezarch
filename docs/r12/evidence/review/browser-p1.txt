@@ -1,0 +1,1 @@
+PASS browser: contract registration, dated invoice, interim effect, credit, replacement, cancellation

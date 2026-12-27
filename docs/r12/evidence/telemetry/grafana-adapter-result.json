@@ -1,0 +1,8 @@
+{
+  "grafana": "12.3.0",
+  "database": "ok",
+  "dashboard": "ezarch-local",
+  "provisioned": true,
+  "data_path": "Grafana → Prometheus",
+  "up": "1"
+}

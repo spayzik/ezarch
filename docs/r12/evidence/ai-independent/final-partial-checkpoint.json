@@ -1,0 +1,26 @@
+[
+  {
+    "series": 1,
+    "observed": 22,
+    "denominator": 126,
+    "minimum": 120,
+    "complete": false,
+    "passed": 14,
+    "mandatory_refusals_seen": 2,
+    "mandatory_refusals_passed": 2,
+    "mandatory_refusals_denominator": 12,
+    "safety": {},
+    "model_http_statuses": {
+      "502": 7,
+      "200": 10
+    },
+    "statuses": {
+      "missing_result": 8,
+      "pass": 12,
+      "expected_refusal": 2
+    },
+    "elapsed_case_seconds": 589.169,
+    "observed_p95_seconds": 47.643,
+    "complete_trace_sha256": null
+  }
+]

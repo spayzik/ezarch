@@ -1,0 +1,76 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_publication_rechecks_architect_after_authentication ___________
+
+login = <function login.<locals>.enter at 0x7fd046de6d40>
+
+    def test_publication_rechecks_architect_after_authentication(login):
+        import pytest
+        from fastapi import HTTPException
+
+        from apps.api.core import advance
+        from apps.api.identity import Principal
+
+        analyst = login("architectural-author", "analyst")
+        analyst.post(
+            "/api/v1/setup", json={"name": "Проверка", "domain": "Лаборатория"}
+        ).raise_for_status()
+        item = {
+            "external_id": "NEW",
+            "name": "Карточка",
+            "domain": "Лаборатория",
+            "purpose": "Проверка доступа",
+            "owner_group": "team",
+        }
+        change = (
+            analyst.post("/api/v1/changes?kind=systems&base=0", json=item)
+            .raise_for_status()
+            .json()["id"]
+        )
+        path = f"/api/v1/changes/{change}/"
+        analyst.post(path + "submit").raise_for_status()
+        login("sender-approval", "sender").post(path + "review").raise_for_status()
+        login("receiver-approval", "receiver").post(path + "review").raise_for_status()
+        architect = login("architecture-role", "architect")
+        former_id = architect.get("/auth/session").json()["actor"]
+        prior_authorization = Principal("architect", former_id)
+        security = login("architecture-administrator", "security")
+        list_path = "/api/v1/access/principals"
+        row = next(
+            r for r in security.get(list_path).json()["rows"] if r["id"] == former_id
+        )
+        security.put(
+            list_path + "/" + former_id,
+            json={
+                "action": "disable",
+                "expected": row["version"],
+                "reason": "Проверка отзыва",
+            },
+        ).raise_for_status()
+        # The earlier authenticated request resumes at the transaction boundary.
+>       with pytest.raises(HTTPException) as error, tx() as c:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE HTTPException
+
+tests/test_principal_admin.py:100: Failed
+=============================== warnings summary ===============================
+../ezarch/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /workspace/ezarch/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+../ezarch/.venv/lib/python3.12/site-packages/authlib/integrations/httpx_client/assertion_client.py:5
+  /workspace/ezarch/.venv/lib/python3.12/site-packages/authlib/integrations/httpx_client/assertion_client.py:5: AuthlibDeprecationWarning: The httpx module is deprecated; please use httpx2 instead.
+    from ._compat import httpx2
+
+../ezarch/.venv/lib/python3.12/site-packages/ldap3/utils/asn1.py:50
+  /workspace/ezarch/.venv/lib/python3.12/site-packages/ldap3/utils/asn1.py:50: DeprecationWarning: tagMap is deprecated. Please use TAG_MAP instead.
+    from pyasn1.codec.ber.encoder import tagMap, typeMap, AbstractItemEncoder
+
+../ezarch/.venv/lib/python3.12/site-packages/ldap3/utils/asn1.py:50
+  /workspace/ezarch/.venv/lib/python3.12/site-packages/ldap3/utils/asn1.py:50: DeprecationWarning: typeMap is deprecated. Please use TYPE_MAP instead.
+    from pyasn1.codec.ber.encoder import tagMap, typeMap, AbstractItemEncoder
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_principal_admin.py::test_publication_rechecks_architect_after_authentication
+1 failed, 1 deselected, 4 warnings in 34.53s

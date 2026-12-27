@@ -91,23 +91,28 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Source) as source, socket() as listen
     )
     worker = subprocess.Popen([sys.executable, "-m", "apps.api.worker"], env=env)
     try:
-        for _ in range(80):
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
             try:
                 if httpx.get(
-                    app + "/api/v1/ready", timeout=0.4, trust_env=False
+                    app + "/api/v1/ready", timeout=3, trust_env=False
                 ).is_success:
                     break
             except httpx.HTTPError:
-                time.sleep(0.15)
+                time.sleep(0.5)
         else:
             raise TimeoutError("API not ready")
         # Browser creates the organization and operates the test source.
         subprocess.run(
-            ["node", "scripts/r11-acl-ui.mjs", app, service], check=True, timeout=90
+            ["node", "scripts/r11-acl-ui.mjs", app, service], check=True, timeout=180
         )
     finally:
         worker.terminate()
         api.terminate()
-        worker.wait(timeout=10)
-        api.wait(timeout=10)
+        for proc in (worker, api):
+            try:
+                proc.wait(timeout=75)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
         source.shutdown()

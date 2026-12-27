@@ -1,0 +1,88 @@
+{
+  "comparison_base": "4cecfd57038a65eab4292896d0536e3e0fe50783",
+  "fix": "3c57a35",
+  "test_stand": {
+    "postgres": "16, isolated Compose project ezarch-r12-finance",
+    "http_browser": "loopback only",
+    "business_data": "synthetic"
+  },
+  "baseline_reproduction": {
+    "status": "FAIL_EXPECTED",
+    "exit_code": 1,
+    "cases": 7,
+    "seconds": 149.18,
+    "findings": [
+      "stale writer HTTP 200 after issuer role change",
+      "missing finance snapshot lock in portfolio, CSV, XLSX and contract list",
+      "false conflict between disjoint assigned slices of one invoice",
+      "unrelated explicit slice removed valid legacy effect"
+    ]
+  },
+  "fixed_regressions": {
+    "status": "PASS",
+    "exit_code": 0,
+    "cases": 12,
+    "seconds": 213.62
+  },
+  "principal_and_scope_serialization": {
+    "status": "PASS",
+    "exit_code": 0,
+    "cases": 1,
+    "seconds": 24.56
+  },
+  "initial_financial_migration_and_invariants": {
+    "status": "PASS",
+    "exit_code": 0,
+    "cases": 6,
+    "seconds": 92.66
+  },
+  "preserved_finance_regressions": {
+    "status": "PASS",
+    "exit_code": 0,
+    "cases": 23,
+    "seconds": 581.37
+  },
+  "browser": {
+    "status": "PASS",
+    "exit_code": 0,
+    "api_user_actions": false,
+    "sizes": [
+      [
+        1440,
+        900
+      ],
+      [
+        1280,
+        720
+      ],
+      [
+        834,
+        1112
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "steps": [
+      "contract registration",
+      "dated invoice",
+      "interim effect",
+      "credit",
+      "replacement",
+      "cancellation"
+    ],
+    "initial_preview_rub": "650000.00",
+    "revised_rub": "700000.00",
+    "cancelled_rub": "0.00"
+  },
+  "sha256": {
+    "before-4cec-pytest.txt": "d675020b13325faac12d7d0f8f8e8d342bba6bc9cd534dce6742ca01e09b3024",
+    "fences-and-slices.txt": "6a77df15ebe6c1c35b443c19fc08fffd3c96f26c1c4e3d85d69305a4a7e1488f",
+    "authorization-lock.txt": "9cb0dba90e1c8af71d0225b9787c9dafa9023aa8229d73c94a1df0c13a0a206c",
+    "browser-ui-only.txt": "1f2e94226ad0ca00ac202778521d1270924d39fc599ba3a7dea1e6300fda6644",
+    "browser-p1.txt": "1f2e94226ad0ca00ac202778521d1270924d39fc599ba3a7dea1e6300fda6644",
+    "new-pytest.txt": "6c189beae5a54cb6c1e07ad24c91b7ba3f6d0d346add2f1486eb90346c2111f9",
+    "ai-scope-pytest.txt": "f9ff285069fb7fe6408f3d1cda4ea256faa5a63141f837477711dec2dfd26d4e"
+  }
+}

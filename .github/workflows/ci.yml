@@ -106,7 +106,7 @@ jobs:
   r12-performance:
     if: github.event_name == 'pull_request' && github.head_ref == 'feature/r12-enterprise-1-0'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v5
         with:
@@ -132,7 +132,7 @@ jobs:
           import json, os, sys
           from pathlib import Path
           folder = Path(sys.argv[1])
-          for name, keys in [('paired.json', ('summary', 'coverage')), ('visible.json', ('rows',)), ('load.json', ('runs',))]:
+          for name, keys in [('paired.json', ('summary', 'coverage')), ('visible.json', ('rows',)), ('load.json', ('runs',)), ('inventory.json', ('eligible', 'all_landscape', 'unknown_proposals', 'owner_conflicts')), ('inventory-repeat.json', ('published', 'catalog_totals'))]:
               file = folder / name
               if not file.is_file():
                   print(f'::notice title={name}::No completed output')
