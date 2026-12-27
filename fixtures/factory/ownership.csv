@@ -1,0 +1,31 @@
+external_id,department,criticality
+ERP,Финансовая дирекция,high
+ESB,Дирекция ИТ,high
+MDM,Дирекция ИТ,high
+CRM,Коммерческая дирекция,high
+CPQ,Коммерческая дирекция,medium
+WMS,Логистика,high
+DOC,Управление делами,medium
+SD,Дирекция ИТ,medium
+PORTAL,Управление делами,low
+BI,Финансовая дирекция,medium
+PROC,Отдел снабжения,medium
+LEGAL,Юридический отдел,medium
+AI,Дирекция ИТ,
+IAM,Дирекция ИТ,high
+MES,Дирекция производства,high
+HR,Отдел кадров,medium
+OBS,Дирекция ИТ,high
+QMS,Служба качества,medium
+PLM,Конструкторское бюро,high
+APS,Дирекция производства,medium
+EAM,Дирекция производства,medium
+TMS,Логистика,medium
+LIMS,Служба качества,medium
+EDI,Отдел снабжения,medium
+DWH,Финансовая дирекция,medium
+BUD,Финансовая дирекция,medium
+LMS,Отдел кадров,low
+CAD,Конструкторское бюро,medium
+CPQ2,Коммерческая дирекция,
+PMO,Управление проектами,low

@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from pathlib import Path
@@ -118,6 +119,19 @@ def seed(c, dataset="north", include_routes=False):
                 source_header.rstrip() + "\n" + source_rows.rstrip() + "\n" + extra_rows
             )
     items = parse(files)
+    if dataset == "enterprise" and os.getenv("EZ_FACTORY_DEMO") == "1":
+        with Path("fixtures/factory/ownership.csv").open(encoding="utf-8") as file:
+            owners = {item["external_id"]: item for item in csv.DictReader(file)}
+        for kind, card in items:
+            if kind == "systems":
+                profile = owners.pop(card["external_id"])
+                require(
+                    profile["criticality"] in ("", "low", "medium", "high"),
+                    "Проверьте критичность",
+                    422,
+                )
+                card.update(profile)
+        require(not owners, "Неизвестный код в демопрофиле", 422)
     existing = c.execute("select * from org").fetchone()
     if existing:
         if not existing["dataset"]:
