@@ -231,16 +231,6 @@ export default function SystemCard({
             ),
           },
           {
-            key: "profile",
-            label: "Профиль",
-            body: (
-              <SystemProfile
-                ctx={{ code, path, base: card.base, data: card.data, author }}
-                profile={card}
-              />
-            ),
-          },
-          {
             key: "flows",
             label: "Потоки · " + card.total,
             body: (
@@ -319,6 +309,16 @@ export default function SystemCard({
             key: "talk",
             label: "Обсуждение",
             body: <Discussion kind="systems" target={code} />,
+          },
+          {
+            key: "profile",
+            label: "Профиль",
+            body: (
+              <SystemProfile
+                ctx={{ code, path, base: card.base, data: card.data, author }}
+                profile={card}
+              />
+            ),
           },
         ]}
       />

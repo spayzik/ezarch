@@ -16,6 +16,19 @@ finish() {
   done
   "${compose[@]}" stop db >/dev/null 2>&1 || true
 }
+wait_ready() {
+  local port=$1 pid=$2 logfile=$3
+  for attempt in {1..60}; do
+    if curl -fsS --noproxy '*' --connect-timeout 2 --max-time 3 "http://127.0.0.1:$port/api/v1/ready" > /dev/null 2>&1; then
+      return 0
+    fi
+    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    sleep 1
+  done
+  printf '::error title=API readiness::Port %s never returned ready. See %s in measurements.\n' "$port" "$(basename "$logfile")"
+  awk '/Error|ERROR|Exception|Traceback/ {print substr($0,1,160)}' "$logfile" | tail -8
+  return 1
+}
 trap finish EXIT
 "${compose[@]}" up -d --wait db
 "${compose[@]}" exec -T db createdb -U postgres ezarch_bench
@@ -38,9 +51,8 @@ api_base=$!
 popd >/dev/null
 DB_NAME=ezarch_bench python -m uvicorn apps.api.main:app --no-access-log --port 56625 > "$out/candidate.log" 2>&1 &
 api_new=$!
-for port in 56624 56625; do
-  curl -fsS --noproxy '*' --retry 20 --retry-all-errors --retry-delay 1 "http://127.0.0.1:$port/api/v1/ready"
-done
+wait_ready 56624 "$api_base" "$out/base.log"
+wait_ready 56625 "$api_new" "$out/candidate.log"
 node scripts/r11-benchmark.mjs "$out/paired.json" 56624 56625
 node scripts/r11-visible-graph.mjs http://127.0.0.1:56625 "$out/visible.json"
 kill "$api_base" "$api_new"
@@ -54,5 +66,5 @@ python -m uvicorn apps.api.main:app --no-access-log --port 56626 > "$out/load-ap
 api_load=$!
 python -m apps.api.worker > "$out/worker.log" 2>&1 &
 worker=$!
-curl -fsS --noproxy '*' --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:56626/api/v1/ready
+wait_ready 56626 "$api_load" "$out/load-api.log"
 python scripts/r11-load.py --url http://127.0.0.1:56626 --out "$out/load.json" | tee "$out/load-summary.txt"

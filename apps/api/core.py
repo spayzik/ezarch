@@ -188,7 +188,10 @@ def validate(c, items):
 
 
 def draft(c, user, items, base):
+    from .identity import lock_current_role
+
     require(user == "analyst")
+    lock_current_role(c, user)
     require(
         c.execute("select rev from org for update").fetchone()["rev"] == base,
         "Версия изменилась",
@@ -211,6 +214,9 @@ def draft(c, user, items, base):
 
 
 def advance(c, user, id, action, match=None):
+    from .identity import lock_current_role
+
+    lock_current_role(c, user)
     row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
     require(row, "Нет проекта", 404)
     from .contracts import capture, signature, touched, validate_versions

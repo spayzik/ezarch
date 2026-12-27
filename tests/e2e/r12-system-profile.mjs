@@ -32,8 +32,14 @@ async function openProfile(page, url) {
 
 async function approve(page) {
   const url = page.url();
+  const submitted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/submit"),
+  );
   await page.getByRole("button", { name: "Отправить", exact: true }).click();
-  await page.getByText("На согласовании", { exact: true }).first().waitFor();
+  assert((await submitted).ok(), "Project submitted");
+
   for (const [role, label] of [
     ["sender", "Согласовать"],
     ["receiver", "Согласовать"],

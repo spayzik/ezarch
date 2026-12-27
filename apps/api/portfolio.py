@@ -117,17 +117,21 @@ def report(
     if additional:
         potential = (potential or Decimal(0)) + sum(additional)
     visible = [r["id"] for r in data["rows"]]
-    plans = c.execute(
-        """with eligible as (
-       select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s and plan->>'system'=any(%s) and plan->>'replacement'=any(%s)
-    )
-    select a.*,exists(select 1 from eligible b where b.id<>a.id and
-        (a.plan->>'system' in (b.plan->>'system',b.plan->>'replacement')
-        or a.plan->>'replacement' in (b.plan->>'system',b.plan->>'replacement'))) as overlap
-    from eligible a
-    order by a.id desc limit 26""",
-        (str(period), visible, visible),
-    ).fetchall()
+    # The historical payload can contain third-party systems and opaque
+    # dependency text. Its main pair cannot establish the scope of those facts.
+    plans = []
+    if not data["restricted"]:
+        plans = c.execute(
+            """with eligible as (
+           select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s and plan->>'system'=any(%s) and plan->>'replacement'=any(%s)
+        )
+        select a.*,exists(select 1 from eligible b where b.id<>a.id and
+            (a.plan->>'system' in (b.plan->>'system',b.plan->>'replacement')
+            or a.plan->>'replacement' in (b.plan->>'system',b.plan->>'replacement'))) as overlap
+        from eligible a
+        order by a.id desc limit 26""",
+            (str(period), visible, visible),
+        ).fetchall()
     comparison = []
     for year in (period - 1, period):
         for mode in ("plan", "actual"):

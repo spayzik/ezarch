@@ -127,11 +127,20 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
         }
     affected = []
     processes = {}
+    # Operational endpoints are independent of the visible message flow.
+    # A restricted reader needs proof that both instances are in scope.
     for record in c.execute(
         """select l.flow,l.environment,l.process,l.service,l.fallback from operational_links l
         join flows f on f.id=l.flow and f.data->>'environment'=l.environment
-        where l.flow=any(%s) and l.ends is null order by l.id""",
-        ([r["id"] for r in routes],),
+        where l.flow=any(%s) and l.ends is null and (%s::text[] is null or exists(
+          select 1 from instances provider
+          join systems ps on ps.id=provider.system
+          join instances consumer on consumer.id=l.consumer and consumer.environment=l.environment
+          join systems cs on cs.id=consumer.system
+          where provider.id=l.provider and provider.environment=l.environment
+            and ps.data->>'domain'=any(%s) and cs.data->>'domain'=any(%s)
+        )) order by l.id""",
+        ([r["id"] for r in routes], domains, domains, domains),
     ):
         processes.setdefault(record["flow"], []).append(record)
     for row in routes:
