@@ -158,3 +158,43 @@ jobs:
           name: r12-measurements
           path: ${{ runner.temp }}/r12-measurements/
           if-no-files-found: warn
+  core-path:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Run one synthetic organization through CORE
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl rand -hex 32 | sed 's/^/DB_PASSWORD=/' > .env
+          docker build -t ezarch-local .
+          dc=(docker compose --profile local)
+          "${dc[@]}" up --no-build -d --wait --wait-timeout 120
+          export TEST_BASE=http://127.0.0.1:8766/
+          scripts/r121-journey.sh "$RUNNER_TEMP/core" CORE
+          "${dc[@]}" stop api worker
+          for name in worker api; do
+            code=$(docker inspect --format '{{.State.ExitCode}}' "$("${dc[@]}" ps -a -q "$name")")
+            echo "::notice title=Graceful stop::$name exited $code"
+            test "$code" = 0
+          done
+          "${dc[@]}" exec -T db createdb -U postgres restore_r121
+          "${dc[@]}" exec -T db pg_dump -U postgres -Fc ezarch | "${dc[@]}" exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d restore_r121
+          "${dc[@]}" up --no-build -d --wait api worker
+          "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$RUNNER_TEMP/core/restored.json"
+          node scripts/r121-core.mjs "$TEST_BASE" CORE "$RUNNER_TEMP/core/after-restart"
+          "${dc[@]}" exec -T db psql -U postgres -d restore_r121 -v ON_ERROR_STOP=1 -c "insert into events(actor,action,detail) values ('operator','restore_check','{}') returning id"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r121-core
+          path: ${{ runner.temp }}/core
