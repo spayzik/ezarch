@@ -510,6 +510,24 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 )
               )
                 return null;
+              if (
+                url.startsWith("/data/") &&
+                answer.facts.filter(([, target]) => target.startsWith("/data/"))
+                  .length === 1 &&
+                answer.facts.some(([, target]) =>
+                  target.startsWith("/contracts?"),
+                )
+              ) {
+                const flow = new URL(url, location.origin).searchParams.get(
+                  "flow",
+                );
+                return (
+                  <Link key={i} to={url}>
+                    Открыть поле получателя{flow && " · " + flow}{" "}
+                    <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                );
+              }
               const primary = (
                 <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
                   {fact} <br />
