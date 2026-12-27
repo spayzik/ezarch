@@ -55,6 +55,62 @@ def timeline(c, environment):
     ).fetchall()
 
 
+def incident_episodes(events):
+    """Build episode boundaries from actual up observations in one environment."""
+    opened, latest = {}, {}
+    episodes = []
+    for row in events:
+        if row.get("up") not in (0, 1) or not row.get("source"):
+            continue
+        key = (row["environment"], row["instance"])
+        if row["up"] == 0 and key not in opened:
+            opened[key] = row
+        elif row["up"] == 1 and key in opened:
+            episode = incident_period(opened.pop(key), row)
+            episodes.append(episode)
+            latest[key] = episode
+    for key, row in opened.items():
+        episode = incident_period(row, None)
+        episodes.append(episode)
+        latest[key] = episode
+    return episodes, list(latest.values())
+
+
+def incident_period(start, recovered):
+    return {
+        "environment": start["environment"],
+        "instance": start["instance"],
+        "started_at": start["occurred"],
+        "start_event": start["id"],
+        "start_source": start["source"],
+        "recovered_at": recovered["occurred"] if recovered else None,
+        "recovery_event": recovered["id"] if recovered else None,
+        "recovery_source": recovered["source"] if recovered else None,
+        "observed_seconds": (
+            int((recovered["occurred"] - start["occurred"]).total_seconds())
+            if recovered
+            else None
+        ),
+    }
+
+
+def episode_at(episodes, event):
+    return next(
+        (
+            period
+            for period in reversed(episodes)
+            if period["instance"] == event["instance"]
+            and period["environment"] == event["environment"]
+            and period["started_at"] <= event["occurred"]
+            and (
+                period["recovered_at"] is None
+                or event["occurred"] <= period["recovered_at"]
+            )
+        ),
+        None,
+    )
+
+
 def observe(instance, endpoint):
     if not endpoint:
         return {
@@ -378,6 +434,7 @@ def register(api, User, DB):
                 (environment,),
             ).fetchall()
             events = timeline(c, environment)
+            episodes, recent = incident_episodes(events)
             placements = c.execute(
                 "select * from placements where environment=%s and ends is null order by id",
                 (environment,),
@@ -419,6 +476,7 @@ def register(api, User, DB):
                 return {
                     "historical": True,
                     "captured": bool(saved),
+                    "incident_episode": episode_at(episodes, selected),
                     "events": events,
                     "placements": [],
                     "effects": [x for x in effects if x["incident_id"] == event_id],
@@ -448,6 +506,7 @@ def register(api, User, DB):
                     if x["system"] in (target["sender"], target["receiver"])
                 ]
                 included = {x["id"] for x in rows}
+                recent = [period for period in recent if period["instance"] in included]
                 events = [x for x in events if x["instance"] in included]
                 placements = [x for x in placements if x["instance"] in included]
                 effects = [x for x in effects if x["instance"] in included]
@@ -474,6 +533,7 @@ def register(api, User, DB):
                 for x in rows
             ],
             "events": events,
+            "recent_incidents": recent,
             "placements": placements,
             "effects": effects,
             "paths": paths,

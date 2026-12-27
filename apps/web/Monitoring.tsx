@@ -7,9 +7,49 @@ import { useEffect, useState } from "react";
 import { api } from "./main";
 import { IncidentForm } from "./IncidentForm";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
+type Episode = {
+  instance: string;
+  started_at: string;
+  start_event: number;
+  start_source: string;
+  recovered_at: string | null;
+  recovery_event: number | null;
+  recovery_source: string | null;
+  observed_seconds: number | null;
+};
+function EvidencePeriod({ item, env }: { item: Episode; env: string }) {
+  const format = (value: string) => new Date(value).toLocaleString("ru");
+  return (
+    <section aria-label="Интервал по наблюдениям">
+      <h3>{item.instance} · интервал по наблюдениям</h3>
+      <p>
+        <Link to={"?env=" + env + "&event=" + item.start_event}>
+          Начало · {format(item.started_at)}
+        </Link>
+        {" · "}
+        {item.start_source}
+      </p>
+      {item.recovered_at ? (
+        <p>
+          <Link to={"?env=" + env + "&event=" + item.recovery_event}>
+            Восстановление · {format(item.recovered_at)}
+          </Link>
+          {" · "}
+          {item.recovery_source}
+          {" · "}
+          {item.observed_seconds} с по наблюдениям
+        </p>
+      ) : (
+        <p>Восстановление ещё не зафиксировано в журнале.</p>
+      )}
+    </section>
+  );
+}
 type Health = {
   historical?: boolean;
   captured?: boolean;
+  incident_episode?: Episode | null;
+  recent_incidents?: Episode[];
   effects: Effect[];
   placements: Placement[];
   instances: {
@@ -126,6 +166,13 @@ export default function Monitoring() {
           · {new Date(incident.occurred).toLocaleString("ru")}
         </p>
       )}
+      {data?.incident_episode && (
+        <EvidencePeriod item={data.incident_episode} env={env} />
+      )}
+      {!data?.historical &&
+        data?.recent_incidents?.map((item) => (
+          <EvidencePeriod key={item.start_event} item={item} env={env} />
+        ))}
       {error && <Feedback kind="error" text={error} retry={reload} />}
       {!data && !error && (
         <Feedback kind="loading" text="Получаем состояние экземпляров…" />
