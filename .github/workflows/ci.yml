@@ -152,7 +152,7 @@ jobs:
               with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                   summary.write(f"### {name}\n\n```json\n{json.dumps(evidence, indent=2)}\n```\n")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: r12-measurements
@@ -193,8 +193,17 @@ jobs:
           "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$RUNNER_TEMP/core/restored.json"
           node scripts/r121-core.mjs "$TEST_BASE" CORE "$RUNNER_TEMP/core/after-restart"
           "${dc[@]}" exec -T db psql -U postgres -d restore_r121 -v ON_ERROR_STOP=1 -c "insert into events(actor,action,detail) values ('operator','restore_check','{}') returning id"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: r121-core
           path: ${{ runner.temp }}/core
+  clean-delivery:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
