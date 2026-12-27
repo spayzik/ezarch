@@ -135,6 +135,11 @@ def test_specific_flow_pair_and_budget_basis():
         and not empty["facts"]
     )
     assert ask("director", "Сравни функции CRM и ERP")["facts"] == []
+    assert (
+        ask("director", "Какие системы выполняют функцию «Новая функция»?")["facts"]
+        == []
+    )
+    assert ask("director", "Какие системы выполняют функцию «Формировать КП»?")["facts"]
     matched = ask("director", "Где дубли функций у CRM и CPQ?")
     assert any("CRM" in fact and "CPQ" in fact for fact, _ in matched["facts"])
     license_review = ask("finance", "Покажи ограничения по лицензиям CRM")
@@ -175,6 +180,13 @@ def test_hybrid_sources_resolve_with_callers_permissions():
         seed(c, include_routes=True)
     visible = ask("sales_reader", "Покажи интеграции системы CPQ")
     assert visible["tool"] == "system_flows" and visible["facts"]
+    assert (
+        ask("sales_reader", "Перечисли мне обмены системы CPQ")["facts"]
+        == visible["facts"]
+    )
+    assert (
+        ask("sales_reader", "Нужна система CPQ, не обмен")["tool"] == "search_catalog"
+    )
     for _, url in visible["facts"]:
         path = urlsplit(url)
         assert path.path.startswith("/integrations/")

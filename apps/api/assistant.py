@@ -437,6 +437,7 @@ def execute(
     kind="plan",
     system=None,
     comparison=None,
+    capability=None,
     include_routes=False,
 ):
     require(tool in tools(user))
@@ -729,6 +730,7 @@ def execute(
             kind=kind,
             system=system,
             comparison=comparison,
+            capability=capability,
         )
     elif tool == "service_impact":
         facts = [
@@ -849,10 +851,12 @@ def run(user, data):
             ):
                 return unknown(user, "Какую одну ревизию проверить?")
             revision = min(revisions)
-        if (
-            not terms
-            and re.search(r"систем|каталог|реестр", q, re.IGNORECASE)
-            and (quoted := re.search(r'[«"]([^»"]+)[»"]', q))
+        if not terms and (
+            quoted := re.search(
+                r'\b(?:систем[аыуеой]*|ИС|карточк[аиуе]|system)\s+[«"]([^»"]+)[»"]',
+                q,
+                re.IGNORECASE,
+            )
         ):
             terms = [quoted[1]]
         subjects = subjects_for(user, q)
@@ -1014,6 +1018,19 @@ def run(user, data):
     ):
         system = terms[0]
     comparison = None
+    capability = None
+    if (
+        automatic
+        and tool == "compare_capabilities"
+        and (
+            named := re.search(
+                r'\b(?:функци\w*|возможност\w*|capability)\s+[«"]([^»"]+)[»"]',
+                data["query"],
+                re.IGNORECASE,
+            )
+        )
+    ):
+        capability = named[1].strip()
     kind = "plan"
     if tool in financial_tools:
         years = set(re.findall(r"(?<![\w.-])20[0-9]{2}\b", data["query"]))
@@ -1096,6 +1113,7 @@ def run(user, data):
             system=system,
             kind=kind,
             comparison=comparison,
+            capability=capability,
         )
         answer["routing"] = (
             "fallback"

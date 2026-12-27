@@ -268,7 +268,7 @@ def resolve(
         not entity_kind
         and ("describe_flow" in subjects or has(r"\bпоток[ауе]\b|\bмаршрут[ауе]\b"))
         and has(r"\bшаг|поток|маршрут|flow")
-        and not has(r"не (?:поток|маршрут)")
+        and not has(r"\bне\s+(?:поток|маршрут)")
     ):
         return "describe_flow", arg
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):
@@ -280,7 +280,7 @@ def resolve(
         or entity_kind == "system"
     ):
         if has(r"интеграц|обмен|поток|interfac|flows") and not has(
-            r"не поток|не обмен|не интеграц|владел"
+            r"\bне\s+(?:поток|обмен|интеграц)|владел"
         ):
             return "system_flows", arg
         return "search_catalog", arg

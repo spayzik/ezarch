@@ -151,6 +151,7 @@ def financial_answer(
     kind="plan",
     system=None,
     comparison=None,
+    capability=None,
 ):
     if tool == "license_review":
         facts, gap, refs, details = license_facts(c, user, period, argument)
@@ -165,6 +166,10 @@ def financial_answer(
                 for x in d["overlaps"]
                 if (system is None or system in x["systems"])
                 and (not comparison or set(comparison).issubset(x["systems"]))
+                and (
+                    not capability
+                    or x["capability"].casefold() == capability.casefold()
+                )
             ]
             facts = [
                 [x["capability"] + " · " + ", ".join(x["systems"]), link]
