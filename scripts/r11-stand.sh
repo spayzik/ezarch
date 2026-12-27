@@ -18,8 +18,8 @@ case "$action" in
 esac
 release="${EZ_STAND_RELEASE:-r11}"
 case "$release" in
-  r11) demo_port=56611; enterprise_port=56612; pg_port=56521 ;;
-  r12) demo_port=56711; enterprise_port=56712; pg_port=56551 ;;
+  r11) demo_port=56611; enterprise_port=56612; pg_port=56521; readiness_tries=20 ;;
+  r12) demo_port=56711; enterprise_port=56712; pg_port=56551; readiness_tries=60 ;;
   *) usage ;;
 esac
 case "$mode" in
@@ -76,11 +76,11 @@ case "$action" in
     if [[ "$mode" == enterprise ]]; then
       # Validate the serving certificate and configured name with the operator's CA.
       curl --noproxy '*' --cacert "$R11_TLS_CA" --resolve "$R11_TLS_HOST:$EZ_PORT:127.0.0.1" \
-        --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 \
+        --fail --silent --show-error --max-time 5 --retry "$readiness_tries" --retry-all-errors --retry-delay 1 \
         "https://$R11_TLS_HOST:$EZ_PORT/api/v1/ready"
       printf '\n'
     else
-      curl --noproxy '*' --fail --silent --show-error "http://127.0.0.1:$EZ_PORT/api/v1/ready"
+      curl --noproxy '*' --fail --silent --show-error --max-time 5 --retry "$readiness_tries" --retry-all-errors --retry-delay 1 "http://127.0.0.1:$EZ_PORT/api/v1/ready"
       printf '\n'
     fi
     "${dc[@]}" ps

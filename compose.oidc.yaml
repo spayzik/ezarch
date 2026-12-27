@@ -24,6 +24,7 @@ services:
     command: alembic upgrade head
   api:
     <<: *runtime
+    stop_grace_period: 75s
     build: !reset null
     environment:
       <<: *db

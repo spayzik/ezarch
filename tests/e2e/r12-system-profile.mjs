@@ -79,9 +79,11 @@ try {
   });
   await opener.press("Enter");
   const dialog = editor.getByRole("dialog");
-  await dialog.getByLabel("Описание", { exact: true }).fill(description);
   await dialog
-    .getByLabel("Полное название", { exact: true })
+    .getByRole("textbox", { name: "Описание", exact: true })
+    .fill(description);
+  await dialog
+    .getByRole("textbox", { name: "Полное название", exact: true })
     .fill("Система управления ресурсами");
   await editor.keyboard.press("Escape");
   assert(
@@ -89,7 +91,9 @@ try {
   );
   await opener.click();
   assert.equal(
-    await dialog.getByLabel("Описание", { exact: true }).inputValue(),
+    await dialog
+      .getByRole("textbox", { name: "Описание", exact: true })
+      .inputValue(),
     description,
   );
 
@@ -118,16 +122,32 @@ try {
   await editor
     .getByRole("button", { name: "Назначить ответственных", exact: true })
     .click();
-  await dialog
-    .getByRole("searchbox", { name: "Поиск сотрудников по имени или команде" })
-    .fill("erp");
-  const owner = dialog.getByLabel("Бизнес-владелец", { exact: true });
-  const option = owner.locator("option").filter({ hasText: /· erp$/ });
-  await option.waitFor({ state: "attached" });
-  const ownerId = await option.getAttribute("value");
-  assert(ownerId);
+  const query = dialog.getByRole("searchbox", {
+    name: "Поиск сотрудников по имени или команде",
+  });
+  const owner = dialog.getByRole("combobox", {
+    name: "Бизнес-владелец",
+    exact: true,
+  });
+  const previous = await owner.inputValue();
+  const candidate = async (team) => {
+    await query.fill(team);
+    const option = owner.locator("option").filter({
+      hasText: new RegExp("· " + team + "$"),
+    });
+    await option.waitFor({ state: "attached" });
+    return {
+      id: await option.getAttribute("value"),
+      text: await option.textContent(),
+    };
+  };
+  let target = await candidate("erp");
+  if (target.id === previous) target = await candidate("bus");
+  const ownerId = target.id;
+  assert(ownerId && ownerId !== previous);
   await owner.selectOption(ownerId);
-  await editor.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
   await editor
     .getByRole("button", { name: "Назначить ответственных", exact: true })
     .click();
@@ -142,9 +162,9 @@ try {
   const ownerBlock = editor.locator("section").filter({
     has: editor.getByRole("heading", { name: "Ответственные сотрудники" }),
   });
-  await ownerBlock.getByText(/· erp$/).waitFor();
+  await ownerBlock.getByText(target.text, { exact: true }).waitFor();
   await editor.reload();
-  await ownerBlock.getByText(/· erp$/).waitFor();
+  await ownerBlock.getByText(target.text, { exact: true }).waitFor();
   for (const [width, height] of [
     [1440, 900],
     [834, 1112],

@@ -48,7 +48,10 @@ try {
   await page.getByText("Изменений · 2", { exact: true }).waitFor();
   await page.getByText(/Возможный дубль · тест/).waitFor();
   const checks = page.locator(".importSelection [name=selected]");
-  await checks.first().uncheck();
+  // R12 requires an explicit selection for a possible duplicate.
+  assert.equal(await checks.first().isChecked(), false);
+  assert.equal(await checks.last().isChecked(), false);
+  await checks.last().check();
   await click("Сохранить выбор");
   await page.getByText(/Выбор сохранён · 1/).waitFor();
   await page.reload();

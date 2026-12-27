@@ -35,10 +35,20 @@ async function setup(env) {
   await sheet().getByLabel("Порог свежести, с").fill("3600");
   await sheet().getByLabel("UID панели Grafana").fill("ezarch-local");
   await click("Сохранить привязку");
+  await sheet().waitFor({ state: "hidden" });
+  await page.locator(".instance").filter({ hasText: key }).waitFor();
+  await page.reload();
   await page.locator(".instance").filter({ hasText: key }).waitFor();
 }
 async function signal(up, at, env = "PROD") {
-  await click("Зафиксировать событие");
+  await page
+    .locator(".toolbar.instances")
+    .getByRole("button", {
+      name: "Зафиксировать событие",
+      exact: true,
+    })
+    .press("Enter");
+  await sheet().waitFor();
   await sheet().locator("[name=instance]").selectOption(key);
   await sheet()
     .locator("[name=occurred]")
@@ -82,7 +92,8 @@ try {
     .filter({ hasText: key })
     .getByText("Доступен", { exact: true })
     .waitFor();
-  await click("PROD");
+  await page.goto("monitoring?env=PROD");
+  await page.locator(".instance").filter({ hasText: key }).waitFor();
   await signal(1, when + 30000);
   await interval
     .getByText("R12-UI-1 · 30 с по наблюдениям", { exact: false })

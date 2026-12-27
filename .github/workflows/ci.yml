@@ -89,6 +89,7 @@ jobs:
       - run: node tests/e2e/r12-system-profile.mjs
       - run: node tests/e2e/r12-finance.mjs
       - run: node tests/e2e/r12-incident-period.mjs
+      - run: node tests/e2e/r12-journey-sources.mjs
       - name: Restore into a separate database
         shell: bash
         run: |

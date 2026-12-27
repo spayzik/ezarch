@@ -16,6 +16,7 @@
   accent-color: #155bc6;
 }
 .systemProfileRows {
+  display: block;
   margin-block: 0.5rem 1rem;
 }
 .systemProfileRows > div {
