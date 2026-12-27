@@ -166,3 +166,60 @@ def test_document_keywords_keep_system_scope():
         and "ERP" not in text
         and url.startswith("/documents/")
     )
+
+
+def test_hybrid_sources_resolve_with_callers_permissions():
+    from urllib.parse import parse_qs, urlsplit
+
+    with tx() as c:
+        seed(c, include_routes=True)
+    visible = ask("sales_reader", "Покажи интеграции системы CPQ")
+    assert visible["tool"] == "system_flows" and visible["facts"]
+    for _, url in visible["facts"]:
+        path = urlsplit(url)
+        assert path.path.startswith("/integrations/")
+        [flow] = parse_qs(path.query)["flow"]
+        route = client.get(
+            "/api/v1/graph/route",
+            params={"flow": flow},
+            headers={"X-Demo": "sales_reader"},
+        )
+        assert route.is_success
+        assert any(
+            row["external_id"] == flow
+            and path.path == "/integrations/" + row["interaction_id"]
+            for row in route.json()["flows"]
+        )
+    assert not ask("sales_reader", "Покажи интеграции системы ERP")["facts"]
+    origin = ask("analyst", "Покажи путь поля PriceDate из ERP")
+    assert origin["tool"] == "trace_field"
+    assert origin["facts"][0][1].startswith("/contracts?")
+    assert any(
+        "PriceDate" in fact and link.startswith("/integrations/INT-142?flow=F-A3")
+        for fact, link in origin["facts"]
+    )
+    assert ask("analyst", "Опиши шаг A4 в INT-142")["resolved_argument"] == "F-A4"
+    assert ask("analyst", "Опиши шаг A4 в INT-143")["outcome"] == "clarify"
+    assert (
+        ask("analyst", "Ревизия 1 или ревизия 2 для поля Currency?")["outcome"]
+        == "clarify"
+    )
+
+
+def test_plain_title_and_named_system_resolution():
+    with tx() as c:
+        seed(c, include_routes=True)
+    system = ask("analyst", "Покажи в реестре систему «Склад»")
+    assert system["facts"][0][1] == "/systems/WMS"
+    assert "Логистика" in system["facts"][0][0]
+    assert post(
+        "documents",
+        data={
+            "system_id": "ERP",
+            "title": "Пломба",
+            "source": "Тест",
+            "body": "Пломба для перевозки",
+        },
+    ).is_success
+    result = ask("analyst", "Нужны версии документа Пломба.")
+    assert len(result["facts"]) == 1 and result["facts"][0][1].startswith("/documents/")

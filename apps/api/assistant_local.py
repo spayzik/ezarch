@@ -107,19 +107,29 @@ def field_in_flow(c, user, terms, environment):
     """Disambiguate a field and step only when exactly one visible pair matches."""
     rows = c.execute(
         f"""select p.id from {visible(user, "fields")} p join {visible(user, "flows")} f on f.id=p.flow
-      where ((p.data->>'path'=%s and (f.id=%s or f.data->>'local_code'=%s))
-        or (p.data->>'path'=%s and (f.id=%s or f.data->>'local_code'=%s)))
+      where (((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver))
+        or ((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver)))
       and (%s::text is null or f.data->>'environment'=%s) limit 2""",
         (
             terms[0],
-            terms[1],
-            terms[1],
-            terms[1],
             terms[0],
+            terms[1],
+            terms[1],
+            terms[1],
             terms[0],
             environment,
             environment,
         ),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+def flow_in_exchange(c, user, terms, environment):
+    rows = c.execute(
+        f"""select id from {visible(user, "flows")}
+      where data->>'interaction_id'=any(%s) and (id=any(%s) or data->>'local_code'=any(%s))
+      and (%s::text is null or data->>'environment'=%s) limit 2""",
+        (terms, terms, terms, environment, environment),
     ).fetchall()
     return rows[0]["id"] if len(rows) == 1 else None
 
@@ -145,6 +155,14 @@ def resolve(
     arg = terms[0] if len(terms) == 1 else None
     if "search_documents" in subjects:
         keyword = marker(text)
+        if not keyword:
+            # A single title, possibly following a preposition or colon.
+            title = re.search(
+                r"\bдокумент\w*\s*:?\s+(?:(?:про|о|об)\s+)?([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
+                text,
+            )
+            if title:
+                keyword = title[1]
         if keyword:
             return "search_documents", keyword
         return None
@@ -187,8 +205,8 @@ def resolve(
         return "describe_flow", arg
     if entity_kind is None and not has(r"\bпол[еяю]\b|атрибут|реквизит|field"):
         exact = c.execute(
-            f"""select id from {visible(user, "systems")} where lower(id)=lower(%s) order by id limit 2""",
-            (arg,),
+            f"""select id from {visible(user, "systems")} where lower(id)=lower(%s) or lower(data->>'name')=lower(%s) order by id limit 2""",
+            (arg, arg),
         ).fetchall()
         if len(exact) == 1:
             arg = exact[0]["id"]
@@ -206,6 +224,8 @@ def resolve(
         or (not entity_kind and re.search(r"[a-z][A-Z]", arg))
     ):
         upstream, downstream = directions
+        if not downstream and has(r"трассиров|прослед|отслед|путь"):
+            return "trace_field", arg
         if upstream and downstream:
             return None
         if (

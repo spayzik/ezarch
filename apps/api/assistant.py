@@ -437,6 +437,7 @@ def execute(
     kind="plan",
     system=None,
     comparison=None,
+    include_routes=False,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -513,7 +514,10 @@ def execute(
         facts = [
             [
                 f"{f['environment']} · {f['local_code']} · {f['sender']} → {f['receiver']}",
-                "/map?" + urlencode({"flow": r["id"], "env": f["environment"]}),
+                "/integrations/"
+                + quote(f["interaction_id"], safe="")
+                + "?"
+                + urlencode({"flow": r["id"]}),
             ]
             for r in rows[:20]
             if (f := r["data"])
@@ -542,6 +546,7 @@ def execute(
                 incomplete |= not value
                 if not value or value != r["id"] or key != "name":
                     values.append(value or fallback)
+            values.append("Домен · " + (s.get("domain") or "не задан"))
             values.append("SLA: " + (s.get("sla") or "не задан"))
             facts.append([" · ".join(values), "/systems/" + quote(r["id"], safe="")])
         if len(facts) > 10:
@@ -640,6 +645,7 @@ def execute(
             ).fetchall()
         seen = set()
         truncated = len(hits) > 10
+        participants = {}
         for hit in hits[:10]:
             paths = walk(
                 c,
@@ -657,6 +663,8 @@ def execute(
                     continue
                 seen.add(key)
                 a, b = step["source"], step["target"]
+                for field in (a, b):
+                    participants.setdefault(field["flow_id"], set()).add(field["path"])
                 link = "/contracts?" + urlencode(
                     {"flow": b["flow_id"], "revision": rev}
                 )
@@ -666,6 +674,36 @@ def execute(
                         link,
                     ]
                 )
+        if include_routes and participants and not historical:
+            # Keep versioned contract evidence first, then link each visible
+            # participant once, even when many fields share the same route.
+            for row in c.execute(
+                f"""select id,data from {visible(user, "flows")}
+                    where id=any(%s) order by id limit 21""",
+                (list(participants),),
+            ):
+                flow = row["data"]
+                label = (
+                    f"{flow['local_code']} · {flow['sender']} → {flow['receiver']} · "
+                    + ", ".join(sorted(participants[row["id"]]))
+                )
+                facts.append(
+                    [
+                        label,
+                        "/integrations/"
+                        + quote(flow["interaction_id"], safe="")
+                        + "?"
+                        + urlencode({"flow": row["id"]}),
+                    ]
+                )
+                if revision is not None:
+                    facts.append(
+                        [
+                            f"Состав контракта · {label}",
+                            "/contracts?"
+                            + urlencode({"flow": row["id"], "revision": rev}),
+                        ]
+                    )
         if not hits:
             gap = "Нет доступного поля по этому имени в выбранном контексте."
         elif not facts:
@@ -793,8 +831,30 @@ def run(user, data):
     local = None
     fallback = False
     called_model = False
+    revision = data.get("revision")
     if automatic:
         assistant_local.authorize_question(q)
+        revisions = {
+            int(v)
+            for v in re.findall(
+                r"\b(?:ревизи\w*|revision)\s*#?\s*(\d+)\b", q, re.IGNORECASE
+            )
+        }
+        if revisions:
+            if (
+                len(revisions) != 1
+                or revision is not None
+                and revision not in revisions
+                or not 1 <= min(revisions) <= 2147483647
+            ):
+                return unknown(user, "Какую одну ревизию проверить?")
+            revision = min(revisions)
+        if (
+            not terms
+            and re.search(r"систем|каталог|реестр", q, re.IGNORECASE)
+            and (quoted := re.search(r'[«"]([^»"]+)[»"]', q))
+        ):
+            terms = [quoted[1]]
         subjects = subjects_for(user, q)
         if routing != "model":
             subjects = subjects_for(user, assistant_local.normalize(q))
@@ -823,6 +883,19 @@ def run(user, data):
         if field:
             terms = [field]
             entity_kind = "field"
+    if (
+        automatic
+        and routing != "model"
+        and not entity
+        and len(terms) == 2
+        and not revision
+        and subjects <= {"describe_flow"}
+    ):
+        with tx() as c:
+            flow = assistant_local.flow_in_exchange(c, user, terms, environment)
+        if flow:
+            terms = [flow]
+            entity_kind = "flow"
     problem = context_problem({**data, "environment": environment}, terms, subjects)
     if problem:
         return unknown(user, problem)
@@ -1018,7 +1091,8 @@ def run(user, data):
             q,
             period=period,
             environment=environment,
-            revision=data.get("revision"),
+            revision=revision,
+            include_routes=automatic,
             system=system,
             kind=kind,
             comparison=comparison,
