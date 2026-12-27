@@ -82,6 +82,9 @@ jobs:
       - run: node tests/e2e/feed-files.mjs
       - run: node tests/e2e/map-incident.mjs
       - run: node tests/e2e/r11-invoices.mjs
+      - run: node tests/e2e/r12-quality-import.mjs
+      - run: node tests/e2e/r12-system-profile.mjs
+      - run: node tests/e2e/r12-finance.mjs
       - name: Restore into a separate database
         shell: bash
         run: |

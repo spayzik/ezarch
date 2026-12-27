@@ -592,6 +592,21 @@
             "title": "Account",
             "type": "string"
           },
+          "adjustment": {
+            "anyOf": [
+              {
+                "enum": [
+                  "credit",
+                  "debit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustment"
+          },
           "amount": {
             "anyOf": [
               {
@@ -603,6 +618,30 @@
               }
             ],
             "title": "Amount"
+          },
+          "billing_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing End"
+          },
+          "billing_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Start"
           },
           "category": {
             "enum": [
@@ -630,6 +669,35 @@
             ],
             "title": "Contract"
           },
+          "contract_amounts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "maxProperties": 100,
+            "title": "Contract Amounts",
+            "type": "object"
+          },
+          "correction_of": {
+            "anyOf": [
+              {
+                "maxLength": 96,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Of"
+          },
           "currency": {
             "pattern": "^[A-Z]{3}$",
             "title": "Currency",
@@ -653,6 +721,20 @@
             "minimum": 2000.0,
             "title": "Period",
             "type": "integer"
+          },
+          "primary_document": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Document"
           },
           "rate": {
             "anyOf": [
@@ -1474,6 +1556,153 @@
         "title": "Position",
         "type": "object"
       },
+      "Profile": {
+        "additionalProperties": false,
+        "properties": {
+          "analyst_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyst Id"
+          },
+          "business_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Owner Id"
+          },
+          "business_processes": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Business Processes",
+            "type": "string"
+          },
+          "data_classification": {
+            "default": "",
+            "enum": [
+              "",
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ],
+            "title": "Data Classification",
+            "type": "string"
+          },
+          "department": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Department",
+            "type": "string"
+          },
+          "deputy_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deputy Id"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "full_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "hosting": {
+            "default": "",
+            "enum": [
+              "",
+              "on_premises",
+              "private_cloud",
+              "public_cloud",
+              "saas",
+              "hybrid"
+            ],
+            "title": "Hosting",
+            "type": "string"
+          },
+          "operation_status": {
+            "default": "",
+            "enum": [
+              "",
+              "planned",
+              "pilot",
+              "live",
+              "maintenance",
+              "retiring"
+            ],
+            "title": "Operation Status",
+            "type": "string"
+          },
+          "prod_environment": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Prod Environment",
+            "type": "string"
+          },
+          "rpo_minutes": {
+            "default": "",
+            "pattern": "^[0-9]{0,6}$",
+            "title": "Rpo Minutes",
+            "type": "string"
+          },
+          "rto_minutes": {
+            "default": "",
+            "pattern": "^[0-9]{0,6}$",
+            "title": "Rto Minutes",
+            "type": "string"
+          },
+          "technical_owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Owner Id"
+          },
+          "technologies": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Technologies",
+            "type": "string"
+          },
+          "test_environment": {
+            "default": "",
+            "maxLength": 150,
+            "title": "Test Environment",
+            "type": "string"
+          }
+        },
+        "title": "Profile",
+        "type": "object"
+      },
       "Realization": {
         "additionalProperties": false,
         "properties": {
@@ -1553,6 +1782,45 @@
             "minimum": 2000.0,
             "title": "Period",
             "type": "integer"
+          },
+          "replacement_reason": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacement Reason"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          },
+          "through_month": {
+            "anyOf": [
+              {
+                "maximum": 11.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Month"
           },
           "transition": {
             "anyOf": [
@@ -1958,7 +2226,8 @@
             "default": "north",
             "enum": [
               "north",
-              "publication"
+              "publication",
+              "enterprise"
             ],
             "title": "Dataset",
             "type": "string"
@@ -2508,6 +2777,35 @@
         ],
         "title": "Message",
         "type": "object"
+      },
+      "apps__api__principal_admin__Decision": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Action",
+            "type": "string"
+          },
+          "expected": {
+            "pattern": "^[0-9]{1,10}$",
+            "title": "Expected",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected",
+          "action",
+          "reason"
+        ],
+        "title": "Decision",
+        "type": "object"
       }
     }
   },
@@ -2654,6 +2952,119 @@
           }
         },
         "summary": "Field Names"
+      }
+    },
+    "/api/v1/access/principals": {
+      "get": {
+        "operationId": "list_principals_api_v1_access_principals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "List Principals"
+      }
+    },
+    "/api/v1/access/principals/{id}": {
+      "put": {
+        "operationId": "change_principal_api_v1_access_principals__id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apps__api__principal_admin__Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Change Principal"
       }
     },
     "/api/v1/access/version": {
@@ -3878,6 +4289,75 @@
           }
         },
         "summary": "Versions"
+      }
+    },
+    "/api/v1/contracts/compatibility": {
+      "get": {
+        "operationId": "compatibility_api_v1_contracts_compatibility_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "maxLength": 230,
+              "minLength": 1,
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "older",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Older",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "newer",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Newer",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Compatibility"
       }
     },
     "/api/v1/contracts/restore": {
@@ -7895,6 +8375,20 @@
               "title": "Kind",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7928,6 +8422,72 @@
           }
         },
         "summary": "Export"
+      }
+    },
+    "/api/v1/quality": {
+      "get": {
+        "operationId": "quality_api_v1_quality_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "metric",
+            "required": false,
+            "schema": {
+              "default": "owners",
+              "enum": [
+                "owners",
+                "contracts",
+                "origins",
+                "overdue",
+                "decisions"
+              ],
+              "title": "Metric",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 230,
+              "title": "After",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Quality"
       }
     },
     "/api/v1/ready": {
@@ -9089,6 +9649,130 @@
           }
         },
         "summary": "Modify"
+      }
+    },
+    "/api/v1/systems/{code}/owner-candidates": {
+      "get": {
+        "operationId": "owner_candidates_api_v1_systems__code__owner_candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Owner Candidates"
+      }
+    },
+    "/api/v1/systems/{code}/profile": {
+      "post": {
+        "operationId": "update_profile_api_v1_systems__code__profile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Update Profile"
       }
     },
     "/api/v1/templates": {
