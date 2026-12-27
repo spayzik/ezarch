@@ -1,4 +1,5 @@
 """Pack only local Playwright JPEGs, with no external styles or requests."""
+
 from pathlib import Path
 import base64
 import json
@@ -6,24 +7,39 @@ import sys
 
 before, after, out = map(Path, sys.argv[1:])
 names = {
-    'portfolio':'Портфель директора','landscape':'Системы и домены','map':'Карта F-A4',
-    'systems':'Карточка ERP','integrations':'Обмен Price','processes':'Процесс и SLA',
-    'quality':'Проверка данных','imports':'Импорт','costs':'Регистрация договора',
-    'licenses':'Лицензии','monitoring':'Мониторинг','assistant':'AI-архитектор',
-    'settings':'Настройки','new-system':'Новая система','new-flow':'Новый обмен',
-    'edit-system':'Редактор системы','mapping':'Сопоставление полей',
-    'new-process':'Новый процесс','review-license':'Пересмотр лицензии',
-    'invoice':'Сверка счетов','instance':'Экземпляр системы',
+    "portfolio": "Портфель директора",
+    "landscape": "Системы и домены",
+    "map": "Карта F-A4",
+    "systems": "Карточка ERP",
+    "integrations": "Обмен Price",
+    "processes": "Процесс и SLA",
+    "quality": "Проверка данных",
+    "imports": "Импорт",
+    "costs": "Регистрация договора",
+    "licenses": "Лицензии",
+    "monitoring": "Мониторинг",
+    "assistant": "AI-архитектор",
+    "settings": "Настройки",
+    "new-system": "Новая система",
+    "new-flow": "Новый обмен",
+    "edit-system": "Редактор системы",
+    "mapping": "Сопоставление полей",
+    "new-process": "Новый процесс",
+    "review-license": "Пересмотр лицензии",
+    "invoice": "Сверка счетов",
+    "instance": "Экземпляр системы",
 }
 rows = {}
-for version, folder in [('R12.2',after),('R12.1',before)]:
-    for row in json.loads((folder/'checks.json').read_text()):
-        if 'error' in row:
+for version, folder in [("R12.2", after), ("R12.1", before)]:
+    for row in json.loads((folder / "checks.json").read_text()):
+        if "error" in row:
             raise RuntimeError(row)
-        name,width = row['file'].removesuffix('.jpg').split('-')
-        data = (folder/row['file']).read_bytes()
-        assert name in names and data[:2] == b'\xff\xd8'
-        rows.setdefault(name,{}).setdefault(width,{})[version] = base64.b64encode(data).decode()
+        name, width = row["file"].removesuffix(".jpg").split("-")
+        data = (folder / row["file"]).read_bytes()
+        assert name in names and data[:2] == b"\xff\xd8"
+        rows.setdefault(name, {}).setdefault(width, {})[version] = base64.b64encode(
+            data
+        ).decode()
 assert set(rows) == set(names) and all(len(r) == 7 for r in rows.values())
 html = """<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
@@ -53,4 +69,9 @@ box.onclick=()=>box.close();el('full').onclick=()=>root.lastChild.lastChild.clic
 select.onchange=size.onchange=draw;for(let [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>{select.selectedIndex=(select.selectedIndex+d+select.length)%select.length;draw()};
 draw()
 </script></html>"""
-out.write_text(html.replace('NAMES',json.dumps(names,ensure_ascii=False)).replace('DATA',json.dumps(rows)),encoding='utf-8')
+out.write_text(
+    html.replace("NAMES", json.dumps(names, ensure_ascii=False)).replace(
+        "DATA", json.dumps(rows)
+    ),
+    encoding="utf-8",
+)

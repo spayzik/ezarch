@@ -10,9 +10,9 @@ const results = [];
 await mkdir(out, { recursive: true });
 try {
   for (const [role, path, action] of [
-    ["director","portfolio"],
-    ["architect","processes","Создать процесс"],
-    ["analyst","integrations/INT-142?flow=F-A4","Сопоставить поля"],
+    ["director", "portfolio"],
+    ["architect", "processes", "Создать процесс"],
+    ["analyst", "integrations/INT-142?flow=F-A4", "Сопоставить поля"],
     ["analyst", "quality?metric=contracts"],
     ["finance", "costs", "Зарегистрировать договор"],
     ["security", "settings"],
@@ -54,7 +54,9 @@ try {
         () => document.documentElement.scrollWidth > innerWidth + 1,
       );
       results.push({ path, violations, overflow });
-      await page.screenshot({ path: out + "/" + path.split("/")[0].split("?")[0] + ".png" });
+      await page.screenshot({
+        path: out + "/" + path.split("/")[0].split("?")[0] + ".png",
+      });
       if (action) {
         await page.keyboard.press("Tab");
         assert(

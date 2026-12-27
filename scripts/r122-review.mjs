@@ -10,14 +10,24 @@ await mkdir(out, { recursive: true });
 try {
   for (const [role, path, action, alias] of [
     ["director", "portfolio", "", "landscape"],
-    ["analyst","systems","Создать систему","new-system"],
-    ["analyst","integrations","Создать обмен","new-flow"],
-    ["analyst","systems/ERP?tab=profile","Изменить или скопировать карточку","edit-system"],
-    ["analyst","integrations/INT-142?flow=F-A4","Сопоставить поля","mapping"],
-    ["architect","processes","Создать процесс","new-process"],
-    ["finance","costs","Сверить условия","review-license"],
-    ["finance","costs","Сверить несколько счетов","invoice"],
-    ["ops","monitoring","Настроить экземпляр","instance"],
+    ["analyst", "systems", "Создать систему", "new-system"],
+    ["analyst", "integrations", "Создать обмен", "new-flow"],
+    [
+      "analyst",
+      "systems/ERP?tab=profile",
+      "Изменить или скопировать карточку",
+      "edit-system",
+    ],
+    [
+      "analyst",
+      "integrations/INT-142?flow=F-A4",
+      "Сопоставить поля",
+      "mapping",
+    ],
+    ["architect", "processes", "Создать процесс", "new-process"],
+    ["finance", "costs", "Сверить условия", "review-license"],
+    ["finance", "costs", "Сверить несколько счетов", "invoice"],
+    ["ops", "monitoring", "Настроить экземпляр", "instance"],
     ["finance", "costs", "", "licenses"],
     ["architect", "processes/1"],
     ["analyst", "quality?metric=contracts"],
@@ -31,7 +41,13 @@ try {
     ["analyst", "map?flow=F-A4"],
     ["analyst", "integrations/INT-142?flow=F-A4"],
   ]) {
-    if (process.env.R122_SCREENS && !process.env.R122_SCREENS.split(",").includes(alias || path.split(/[/?]/)[0])) continue;
+    if (
+      process.env.R122_SCREENS &&
+      !process.env.R122_SCREENS.split(",").includes(
+        alias || path.split(/[/?]/)[0],
+      )
+    )
+      continue;
     const page = await browser.newPage({
       baseURL: base,
       viewport: { width: 1440, height: 900 },
@@ -44,7 +60,10 @@ try {
       await page.locator("main").waitFor();
       if (path === "portfolio") await page.locator(".landscape").waitFor();
       if (action)
-        await page.getByRole("button", { name: action, exact: true }).first().click();
+        await page
+          .getByRole("button", { name: action, exact: true })
+          .first()
+          .click();
       if (alias === "landscape") {
         await page.locator(".landscape").waitFor();
         await page.locator(".landscape").scrollIntoViewIfNeeded();

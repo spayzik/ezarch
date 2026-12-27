@@ -5,11 +5,12 @@ const browser = await chromium.launch({
 });
 const base = process.env.TEST_BASE || "http://127.0.0.1:8766/";
 const open = async (role, path) => {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 1536, height: 960 },
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(12000);
-  await page.addInitScript((role) => (localStorage.role = role), role);
+  await context.addInitScript((role) => (localStorage.role = role), role);
   await page.goto(base + path);
   return page;
 };
@@ -32,14 +33,16 @@ try {
   await save();
   const audit = await open("auditor", "integrations/INT-142?flow=F-A4");
   await audit.getByText("purchasePrice", { exact: true }).waitFor();
-  const second=await audit.context().newPage();
-  await second.goto(base+"integrations/INT-142?flow=F-A4");
-  await second.getByText("purchasePrice",{exact:true}).waitFor();
+  const second = await audit.context().newPage();
+  await second.goto(base + "integrations/INT-142?flow=F-A4");
+  await second.getByText("purchasePrice", { exact: true }).waitFor();
   await hide.check();
   await save();
-  const revokedAt=Date.now();
-  const response=await audit.request.get(base+"api/v1/state",{headers:{"X-Demo":"auditor"}});
-  assert.equal(response.status(),200);
+  const revokedAt = Date.now();
+  const response = await audit.request.get(base + "api/v1/state", {
+    headers: { "X-Demo": "auditor" },
+  });
+  assert.equal(response.status(), 200);
   assert(!JSON.stringify(await response.json()).includes("purchasePrice"));
   await admin.screenshot({ path: "docs/access.png" });
   await audit
@@ -49,10 +52,15 @@ try {
   assert.ok(
     !(await audit.locator("body").innerText()).includes("purchasePrice"),
   );
-  await second.getByText("purchasePrice",{exact:true}).waitFor({state:"detached"});
-  await second.getByText("currencyCode",{exact:true}).waitFor();
+  await second
+    .getByText("purchasePrice", { exact: true })
+    .waitFor({ state: "detached" });
+  await second.getByText("currencyCode", { exact: true }).waitFor();
   assert(!(await second.locator("body").innerText()).includes("purchasePrice"));
-  console.log("Both tabs and state verified after grant update (ms)",Date.now()-revokedAt);
+  console.log(
+    "Both tabs and state verified after grant update (ms)",
+    Date.now() - revokedAt,
+  );
   await audit.screenshot({ path: "docs/auditor.png" });
   console.log("Отзыв прав в открытой вкладке подтверждён");
 } finally {

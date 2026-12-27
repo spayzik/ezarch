@@ -148,7 +148,7 @@ jobs:
               evidence = {k: source[k] for k in keys}
               if 'runs' in evidence:
                   evidence['runs'] = [
-                      {k: row[k] for k in ('users', 'pass', 'rps', 'errors', 'p50_ms', 'p95_ms', 'p99_ms', 'concurrent_http_peak')}
+                      {k: row[k] for k in ('users', 'pass', 'rps', 'errors', 'p50_ms', 'p95_ms', 'p99_ms', 'concurrent_http_peak', 'host_peaks')}
                       for row in evidence['runs']
                   ]
               print(f'::notice title={name}::{json.dumps(evidence, ensure_ascii=True)}')

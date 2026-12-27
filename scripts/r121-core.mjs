@@ -26,12 +26,16 @@ try {
   await page.locator(".inspector .primary").click();
   await page.getByText("Price", { exact: true }).first().click();
   await page.getByRole("heading", { name: "Price", exact: true }).waitFor();
-  await page.getByText("Проверить смену типа",{exact:true}).click();
+  await page.getByText("Проверить смену типа", { exact: true }).click();
   await page.locator("[name=target_type]").fill("String");
-  await page.getByText("Рассчитать влияние",{exact:true}).click();
-  await page.locator("dialog").getByText(/purchasePrice/).first().waitFor();
-  await page.screenshot({path:evidence+"/impact.png"});
-  record("16","Price to String affects purchasePrice");
+  await page.getByText("Рассчитать влияние", { exact: true }).click();
+  await page
+    .locator("dialog")
+    .getByText(/purchasePrice/)
+    .first()
+    .waitFor();
+  await page.screenshot({ path: evidence + "/impact.png" });
+  record("16", "Price to String affects purchasePrice");
   await page.keyboard.press("Escape");
   await page.getByText("На карте", { exact: true }).click();
   await page.waitForURL(/flow=F-A3/);

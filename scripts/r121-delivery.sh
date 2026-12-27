@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Clean build, synthetic load, normal termination, restore in a new DB.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error title=Delivery::Failed at script line $LINENO"' ERR
 out=${1:?evidence directory}
 mkdir -p "$out"
 umask 077
@@ -44,6 +45,8 @@ PY
   done
   ./scripts/r12-stand.sh demo up
 done
+# Keep the source of the comparison quiescent between snapshot and verification.
+"${dc[@]}" stop worker
 ./scripts/r12-stand.sh demo backup "$out/demo.dump"
 ./scripts/r12-stand.sh demo restore "$out/demo.dump" restore_r121
 "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$out/compare.json"
