@@ -4,7 +4,7 @@ from test_core import client, seed, tx
 def test_overview_excludes_hidden_endpoints():
     with tx() as c:
         seed(c)
-        c.execute("insert into finance_scopes(actor,domains) values ('director',array['Продажи'])")
+        c.execute("insert into finance_scopes(actor,domains,changed_by) values ('director',array['Продажи'],'finance')")
     path = "/api/v1/landscape"
     assert client.get(path, headers={"X-Demo": "reader"}).status_code == 403
     auth = {"X-Demo": "director"}

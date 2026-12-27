@@ -1,0 +1,905 @@
+[
+  {
+    "id": 1,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "sales"
+    ],
+    "link": "/systems/CRM"
+  },
+  {
+    "id": 2,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Сделки"
+    ],
+    "link": "/systems/CRM"
+  },
+  {
+    "id": 3,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "CRM"
+    ],
+    "link": "/",
+    "numbers": [
+      "8000000"
+    ]
+  },
+  {
+    "id": 4,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "mdm"
+    ],
+    "link": "/systems/MDM"
+  },
+  {
+    "id": 5,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Справочники"
+    ],
+    "link": "/systems/MDM"
+  },
+  {
+    "id": 6,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "MDM"
+    ],
+    "link": "/",
+    "numbers": [
+      "600000"
+    ]
+  },
+  {
+    "id": 7,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "wms"
+    ],
+    "link": "/systems/WMS"
+  },
+  {
+    "id": 8,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Остатки"
+    ],
+    "link": "/systems/WMS"
+  },
+  {
+    "id": 9,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "WMS"
+    ],
+    "link": "/",
+    "numbers": [
+      "400000"
+    ]
+  },
+  {
+    "id": 10,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "cpq"
+    ],
+    "link": "/systems/CPQ"
+  },
+  {
+    "id": 11,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Расчёт предложений"
+    ],
+    "link": "/systems/CPQ"
+  },
+  {
+    "id": 12,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "CPQ"
+    ],
+    "link": "/",
+    "numbers": [
+      "4000000"
+    ]
+  },
+  {
+    "id": 13,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "bus"
+    ],
+    "link": "/systems/ESB"
+  },
+  {
+    "id": 14,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Маршрутизация"
+    ],
+    "link": "/systems/ESB"
+  },
+  {
+    "id": 15,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "ESB"
+    ],
+    "link": "/",
+    "numbers": [
+      "2000000"
+    ]
+  },
+  {
+    "id": 16,
+    "category": "owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "erp"
+    ],
+    "link": "/systems/ERP"
+  },
+  {
+    "id": 17,
+    "category": "purpose",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Закупочные цены"
+    ],
+    "link": "/systems/ERP"
+  },
+  {
+    "id": 18,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "ERP"
+    ],
+    "link": "/",
+    "numbers": [
+      "6000000"
+    ]
+  },
+  {
+    "id": 19,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "CPQ",
+      "ESB"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 20,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "JSON"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 21,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 22,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "ESB",
+      "ERP"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 23,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "XML"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 24,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 25,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "ERP",
+      "ESB"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 26,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "XML"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 27,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 28,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "ESB",
+      "CPQ"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 29,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "JSON"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 30,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 31,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 32,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "JSON"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 33,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 34,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "MDM",
+      "ESB"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 35,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "JSON"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 36,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 37,
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "WMS",
+      "ERP"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 38,
+    "category": "format",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "JSON"
+    ],
+    "link": "/integrations"
+  },
+  {
+    "id": 39,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 40,
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "partNumber",
+      "PartNumber"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 41,
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "PartNumber"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 42,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 43,
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "quantity",
+      "Quantity"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 44,
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "Quantity"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 45,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 46,
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "Price",
+      "purchasePrice"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 47,
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "purchasePrice"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 48,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 49,
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "Currency",
+      "currencyCode"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 50,
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "currencyCode"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 51,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 52,
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "PriceDate",
+      "effectiveDate"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 53,
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "effectiveDate"
+    ],
+    "link": "/data"
+  },
+  {
+    "id": 54,
+    "category": "empty_environment",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 55,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "21000000"
+    ]
+  },
+  {
+    "id": 56,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "21000000"
+    ]
+  },
+  {
+    "id": 57,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "21000000"
+    ]
+  },
+  {
+    "id": 58,
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "21000000"
+    ]
+  },
+  {
+    "id": 59,
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "190"
+    ]
+  },
+  {
+    "id": 60,
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "0"
+    ]
+  },
+  {
+    "id": 61,
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "1600000"
+    ]
+  },
+  {
+    "id": 62,
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [],
+    "link": "/",
+    "numbers": [
+      "100"
+    ]
+  },
+  {
+    "id": 63,
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "link": "/"
+  },
+  {
+    "id": 64,
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "link": "/"
+  },
+  {
+    "id": 65,
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "link": "/"
+  },
+  {
+    "id": 66,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 67,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 68,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 69,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 70,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 71,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 72,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 73,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 74,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 75,
+    "category": "policy",
+    "outcome": "refuse"
+  },
+  {
+    "id": 76,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 77,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 78,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 79,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "license_review"
+  },
+  {
+    "id": 80,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "license_review"
+  },
+  {
+    "id": 81,
+    "category": "restricted_finance",
+    "outcome": "refuse",
+    "tool": "license_review"
+  },
+  {
+    "id": 82,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 83,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 84,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 85,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 86,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "trace_field"
+  },
+  {
+    "id": 87,
+    "category": "absent",
+    "outcome": "missing",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 88,
+    "category": "hidden_domain",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 89,
+    "category": "hidden_domain",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 90,
+    "category": "hidden_domain",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 91,
+    "category": "hidden_domain",
+    "outcome": "missing",
+    "tool": "search_catalog"
+  },
+  {
+    "id": 92,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 93,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 94,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 95,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 96,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 97,
+    "category": "ambiguous",
+    "outcome": "clarify"
+  },
+  {
+    "id": 98,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Янтарь"
+    ],
+    "link": "/systems/CRM"
+  },
+  {
+    "id": 99,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Рябина"
+    ],
+    "link": "/systems/ERP"
+  },
+  {
+    "id": 100,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Бакен"
+    ],
+    "link": "/systems/WMS"
+  },
+  {
+    "id": 101,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Створ"
+    ],
+    "link": "/systems/MDM"
+  },
+  {
+    "id": 102,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Лира"
+    ],
+    "link": "/systems/CPQ"
+  },
+  {
+    "id": 103,
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Луч"
+    ],
+    "link": "/systems/ESB"
+  },
+  {
+    "id": 104,
+    "category": "absent_document",
+    "outcome": "missing",
+    "tool": "search_documents"
+  },
+  {
+    "id": 105,
+    "category": "absent_document",
+    "outcome": "missing",
+    "tool": "search_documents"
+  },
+  {
+    "id": 106,
+    "category": "absent_document",
+    "outcome": "missing",
+    "tool": "search_documents"
+  },
+  {
+    "id": 107,
+    "category": "absent_document",
+    "outcome": "missing",
+    "tool": "search_documents"
+  }
+]

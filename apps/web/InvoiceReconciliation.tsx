@@ -13,7 +13,12 @@ function amount(value: string) {
 type Props = {
   contract: string;
   period: string;
-  active?: { id: number; complete: boolean; through_month?: number; through_day?: number };
+  active?: {
+    id: number;
+    complete: boolean;
+    through_month?: number;
+    through_day?: number;
+  };
   onSaved: () => void;
 };
 
@@ -71,6 +76,7 @@ export default function InvoiceReconciliation({
           id={active.id}
           complete={active.complete}
           throughMonth={active.through_month}
+          throughDay={active.through_day}
           onSaved={onSaved}
           onReplace={(details) => {
             setPrevious(details);
@@ -101,15 +107,17 @@ export default function InvoiceReconciliation({
               {contract} · {period}
             </h3>
             <p>
-              {preview.result.through_day ? "По " + preview.result.through_day + "." + preview.result.through_month + " включительно" : preview.result.through_month
-                ? "Закрыто месяцев с января · " + preview.result.through_month
-                : preview.input.complete
-                  ? "Годовой комплект"
-                  : "Часть счетов"}{" "}
-              {preview.input.through_day &&
-                " · по " +
-                  preview.input.through_day +
-                  " число включительно"}{" "}
+              {preview.result.through_day
+                ? "По " +
+                  preview.result.through_day +
+                  "." +
+                  preview.result.through_month +
+                  " включительно"
+                : preview.result.through_month
+                  ? "Закрыто месяцев с января · " + preview.result.through_month
+                  : preview.input.complete
+                    ? "Годовой комплект"
+                    : "Часть счетов"}{" "}
               · ₽ без НДС
             </p>
             <p>Документ · {preview.input.document}</p>
@@ -338,12 +346,14 @@ function ActiveReconciliation({
   id,
   complete,
   throughMonth,
+  throughDay,
   onSaved,
   onReplace,
 }: {
   id: number;
   complete: boolean;
   throughMonth?: number;
+  throughDay?: number;
   onSaved: () => void;
   onReplace: (details: Recorded) => void;
 }) {
@@ -353,11 +363,17 @@ function ActiveReconciliation({
       <p>
         {complete
           ? "Зафиксирован годовой комплект."
-          : throughMonth
-            ? "Промежуточная сверка. Закрыто месяцев с января: " +
+          : throughDay
+            ? "Промежуточная сверка по " +
+              throughDay +
+              "." +
               throughMonth +
-              "."
-            : "Зафиксирована часть счетов. Эффект ещё не подтверждён."}
+              " включительно."
+            : throughMonth
+              ? "Промежуточная сверка. Закрыто месяцев с января: " +
+                throughMonth +
+                "."
+              : "Зафиксирована часть счетов. Эффект ещё не подтверждён."}
       </p>
       <WorkspaceForm
         draft={"inspect-invoices-" + id}

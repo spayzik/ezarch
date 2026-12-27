@@ -7,8 +7,8 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, event, field_roles, require, who
-from .initiatives import allowed_domains
 from .identity import lock_current_role
+from .initiatives import allowed_domains
 
 READERS = ("architect", "analyst", "ops", "director")
 Text = Annotated[str, Field(min_length=1, max_length=180)]

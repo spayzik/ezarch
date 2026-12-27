@@ -242,7 +242,7 @@ def operations(c, tool, q, env):
         if tool == "system_health":
             signal = c.execute(
                 """select i.id,i.occurred,e.up,e.source,now() as at_time from incident i
-            join incident_evidence e on i.id=e.event_id where i.instance=%s and i.environment=%s
+            join incident_evidence e on i.id=e.event_id where i.instance=%s and i.environment=%s and e.up is not null
             order by i.occurred desc,i.id desc limit 1""",
                 (row["id"], env),
             ).fetchone()

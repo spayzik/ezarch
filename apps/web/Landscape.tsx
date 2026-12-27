@@ -32,6 +32,7 @@ type View = {
 const labels = {
   systems: "Системы",
   critical: "Высокая критичность",
+  missing: "Критичность не задана",
   flows: "Потоки",
   owners: "Без владельца",
   contracts: "Без состава полей",
@@ -41,7 +42,8 @@ type Selection = keyof typeof labels;
 
 export default function Landscape({ domain }: { domain: string }) {
   const [department, filter] = useState("");
-  const [selection, choose] = useState<Selection>("critical");
+  const [selection, choose] = useState<Selection>("systems");
+  const [picked, pick] = useState("");
   const [state, set] = useState<View>();
   const [error, warn] = useState("");
   const [retry, refresh] = useState(0);
@@ -75,6 +77,7 @@ export default function Landscape({ domain }: { domain: string }) {
   const groups = {
     systems: state.systems,
     critical: state.systems.filter((s) => s.criticality === "high"),
+    missing: state.systems.filter((s) => !s.criticality),
     owners: state.systems.filter((s) => !s.owner),
     outages: state.systems.filter((s) => failed.has(s.id)),
     flows: state.flows,
@@ -83,7 +86,9 @@ export default function Landscape({ domain }: { domain: string }) {
   const domains = new Map<string, number>();
   for (const system of state.systems)
     domains.set(system.domain, (domains.get(system.domain) ?? 0) + 1);
-  const selected = groups[selection];
+  const selected = picked
+    ? state.systems.filter((s) => s.domain === picked)
+    : groups[selection];
   return (
     <section className="landscape" aria-label="ИТ-ландшафт">
       <div className="landscapeHead">
@@ -100,6 +105,7 @@ export default function Landscape({ domain }: { domain: string }) {
           <select
             value={department}
             onChange={(e) => {
+              pick("");
               filter(e.target.value);
               more(8);
             }}
@@ -117,8 +123,9 @@ export default function Landscape({ domain }: { domain: string }) {
             <button
               type="button"
               key={key}
-              aria-pressed={selection === key}
+              aria-pressed={!picked && selection === key}
               onClick={() => {
+                pick("");
                 choose(key as Selection);
                 more(8);
               }}
@@ -129,7 +136,7 @@ export default function Landscape({ domain }: { domain: string }) {
           ))}
         </div>
         <div className="landscapeList">
-          <h3>{labels[selection]}</h3>
+          <h3>{picked || labels[selection]}</h3>
           {selection === "outages" && (
             <p>
               Только свежие наблюдения отказа. Отсутствие записей не
@@ -177,7 +184,16 @@ export default function Landscape({ domain }: { domain: string }) {
         {[...domains]
           .sort((a, b) => b[1] - a[1])
           .map(([name, count]) => (
-            <Link key={name} to={"/systems?domain=" + encodeURIComponent(name)}>
+            <button
+              type="button"
+              key={name}
+              aria-pressed={picked === name}
+              onClick={() => {
+                pick(picked === name ? "" : name);
+                choose("systems");
+                more(8);
+              }}
+            >
               <span>{name}</span>
               <progress
                 aria-label={name}
@@ -185,7 +201,7 @@ export default function Landscape({ domain }: { domain: string }) {
                 value={count}
               />
               <b>{count}</b>
-            </Link>
+            </button>
           ))}
       </div>
     </section>

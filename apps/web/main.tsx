@@ -1345,7 +1345,7 @@ function App() {
           <kbd>Ctrl K</kbd>
         </label>
         {groupLinks("Обзор", ["portfolio", "costs"])}
-        {groupLinks("Архитектура", ["map", "systems", "integrations", "data"])}
+        {groupLinks("Архитектура", ["map", "systems", "integrations", "data", "processes"])}
         {groupLinks("Управление", [
           "monitoring",
           "review",
