@@ -1,4 +1,4 @@
-import {RegistryFields} from "./RegistryFields";
+import { RegistryFields } from "./RegistryFields";
 import MappingEditor from "./MappingEditor";
 import Processes from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
@@ -765,7 +765,7 @@ function App() {
   );
   const entries = (type: string, labels: Row) => (
     <Sheet
-      wide={type==="flows"}
+      wide={type === "flows"}
       className="create"
       primary
       title={type === "systems" ? "Создать систему" : "Создать обмен"}
@@ -781,7 +781,12 @@ function App() {
           go("/changes/" + (r.id || ""));
         }}
       >
-        <RegistryFields kind={type} systems={systems} domain={s.org.domain} labels={labels} />
+        <RegistryFields
+          kind={type}
+          systems={systems}
+          domain={s.org.domain}
+          labels={labels}
+        />
         <button className="primary">Сохранить проект</button>
       </WorkspaceForm>
     </Sheet>
@@ -1144,6 +1149,24 @@ function App() {
             {detail?.flow
               ? info(detail.flow)
               : flows.filter((f) => f.external_id === field.flow_id).map(info)}
+            {selected === field.flow_id &&
+              /^[1-9]\d*$/.test(scopeQuery.get("revision") || "") && (
+                <p>
+                  Открыта текущая карточка поля.{" "}
+                  <Link
+                    to={
+                      "/contracts?" +
+                      new URLSearchParams({
+                        flow: field.flow_id,
+                        revision: scopeQuery.get("revision")!,
+                      })
+                    }
+                  >
+                    Контракт на момент ответа · ревизия{" "}
+                    {scopeQuery.get("revision")}
+                  </Link>
+                </p>
+              )}
             <Link to={"/map?flow=" + field.flow_id}>
               На карте <ArrowUpRight aria-hidden="true" />
             </Link>
@@ -1318,7 +1341,13 @@ function App() {
           <kbd>Ctrl K</kbd>
         </label>
         {groupLinks("Обзор", ["portfolio", "costs"])}
-        {groupLinks("Архитектура", ["map", "systems", "integrations", "data", "processes"])}
+        {groupLinks("Архитектура", [
+          "map",
+          "systems",
+          "integrations",
+          "data",
+          "processes",
+        ])}
         {groupLinks("Управление", [
           "monitoring",
           "review",

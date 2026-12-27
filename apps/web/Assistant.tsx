@@ -241,6 +241,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               clearReply();
               try {
                 const j = await api("assistant", {
+                  include_objects: true,
                   ...body,
                   ...(embedded &&
                   context &&
@@ -501,9 +502,13 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 {fact} <br />
                 {url.startsWith("/contracts?")
                   ? "Показать путь"
-                  : answer.period
-                    ? "Открыть затраты"
-                    : "Открыть источник"}{" "}
+                  : url.startsWith("/data/")
+                    ? "Открыть поле"
+                    : url.startsWith("/systems/")
+                      ? "Открыть систему"
+                      : answer.period
+                        ? "Открыть затраты"
+                        : "Открыть источник"}{" "}
                 <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}

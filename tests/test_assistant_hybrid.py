@@ -235,3 +235,38 @@ def test_plain_title_and_named_system_resolution():
     ).is_success
     result = ask("analyst", "Нужны версии документа Пломба.")
     assert len(result["facts"]) == 1 and result["facts"][0][1].startswith("/documents/")
+
+
+def test_object_links_supplement_contract_and_document():
+    from urllib.parse import urlsplit
+
+    with tx() as c:
+        seed(c)
+    question = "Откуда приходит purchasePrice?"
+    original = ask("analyst", question)
+    assert not any(url.startswith("/data/") for _, url in original["facts"])
+    answer = ask("analyst", question, include_objects=True)
+    assert answer["facts"][0] == original["facts"][0]
+    links = [u for _, u in answer["facts"] if u.startswith("/data/")]
+    assert any("/data/FLD-41?" in link for link in links)
+    for link in links:
+        field = urlsplit(link).path.split("/")[-1]
+        resp = client.get("/api/v1/fields/" + field, headers={"X-Demo": "analyst"})
+        assert resp.is_success and resp.json()["field"]["external_id"] == field
+    assert post(
+        "documents",
+        "analyst",
+        {
+            "system_id": "CRM",
+            "title": "Каталог Сапфир",
+            "body": "Сапфир",
+            "source": "DEMO-42",
+        },
+    ).is_success
+    docs = ask("analyst", "Сапфир", tool="search_documents", include_objects=True)
+    assert docs["facts"][0][1].startswith("/documents/")
+    assert any(
+        url == "/systems/CRM" and "Сапфир" in title for title, url in docs["facts"]
+    )
+    restricted = ask("reader", question, include_objects=True)
+    assert not restricted["facts"]

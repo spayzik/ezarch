@@ -2271,6 +2271,11 @@
             ],
             "title": "Environment"
           },
+          "include_objects": {
+            "default": false,
+            "title": "Include Objects",
+            "type": "boolean"
+          },
           "period": {
             "default": 2026,
             "maximum": 2100.0,

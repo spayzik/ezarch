@@ -13,7 +13,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import httpx
 from fastapi.testclient import TestClient
@@ -32,6 +32,7 @@ HASH = "a06a350bfc9a9ef60dc2d4a6a31651131af6b676afdc10f187119568a5e3ccd0"
 
 class Stand(TestClient):
     model_only = False
+    include_objects = False
     routing = None
 
     def get(self, url, **kwargs):
@@ -46,12 +47,64 @@ class Stand(TestClient):
         return response
 
     def post(self, url, **kwargs):
+        if url == "assistant" and self.include_objects:
+            kwargs["json"] = {**kwargs["json"], "include_objects": True}
         if url == "assistant" and self.model_only:
             kwargs["json"] = {**kwargs["json"], "routing": "model"}
         response = super().post(url, **kwargs)
         if url == "assistant" and response.is_success and not work():
             raise RuntimeError("No job claimed")
         return response
+
+
+def verified_source(client, role, url, legacy_check):
+    """The frozen checker handles all previous routes. A field must also
+    exist in the visible published contract and resolve as the same object."""
+    parsed = urlsplit(url)
+    if not parsed.path.startswith("/data/"):
+        return legacy_check(client, role, url)
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        return False
+    field = unquote(parsed.path[6:])
+    params = parse_qs(parsed.query)
+    if (
+        not field
+        or "/" in field
+        or set(params) != {"flow", "revision"}
+        or any(len(v) != 1 for v in params.values())
+        or not params["revision"][0].isdigit()
+    ):
+        return False
+    flow = params["flow"][0]
+    revision = int(params["revision"][0])
+    headers = {"X-Demo": role}
+    response = client.get("fields/" + quote(field, safe=""), headers=headers)
+    if not response.is_success:
+        return False
+    data = response.json()
+    if (
+        data["field"]["external_id"] != field
+        or data["flow"]["external_id"] != flow
+        or data["field"]["flow_id"] != flow
+        or data["field"]["master_id"] != data["master"]["external_id"]
+    ):
+        return False
+    versions = client.get(
+        "contracts", params={"flow": flow, "revision": revision}, headers=headers
+    )
+    if not versions.is_success or not versions.json():
+        return False
+    contract = versions.json()[0]
+    return (
+        contract["flow"] == flow
+        and contract["revision"] <= revision
+        and any(
+            f["external_id"] == field
+            and f["path"] == data["field"]["path"]
+            and f["type"] == data["field"]["type"]
+            for f in contract["fields"]
+        )
+    )
 
 
 def model_observer(calls, live):
@@ -127,6 +180,11 @@ def main():
     parser.add_argument("--set", type=Path, default=R12)
     parser.add_argument("--manifest-sha", default=HASH)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument(
+        "--object-links",
+        action="store_true",
+        help="Request the same additional entity links as the web client",
+    )
     parser.add_argument("--model-only", action="store_true")
     parser.add_argument("--runs", type=int, choices=[1, 3], default=1)
     parser.add_argument("--out", type=Path, required=True)
@@ -165,6 +223,10 @@ def main():
     core.engine = create_engine(base.engine.url, connect_args={"options": "-c jit=off"})
     questions, oracle, docs, digests = suite_data(args)
     prior = evaluator.legacy()
+
+    def check_link(client, role, url):
+        return verified_source(client, role, url, prior.check_citation)
+
     state = evaluator.freeze_code()
     runs = []
     report = {
@@ -177,6 +239,7 @@ def main():
         "format": os.getenv("LLM_FORMAT"),
         "code": state,
         "runner": digest(Path(__file__)),
+        "include_objects": args.object_links,
         "runs": runs,
     }
     with tx() as c:
@@ -191,6 +254,7 @@ def main():
         patch.object(httpx, "post", model_observer(calls, args.live)),
     ):
         client.model_only = args.model_only
+        client.include_objects = args.object_links
         for doc in docs:
             client.post(
                 "documents", headers={"X-Demo": "analyst"}, json=doc
@@ -202,7 +266,11 @@ def main():
                 client.routing = None
                 if oracle:
                     row = evaluator.run_case(
-                        client, calls, q, oracle[n - 1], prior.check_citation
+                        client,
+                        calls,
+                        q,
+                        oracle[n - 1],
+                        check_link if args.object_links else prior.check_citation,
                     )
                 else:
                     row = base.run_case(client, calls, q, n, args.suite)

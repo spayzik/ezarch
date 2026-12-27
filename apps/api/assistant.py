@@ -439,6 +439,7 @@ def execute(
     comparison=None,
     capability=None,
     include_routes=False,
+    include_objects=False,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -582,11 +583,26 @@ def execute(
             if len(v) > 1
         ]
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
-        if len(facts) > 1:
+        if len(matches) > 1:
             gap = (
                 "Показаны доступные совпадения. При расхождениях сравните даты, ревизии и источник каждой версии с владельцем. "
                 + gap
             )
+        if include_objects and matches:
+            titles = {}
+            for doc in matches:
+                titles.setdefault(doc["system_id"], set()).add(doc["title"])
+            for obj in c.execute(
+                f"select id,data from {visible(user, 'systems')} where id=any(%s) order by id",
+                (list(titles),),
+            ):
+                documents_in_card = " · ".join(sorted(titles[obj["id"]]))
+                facts.append(
+                    [
+                        f"Материалы системы {obj['data']['name']} · {documents_in_card}",
+                        "/systems/" + quote(obj["id"], safe=""),
+                    ]
+                )
     elif tool == "describe_flow":
         rows = c.execute(
             f"select data from {visible(user, 'flows')} where (data->>'local_code'=%s or id=%s) and (%s::text is null or data->>'environment'=%s) order by id limit 11",
@@ -647,6 +663,7 @@ def execute(
         seen = set()
         truncated = len(hits) > 10
         participants = {}
+        objects = {}
         for hit in hits[:10]:
             paths = walk(
                 c,
@@ -673,6 +690,28 @@ def execute(
                     [
                         f"{a['flow_id']} · {a['path']} → {b['flow_id']} · {b['path']} · {step['rule']['rule']} · v{b['contract_version']} · мастер {a['master_id']} · {a['type']} → {b['type']} · шаг {len(path['steps'])}",
                         link,
+                    ]
+                )
+                if include_objects and not historical:
+                    objects.setdefault(b["external_id"], (a, b))
+        if objects:
+            # The current field is a second destination. Keep the historical
+            # contract first and recheck all three visible resources.
+            for obj in c.execute(
+                f"""select p.id from {visible(user, "fields")} p
+                join {visible(user, "flows")} f on f.id=p.flow
+                join {visible(user, "systems")} s on s.id=p.master
+                where p.id=any(%s) order by p.id limit 20""",
+                (list(objects),),
+            ):
+                origin, target = objects[obj["id"]]
+                facts.append(
+                    [
+                        f"Поле получателя · {origin['path']} → {target['path']} · {target['flow_id']} · {target['type']}",
+                        "/data/"
+                        + quote(obj["id"], safe="")
+                        + "?"
+                        + urlencode({"flow": target["flow_id"], "revision": rev}),
                     ]
                 )
         if include_routes and participants and not historical:
@@ -1110,6 +1149,7 @@ def run(user, data):
             environment=environment,
             revision=revision,
             include_routes=automatic,
+            include_objects=data.get("include_objects", False),
             system=system,
             kind=kind,
             comparison=comparison,

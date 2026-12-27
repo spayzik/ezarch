@@ -2829,6 +2829,11 @@ export interface components {
             /** Environment */
             environment?: ("PROD" | "TEST" | "DEV") | null;
             /**
+             * Include Objects
+             * @default false
+             */
+            include_objects: boolean;
+            /**
              * Period
              * @default 2026
              */

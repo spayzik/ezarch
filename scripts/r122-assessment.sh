@@ -26,6 +26,7 @@ for suite in direct original held r11 independent blind sealed; do
     rounds=3
     args=(--suite independent --set docs/r122/sealed --manifest-sha ca60c1564ec5a9280234c187ce36e49a1126e9c9a4aa8a3b72b3b90cca148a86)
   fi
+  if [[ $suite == independent || $suite == blind || $suite == sealed || $suite == r11 ]]; then args+=(--object-links); fi
   python -m scripts.r122_ai_diagnostic "${args[@]}" --runs "$rounds" --out "$out/$suite.json" 2>"$out/../$suite.stderr" || status=$?
   if (( status != 0 )); then failed=1; fi
   if ! test -s "$out/$suite.json"; then
