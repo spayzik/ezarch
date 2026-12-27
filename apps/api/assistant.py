@@ -250,7 +250,19 @@ class ClarifySelection(ValueError):
 
 def select_local_intent(url, model, text, allowed, argument):
     """llama.cpp grammar mode: select only an index, never generate an identifier."""
-    choices = "\n".join(f"{i} {tool}" for i, tool in enumerate(allowed, 1))
+    labels = {
+        "trace_field": "происхождение поля",
+        "impact_analysis": "влияние изменения",
+        "search_catalog": "карточка и владелец системы",
+        "service_impact": "зависимости сервиса",
+        "describe_flow": "шаг интеграции",
+        "incident_timeline": "инцидент",
+        "license_review": "лицензии и экономия",
+        "calculate_tco": "затраты",
+        "compare_capabilities": "дубли функций",
+        "review_links": "сверка связей",
+    }
+    choices = ". ".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
     response = httpx.post(
         url.rstrip("/") + "/chat/completions",
         json={
@@ -258,7 +270,7 @@ def select_local_intent(url, model, text, allowed, argument):
             "messages": [
                 {
                     "role": "system",
-                    "content": "Выбери номер действия. 0 — уточнить.\n" + choices,
+                    "content": "Определи тип вопроса. " + choices + ". 0 — другое.",
                 },
                 {"role": "user", "content": text},
             ],
@@ -316,6 +328,15 @@ def choose(user, text):
         and 0 < len(allowed) <= 9
         and "search_documents" not in allowed
     ):
+        # For a field, distinguish origin from impact. Never execute a
+        # direction conflicting with an explicit request.
+        if set(allowed) <= {"trace_field", "impact_analysis"} and user in technical:
+            result = select_local_intent(
+                url, model, text, ["trace_field", "impact_analysis"], values[0]
+            )
+            if result[0] not in allowed:
+                raise ClarifySelection
+            return result
         return select_local_intent(url, model, text, allowed, values[0])
 
     choice = {
