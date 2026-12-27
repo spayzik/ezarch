@@ -52,6 +52,9 @@ try {
     await shot(name + "-mobile");
     await page.setViewportSize({ width: 1280, height: 800 });
   }
+  await page.route("**/auth/methods", (r) =>
+    r.fulfill({ json: { mode: "enterprise", bootstrap: false } }),
+  );
   for (const [status, title] of [
     [401, "Вход в EzArch"],
     [403, "Нет доступа"],

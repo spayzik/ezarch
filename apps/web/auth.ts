@@ -11,7 +11,7 @@ export const headers: Record<string, string> = session.demo
   : { "X-CSRF": session.csrf };
 export async function logout() {
   const result = await fetch("/auth/logout", { method: "POST", headers });
-  if (result.ok || result.status === 401) location.replace("/");
+  if (result.ok || result.status === 401) location.replace("/login");
   else throw new Error("Не удалось завершить сеанс");
 }
 if (!session.demo) {
@@ -43,7 +43,7 @@ if (!session.demo) {
     ) {
       expired = true;
       shield();
-      location.replace("/");
+      location.replace("/login?error=expired");
       return;
     }
     document.body.inert = false;
@@ -63,7 +63,13 @@ if (!session.demo) {
       shield();
     } else void verify();
   });
-  setInterval(() => void verify(false), 30000);
+  // Do not race overlapping checks on a slow server. Background tabs remain hidden.
+  const interval = active.local ? 5000 : 30000;
+  async function poll() {
+    await verify(false);
+    if (!expired) window.setTimeout(poll, interval);
+  }
+  window.setTimeout(poll, interval);
 } else {
   function verifyDemo() {
     if (demoRole() !== role) location.replace("/");

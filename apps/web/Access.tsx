@@ -45,6 +45,7 @@ export default function Access() {
   const { domains, hidden } = policy;
   return (
     <>
+      {!session.demo && session.local && <PrincipalAccess />}
       <h1>Права аудитора</h1>
       <p>
         Область доступа · версия {policy.version}. Без выбранных доменов доступ
@@ -112,7 +113,7 @@ export default function Access() {
       <button onClick={() => reload()}>Загрузить сохранённые</button>
       <p role="status">{message}</p>
       <Directory />
-      {!session.demo && <PrincipalAccess />}
+      {!session.demo && !session.local && <PrincipalAccess />}
       <h2>История доступа</h2>
       {policy.log.map((e) => (
         <div key={e.detail.version} className="row">

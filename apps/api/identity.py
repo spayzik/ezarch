@@ -17,6 +17,13 @@ from .core import event, require, roles, tx
 
 COOKIE = "__Host-ezarch"
 DEMO = os.getenv("EZ_DEMO") == "1"
+LOCAL = os.getenv("EZ_LOCAL") == "1"
+LOCAL_ISSUER = "urn:ezarch:local"
+if LOCAL:
+    if DEMO or os.getenv("OIDC_ISSUER") not in (None, "", LOCAL_ISSUER):
+        raise RuntimeError("Выберите один режим входа")
+    # The worker, directory, finance and assistant already fence grants by issuer.
+    os.environ["OIDC_ISSUER"] = LOCAL_ISSUER
 
 
 class Principal(str):
@@ -63,6 +70,11 @@ def config():
 
 
 def session(request):
+    if LOCAL:
+        from .local_auth import current
+
+        with tx() as c:
+            return current(c, request)
     sid = digest(request.cookies.get(COOKIE, ""))
     with tx() as c:
         account = c.execute(
@@ -120,12 +132,22 @@ def worker_actor(actor):
 
 
 def register(app):
+    @app.get("/auth/methods", include_in_schema=False)
+    def methods():
+        if LOCAL:
+            from .local_auth import needs_setup
+
+            with tx() as c:
+                return {"mode": "local", "bootstrap": needs_setup(c)}
+        return {"mode": "demo" if DEMO else "enterprise", "bootstrap": False}
+
     @app.get("/auth/session", include_in_schema=False)
     def me(request: Request):
         if DEMO:
             return {"demo": True}
         row = session(request)
         return {
+            **({"local": True, "login": row["login"]} if LOCAL else {}),
             "demo": False,
             "role": row["role"],
             "csrf": row["csrf"],
@@ -133,6 +155,11 @@ def register(app):
         }
 
     if DEMO:
+        return
+    if LOCAL:
+        from .local_auth import register as local_register
+
+        local_register(app)
         return
     settings = config()
     issuer = settings["OIDC_ISSUER"]

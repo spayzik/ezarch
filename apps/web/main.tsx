@@ -1,3 +1,4 @@
+import {LocalProfile,LocalUsers} from "./LocalUsers";
 import { RegistryFields } from "./RegistryFields";
 import MappingEditor from "./MappingEditor";
 import Processes from "./Processes";
@@ -145,7 +146,7 @@ export async function api(
     },
     body: JSON.stringify(body),
   });
-  if (r.status === 401 && !session.demo) location.replace("/");
+  if (r.status === 401 && !session.demo) location.replace("/login?error=expired");
   if (r.status >= 500 && r.status !== 503)
     throw Error("Не удалось выполнить запрос. Попробуйте позже.");
   const data = await r.json().catch(() => {
@@ -419,7 +420,7 @@ function App() {
         />
       </div>
     );
-  const profile = !session.demo ? (
+  const profile = !session.demo ? session.local ? <LocalProfile/> : (
     <div className="signedIn">
       <b>{roles[role]}</b>
       <button onClick={logout}>Выйти</button>
@@ -463,6 +464,7 @@ function App() {
             : "Создать реестр может аналитик."}
         </p>
         {profile}
+        {!session.demo && session.local && role==="security" && <LocalUsers/>}
         {author && (
           <form
             onSubmit={async (e) => {
