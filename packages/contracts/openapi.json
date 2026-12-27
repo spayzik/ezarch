@@ -1741,6 +1741,29 @@
         "title": "Realization",
         "type": "object"
       },
+      "Rebase": {
+        "properties": {
+          "expected_base": {
+            "minimum": 0.0,
+            "title": "Expected Base",
+            "type": "integer"
+          },
+          "selected": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "title": "Selected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expected_base",
+          "selected"
+        ],
+        "title": "Rebase",
+        "type": "object"
+      },
       "Reconciliation": {
         "additionalProperties": false,
         "properties": {
@@ -6454,6 +6477,63 @@
           }
         },
         "summary": "Job"
+      }
+    },
+    "/api/v1/imports/{id}/rebase": {
+      "post": {
+        "operationId": "rebase_api_v1_imports__id__rebase_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rebase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Rebase"
       }
     },
     "/api/v1/imports/{id}/selection": {

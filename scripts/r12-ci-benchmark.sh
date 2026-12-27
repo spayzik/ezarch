@@ -3,7 +3,6 @@
 set -euo pipefail
 out=${1:?Output directory}
 baseline=${2:?Checked-out R11 directory}
-candidate=$(pwd)
 mkdir -p "$out"
 export EZ_DEMO=1 DB_HOST=127.0.0.1 DB_PORT=56561 EZ_PG_PORT=56561
 export DB_PASSWORD
