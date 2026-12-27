@@ -90,6 +90,8 @@ python -m apps.api.worker >> "$out/inventory-worker.log" 2>&1 &
 worker=$!
 python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:56627 > "$out/import-resumed.jsonl"
 python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:56627 > "$out/import-repeated.jsonl"
+"${compose[@]}" exec -T db createdb -U postgres ezarch_r122_withdraw
+"${compose[@]}" exec -T db pg_dump -U postgres -Fc "$DB_NAME" | "${compose[@]}" exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d ezarch_r122_withdraw
 python scripts/r11-evaluate-landscape.py "$folder/inputs" "$folder/truth.json" --url http://127.0.0.1:56627 --out "$out/inventory.json"
 python - "$out" <<'PY'
 import json
@@ -106,4 +108,5 @@ assert not score['catalog_revision_changed']
 PY
 node tests/e2e/r121-conflicts.mjs http://127.0.0.1:56627 "$out/owner-decisions.json"
 
+PYTHONPATH=. DB_NAME=ezarch_r122_withdraw python scripts/r122-withdraw.py "$out/withdrawal.json"
 exit "$load_exit"
