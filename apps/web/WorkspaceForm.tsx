@@ -97,6 +97,17 @@ function ScopedForm({
     onReset?.();
     change();
   }
+  const dirty = state.values.size > 0;
+  useLayoutEffect(() => {
+    if (!dirty) return;
+    function warnBeforeExit(event: BeforeUnloadEvent) {
+      if (!state.values.size || state.pending) return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warnBeforeExit);
+    return () => window.removeEventListener("beforeunload", warnBeforeExit);
+  }, [dirty, state]);
   useLayoutEffect(() => {
     // A dialog can be closed and reopened while its first submission is running.
     if (completed.current !== state.success) {

@@ -1,0 +1,54 @@
+[
+  {
+    "seed": 811034,
+    "distinct_relations": 1484,
+    "flows": 1500,
+    "classes": {
+      "stale_only": 99,
+      "no_cross_source_evidence": 988,
+      "eligible": 279,
+      "unknown_endpoint": 20,
+      "declared_only": 98
+    },
+    "all": {
+      "tp": 279,
+      "fp": 0,
+      "fn": 1205,
+      "precision": 1.0,
+      "recall": 0.18800539083557952
+    },
+    "unresolved_input_records": 20,
+    "source_counts": {
+      "routes": 180,
+      "specification": 100,
+      "routes-stale": 100,
+      "prometheus": 100
+    }
+  },
+  {
+    "seed": 1212026,
+    "distinct_relations": 1488,
+    "flows": 1500,
+    "classes": {
+      "stale_only": 100,
+      "no_cross_source_evidence": 990,
+      "unknown_endpoint": 20,
+      "eligible": 280,
+      "declared_only": 98
+    },
+    "all": {
+      "tp": 280,
+      "fp": 0,
+      "fn": 1208,
+      "precision": 1.0,
+      "recall": 0.1881720430107527
+    },
+    "unresolved_input_records": 20,
+    "source_counts": {
+      "routes": 180,
+      "specification": 100,
+      "routes-stale": 100,
+      "prometheus": 100
+    }
+  }
+]

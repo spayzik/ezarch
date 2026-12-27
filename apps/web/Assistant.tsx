@@ -83,6 +83,8 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const locationParams = new URLSearchParams(location.search);
   const [restored, restore] = useState<RequestFields>({});
+  const [question, keepQuestion] = useState("");
+  const inFlight = useRef(false);
   const [unavailable, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [config, set] = useState<{
@@ -213,6 +215,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             onChange={clearReply}
             onSubmit={async (e) => {
               e.preventDefault();
+              if (inFlight.current) return;
               const body = Object.fromEntries(
                 [...new FormData(e.currentTarget)].filter(
                   ([k, v]) => k === "tool" || v,
@@ -225,6 +228,9 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 )
               )
                 return;
+              inFlight.current = true;
+              if (!body.tool) keepQuestion(String(body.query));
+              else keepQuestion("");
               wait(true);
               clearReply();
               try {
@@ -277,6 +283,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                   gap: "",
                 });
               } finally {
+                inFlight.current = false;
                 track(undefined);
                 wait(false);
               }
@@ -399,7 +406,39 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
       )}
       {answer &&
         (answer.error ? (
-          <Feedback kind="error" text={answer.error} />
+          <>
+            <Feedback kind="error" text={answer.error} />
+            {question && config && (
+              <section className="manualRecovery">
+                <h2>Проверить по реестру без модели</h2>
+                <p>{question}</p>
+                <div className="toolbar">
+                  {config.tools
+                    .filter((key) => key !== "propose_change")
+                    .map((key) => (
+                      <button
+                        type="button"
+                        key={key}
+                        onClick={() => {
+                          const fields = form.current?.elements;
+                          if (!fields) return;
+                          (
+                            fields.namedItem("tool") as HTMLSelectElement
+                          ).value = key;
+                          const input = fields.namedItem(
+                            "query",
+                          ) as HTMLInputElement;
+                          input.focus();
+                          input.select();
+                        }}
+                      >
+                        {names[key]}
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
+          </>
         ) : answer.outcome === "clarify" ? (
           <section className="answer" aria-live="polite">
             <h2>Уточните запрос</h2>

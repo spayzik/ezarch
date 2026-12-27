@@ -6310,6 +6310,18 @@
     "/api/v1/imports/layout": {
       "post": {
         "operationId": "layout_api_v1_imports_layout_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "examples",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Examples",
+              "type": "boolean"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

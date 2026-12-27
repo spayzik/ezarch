@@ -1,3 +1,5 @@
+import { difference } from "./reconciliationMath";
+import "./acceptance.css";
 import { useRef, useState } from "react";
 import { api } from "./main";
 import { money } from "./Scenario";
@@ -46,10 +48,18 @@ export default function InvoiceReconciliation({
   const [lines, setLines] = useState([0]);
   const [next, setNext] = useState(1);
   const [preview, show] = useState<{ input: Input; result: Preview }>();
+  const [previous, setPrevious] = useState<Recorded>();
   const [replace, setReplace] = useState(false);
   const lastInput = useRef<Input | undefined>(undefined);
   const root = "savings/reconciliations";
   const draft = "invoices-" + JSON.stringify([contract, period]);
+  const previousTotal =
+    previous && (previous.complete || previous.through_month)
+      ? difference(
+          difference(previous.baseline, previous.paid),
+          previous.transition,
+        )
+      : "0";
   return (
     <Sheet
       title={active ? "Открыть сверку счетов" : "Сверить несколько счетов"}
@@ -61,6 +71,7 @@ export default function InvoiceReconciliation({
           throughMonth={active.through_month}
           onSaved={onSaved}
           onReplace={(details) => {
+            setPrevious(details);
             const parts = details.parts.map((part) => ({
               reference: part.invoice.reference,
               document: part.document,
@@ -82,20 +93,52 @@ export default function InvoiceReconciliation({
         />
       ) : preview ? (
         <>
-          <p role="status">
-            Основание {amount(preview.result.baseline)} · счета{" "}
-            {amount(preview.result.paid)} · переход{" "}
-            {amount(preview.result.transition)}
-          </p>
-          <p>
-            Подтверждённый эффект после сохранения{" "}
-            {amount(preview.result.confirmed)}
-            {preview.result.through_month
-              ? " за закрытый период из " +
-                preview.result.through_month +
-                " мес."
-              : "."}
-          </p>
+          <section className="calculation" aria-label="Расчёт эффекта">
+            <h3>
+              {contract} · {period}
+            </h3>
+            <p>
+              {preview.result.through_month
+                ? "Закрыто месяцев с января · " + preview.result.through_month
+                : preview.input.complete
+                  ? "Годовой комплект"
+                  : "Часть счетов"}{" "}
+              · ₽ без НДС
+            </p>
+            <p>Документ · {preview.input.document}</p>
+            <dl>
+              {(
+                [
+                  ["baseline", "Основание"],
+                  ["paid", "Счета с учётом возвратов"],
+                  ["transition", "Переходные затраты"],
+                ] as const
+              ).map(([field, label]) => (
+                <div key={field}>
+                  <dt>{label}</dt>
+                  <dd>{amount(preview.result[field])}</dd>
+                  {previous && (
+                    <dd className="prior">
+                      Было {amount(previous[field])} · разница{" "}
+                      {amount(
+                        difference(preview.result[field], previous[field]),
+                      )}
+                    </dd>
+                  )}
+                </div>
+              ))}
+            </dl>
+            <p className="calculationTotal" role="status">
+              <span>Подтверждённый эффект после сохранения</span>{" "}
+              <strong>{amount(preview.result.confirmed)}</strong>
+            </p>
+            {previous && (
+              <p>
+                Прежний расчёт · {amount(previousTotal)}. Изменение ·{" "}
+                {amount(difference(preview.result.confirmed, previousTotal))}
+              </p>
+            )}
+          </section>
           {preview.result.remaining.length > 0 && (
             <p>Остались статьи {preview.result.remaining.join(", ")}.</p>
           )}
@@ -110,10 +153,12 @@ export default function InvoiceReconciliation({
               })
             }
           >
-            <button type="button" onClick={() => show(undefined)}>
-              Вернуться к счетам
-            </button>
-            <button className="primary">Зафиксировать сверку</button>
+            <div className="calculationActions">
+              <button type="button" onClick={() => show(undefined)}>
+                Вернуться к счетам
+              </button>
+              <button className="primary">Зафиксировать сверку</button>
+            </div>
           </WorkspaceForm>
         </>
       ) : (
@@ -263,6 +308,7 @@ export default function InvoiceReconciliation({
 }
 
 type Recorded = Preview & {
+  complete: boolean;
   document: string;
   parts: {
     invoice: { reference: string; amount: string };
@@ -336,7 +382,8 @@ function ActiveReconciliation({
         <label>
           Причина отмены <input name="reason" maxLength={150} required />
         </label>
-        <button>Отменить сверку</button>
+        <p>Отмена исключит эффект из отчёта. Основание останется в журнале.</p>
+        <button className="withdrawDecision">Отменить сверку</button>
       </WorkspaceForm>
     </>
   );

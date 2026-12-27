@@ -40,7 +40,11 @@ jobs:
       - run: docker compose cp scripts api:/src/scripts
       - run: docker compose exec -T db createdb -U postgres ezarch_upgrade_test
       - run: docker compose exec -T -e DB_NAME=ezarch_upgrade_test -e PYTHONPATH=/src api python /tmp/tests/check_upgrade.py
-      - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+      - name: Run server regressions and report actual counts
+        run: |
+          set -o pipefail
+          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests | tee "$RUNNER_TEMP/tests.txt"
+          echo "::notice title=pytest::$(tail -1 "$RUNNER_TEMP/tests.txt")"
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs
       - name: Stop worker cleanly before restart
@@ -104,7 +108,7 @@ jobs:
           packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
           git diff --exit-code -- packages/contracts
   r12-performance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r12-enterprise-1-0'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -121,10 +125,10 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Compare R11 and R12 on this runner
+      - name: Compare R12 and R12.1 on this runner
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r11" 344ba53c9721cdfdec14a496d969582ef287abd8
-          scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r11"
+          git worktree add --detach "$RUNNER_TEMP/r12-base" 5421897df53031957a347603ae72234ff69ebd43
+          scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r12-base"
       - name: Record measurements and failed attempts
         if: always()
         run: |
@@ -148,9 +152,62 @@ jobs:
               with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                   summary.write(f"### {name}\n\n```json\n{json.dumps(evidence, indent=2)}\n```\n")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: r12-measurements
           path: ${{ runner.temp }}/r12-measurements/
           if-no-files-found: warn
+  core-path:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Run one synthetic organization through CORE
+        run: |
+          set -euo pipefail
+          umask 077
+          openssl rand -hex 32 | sed 's/^/DB_PASSWORD=/' > .env
+          docker build -t ezarch-local .
+          export LLM_URL=http://127.0.0.1:1/v1 LLM_MODEL=unavailable-local R121_OUTAGE=1
+          dc=(docker compose --profile local)
+          "${dc[@]}" up --no-build -d --wait --wait-timeout 120
+          export TEST_BASE=http://127.0.0.1:8766/
+          scripts/r121-journey.sh "$RUNNER_TEMP/core" CORE
+          "${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c 'select id from org' > "$RUNNER_TEMP/core/org-id"
+          test "$(cat "$RUNNER_TEMP/core/org-id")" = 1
+          "${dc[@]}" stop api worker
+          for name in worker api; do
+            code=$(docker inspect --format '{{.State.ExitCode}}' "$("${dc[@]}" ps -a -q "$name")")
+            echo "::notice title=Graceful stop::$name exited $code"
+            test "$code" = 0
+          done
+          "${dc[@]}" exec -T db createdb -U postgres restore_r121
+          "${dc[@]}" exec -T db pg_dump -U postgres -Fc ezarch | "${dc[@]}" exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d restore_r121
+          "${dc[@]}" up --no-build -d --wait api worker
+          "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$RUNNER_TEMP/core/restored.json"
+          test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c 'select id from org')" = "$(cat "$RUNNER_TEMP/core/org-id")"
+          node scripts/r121-core.mjs "$TEST_BASE" CORE "$RUNNER_TEMP/core/after-restart"
+          "${dc[@]}" exec -T db psql -U postgres -d restore_r121 -v ON_ERROR_STOP=1 -c "insert into events(actor,action,detail) values ('operator','restore_check','{}') returning id"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: r121-core
+          path: ${{ runner.temp }}/core
+  clean-delivery:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"

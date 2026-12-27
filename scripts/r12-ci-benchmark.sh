@@ -103,3 +103,4 @@ assert score['eligible']['precision'] >= .95 and score['eligible']['recall'] >= 
 assert not score['catalog_revision_changed']
 (out / 'inventory-repeat.json').write_text(json.dumps(last))
 PY
+node tests/e2e/r121-conflicts.mjs http://127.0.0.1:56627 "$out/owner-decisions.json"

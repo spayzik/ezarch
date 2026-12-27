@@ -125,49 +125,55 @@ export default function CostEntry({
               <option value="true">Уже включено · только детализация</option>
             </select>
           </label>
-          <label>
-            Поставщик
-            <input name="vendor" required />
-          </label>
-          <label>
-            Категория
-            <select
-              name="category"
-              value={category}
-              onChange={(e) => selectCategory(e.target.value)}
-            >
-              <option value="infra">Инфраструктура</option>
-              <option value="service">Услуги</option>
-              <option value="purchase">Приобретение</option>
-              <option value="contractor">Подрядчики</option>
-              <option value="shared">Общие расходы</option>
-              <option value="license">Лицензии</option>
-              <option value="support">Поддержка</option>
-            </select>
-          </label>
-          <label>
-            Учёт
-            <select name="account">
-              <option>OPEX</option>
-              <option>CAPEX</option>
-            </select>
-          </label>
-          <label>
-            Сумма с НДС
-            <input type="number" step=".01" min="0" name="amount" required />
-          </label>
-          <label>
-            НДС, %
-            <input
-              type="number"
-              step=".01"
-              min="0"
-              max="100"
-              name="vat_percent"
-              defaultValue="0"
-              required
-            />
-          </label>
+          <fieldset className="linkedFields">
+            <legend>Получатель и вид расходов</legend>{" "}
+            <label>
+              Поставщик
+              <input name="vendor" required />
+            </label>
+            <label>
+              Категория
+              <select
+                name="category"
+                value={category}
+                onChange={(e) => selectCategory(e.target.value)}
+              >
+                <option value="infra">Инфраструктура</option>
+                <option value="service">Услуги</option>
+                <option value="purchase">Приобретение</option>
+                <option value="contractor">Подрядчики</option>
+                <option value="shared">Общие расходы</option>
+                <option value="license">Лицензии</option>
+                <option value="support">Поддержка</option>
+              </select>
+            </label>
+            <label>
+              Учёт
+              <select name="account">
+                <option>OPEX</option>
+                <option>CAPEX</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset className="linkedFields">
+            <legend>Сумма и налог</legend>{" "}
+            <label>
+              Сумма с НДС
+              <input type="number" step=".01" min="0" name="amount" required />
+            </label>
+            <label>
+              НДС, %
+              <input
+                type="number"
+                step=".01"
+                min="0"
+                max="100"
+                name="vat_percent"
+                defaultValue="0"
+                required
+              />
+            </label>
+          </fieldset>
           <label>
             Валюта
             <select

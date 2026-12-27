@@ -1,0 +1,25 @@
+{
+  "mode": "LIVE",
+  "steps": [
+    {
+      "step": "14",
+      "result": "F-A4",
+      "at": "2026-12-27T13:25:15.023Z"
+    },
+    {
+      "step": "15",
+      "result": "F-A4 to Price to F-A3",
+      "at": "2026-12-27T13:25:23.443Z"
+    },
+    {
+      "step": "28–29",
+      "result": "locator.waitFor: Timeout 75000ms exceeded.",
+      "at": "2026-12-27T13:26:45.592Z"
+    },
+    {
+      "step": "30",
+      "result": "reader denied finance and field tool",
+      "at": "2026-12-27T13:27:01.800Z"
+    }
+  ]
+}

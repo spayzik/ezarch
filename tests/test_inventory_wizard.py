@@ -79,3 +79,15 @@ def test_arbitrary_workbook_layout_corrections_and_resumption():
     )
     body["owners"]["systems:X"] = "feed"
     assert "ручные правки" in inspect()[1]["errors"][0]["message"]
+
+
+def test_layout_samples_are_opt_in_and_skip_protected_columns():
+    files = {"systems.csv": "name,token,plan_rub_2026\nЛаборатория,omitted,4000\n"}
+    payload = {"files": files}
+    assert "samples" not in post("imports/layout", data=payload).json()[0]
+    assert post("imports/layout?examples=true", "reader", payload).status_code == 403
+    row = (
+        post("imports/layout?examples=true", data=payload).raise_for_status().json()[0]
+    )
+    assert row["samples"] == {"name": "Лаборатория"}
+    assert row["headers"] == ["name"]

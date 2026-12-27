@@ -87,7 +87,10 @@ export default function Import() {
     warn("");
     try {
       const files = await readFiles(ref.current!);
-      const next: Layout[] = await api("imports/layout", { files, delimiter });
+      const next: Layout[] = await api("imports/layout?examples=true", {
+        files,
+        delimiter,
+      });
       if (request === generation.current) {
         const guessed = { ...profile };
         for (const item of next) {
@@ -465,7 +468,16 @@ export default function Import() {
           </button>
         </div>
       )}
-      {summary && <Issues summary={summary} />}
+      {summary && (
+        <>
+          <p className="reviewStats" role="status">
+            Выбрано {chosen.length} из {items.length} · ошибок{" "}
+            {summary.errors.length} · групп дублей{" "}
+            {summary.duplicates?.length ?? 0}
+          </p>
+          <Issues summary={summary} />
+        </>
+      )}
       {!!summary?.errors.length && (
         <button
           onClick={() =>
