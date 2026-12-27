@@ -83,6 +83,7 @@ def license_facts(c, user, period, q):
         remaining = entry["remaining_potential"]
         link = "/costs?" + urlencode({"period": period, "contract": t["contract"]})
         reason = entry.get("reason")
+        through_month = (entry.get("reconciliation") or {}).get("through_month")
         if not estimate:
             text = f"{t['contract']} · расчёт недоступен · {reason or 'проверьте условия и покрытие'}"
             gap = "Сверьте условия договора и период наблюдения до оценки."
@@ -105,6 +106,9 @@ def license_facts(c, user, period, q):
             if entry.get("needs_review"):
                 text += " · нужна повторная сверка суммы"
             gap = "Подтверждённая сумма вычисляется по фактической статье и документу. Проверьте условия продления."
+            if through_month is not None:
+                text += f" · закрытые месяцы 01–{through_month:02d} {period} года"
+                gap = "Сверка относится только к закрытым месяцам. Остаток годового потенциала требует отдельных первичных документов."
         facts.append([text, link])
         details.append(
             {
@@ -117,6 +121,11 @@ def license_facts(c, user, period, q):
                 "before": entry.get("baseline"),
                 "paid": entry.get("paid"),
                 "transition": entry.get("transition"),
+                **(
+                    {"through_month": through_month}
+                    if through_month is not None
+                    else {}
+                ),
             }
         )
     return facts, gap, refs, details

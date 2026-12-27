@@ -274,11 +274,15 @@ def main():
     parser.add_argument("--manifest-sha")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--port", type=int, default=56680)
+    parser.add_argument("--model-port", type=int, default=18087)
     parser.add_argument(
         "--weights", type=Path, default=Path("/workspace/ezarch") / WEIGHTS_NAME
     )
     args = parser.parse_args()
+    if not 1024 <= args.model_port <= 65535:
+        parser.error("--model-port must be an unprivileged loopback port")
     prior = legacy()
+    base.MODEL = prior.MODEL = f"http://127.0.0.1:{args.model_port}/v1"
     base.observe_model = prior.observe_model
     if prior.git("rev-parse", "HEAD") != args.expected_sha or prior.git(
         "status", "--porcelain", "--untracked-files=no"
@@ -303,6 +307,7 @@ def main():
         "started": datetime.now(UTC).isoformat(),
         "db_revision": base.db_revision(),
         "model": model,
+        "model_endpoint": base.MODEL,
         "model_sha256": meta,
         "question_threshold": threshold,
         "runs_required": 3,
