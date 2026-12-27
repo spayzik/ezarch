@@ -124,3 +124,41 @@
     animation: none;
   }
 }
+.sheetBody fieldset.linkedFields {
+  display: grid;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 0 0 var(--group-gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--form-gap);
+}
+.linkedFields legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 12px;
+}
+.sheetBody .linkedFields label {
+  margin: 0;
+}
+.sheetBody .linkedFields label :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+}
+.linkedFields
+  label:has(
+    [name="annual_unit_price_rub"],
+    [name="included_in_plan"],
+    [name="vendor"],
+    [name="can_reduce"],
+    [name="permission_source"],
+    [name="metric_unit"]
+  ) {
+  grid-column: 1/-1;
+}
+@media (max-width: 500px) {
+  .sheetBody fieldset.linkedFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

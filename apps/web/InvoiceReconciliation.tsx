@@ -53,6 +53,13 @@ export default function InvoiceReconciliation({
   const lastInput = useRef<Input | undefined>(undefined);
   const root = "savings/reconciliations";
   const draft = "invoices-" + JSON.stringify([contract, period]);
+  const previousTotal =
+    previous && (previous.complete || previous.through_month)
+      ? difference(
+          difference(previous.baseline, previous.paid),
+          previous.transition,
+        )
+      : "0";
   return (
     <Sheet
       title={active ? "Открыть сверку счетов" : "Сверить несколько счетов"}
@@ -127,15 +134,8 @@ export default function InvoiceReconciliation({
             </p>
             {previous && (
               <p>
-                Прежний расчёт ·{" "}
-                {amount(
-                  previous.complete || previous.through_month
-                    ? difference(
-                        difference(previous.baseline, previous.paid),
-                        previous.transition,
-                      )
-                    : "0",
-                )}
+                Прежний расчёт · {amount(previousTotal)}. Изменение ·{" "}
+                {amount(difference(preview.result.confirmed, previousTotal))}
               </p>
             )}
           </section>

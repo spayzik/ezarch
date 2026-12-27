@@ -165,132 +165,141 @@ function LicenseView() {
             onReset={() => choose("named")}
             onSubmit={(e) => send(e, "licenses")}
           >
-            <label>
-              Код системы
-              <input name="system" required />
-            </label>
-            <label>
-              Договор
-              <input name="contract" required />
-            </label>
-            <label>
-              Издатель
-              <input name="publisher" required />
-            </label>
-            <label>
-              Интегратор
-              <input name="integrator" />
-            </label>
-            <label>
-              Модель
-              <select
-                name="metric"
-                value={metric}
-                onChange={(e) => choose(e.target.value)}
-              >
-                <option value="named">Именные</option>
-                <option value="concurrent">Конкурентные</option>
-                <option value="server">Серверные</option>
-              </select>
-            </label>
-            {metric === "server" && (
+            <fieldset className="linkedFields">
+              <legend>Система и условия договора</legend>{" "}
               <label>
-                Единица по договору
-                <input name="metric_unit" />
+                Код системы
+                <input name="system" required />
               </label>
-            )}
-            <label>
-              Оплачено единиц
-              <input name="paid_seats" type="number" min="1" required />
-            </label>
-            <label>
-              Минимальный пакет
-              <input name="min_seats" type="number" min="0" />
-            </label>
-            <label>
-              Резерв
-              <input
-                name="reserved_seats"
-                type="number"
-                min="0"
-                defaultValue="0"
-              />
-            </label>
-            <label>
-              {metrics[metric]}
-              <input
-                key={metric}
-                name={
-                  metric === "server"
-                    ? "deployed_units"
-                    : metric === "concurrent"
-                      ? "peak"
-                      : "active_unique_90d"
-                }
-                type="number"
-                min="0"
-              />
-            </label>
-            <label>
-              Покрытие журналов
-              <select name="coverage">
-                <option value="unknown">Неизвестно</option>
-                <option value="partial">Частичное</option>
-                <option value="complete">Полное</option>
-              </select>
-            </label>
-            <label>
-              Годовая стоимость единицы, ₽ без НДС
-              <input
-                name="annual_unit_price_rub"
-                type="number"
-                min="0"
-                step=".01"
-                required
-              />
-            </label>
-            <label>
-              Срез на дату
-              <input
-                name="as_of"
-                type="date"
-                min="2000-01-01"
-                max="2100-12-31"
-                required
-              />
-            </label>
-            <label>
-              Решить до
-              <input name="review_by" type="date" required />
-            </label>
-            <label>
-              Продление
-              <input name="renewal" type="date" required />
-            </label>
-            <label>
-              Сокращение при продлении
-              <select name="can_reduce" defaultValue="">
-                <option value="">Неизвестно · нужна сверка</option>
-                <option value="false">Не разрешено</option>
-                <option value="true">Разрешено</option>
-              </select>
-            </label>
-            <label>
-              Основание условий
-              <input name="permission_source" maxLength={96} />
-            </label>
-            <label>
-              Начало окна сокращения
-              <input name="window_start" type="date" />
-            </label>
-            <label>
-              Срок уведомления, дней до продления
-              <input type="number" min="0" max="3650" name="notice_days" />
-            </label>
-            <label>
-              <input type="checkbox" name="included_in_plan" value="true" />
-              Включён в годовую сумму плана
-            </label>
+              <label>
+                Договор
+                <input name="contract" required />
+              </label>
+              <label>
+                Издатель
+                <input name="publisher" required />
+              </label>
+              <label>
+                Интегратор
+                <input name="integrator" />
+              </label>
+              <label>
+                Модель
+                <select
+                  name="metric"
+                  value={metric}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="named">Именные</option>
+                  <option value="concurrent">Конкурентные</option>
+                  <option value="server">Серверные</option>
+                </select>
+              </label>
+              {metric === "server" && (
+                <label>
+                  Единица по договору
+                  <input name="metric_unit" />
+                </label>
+              )}
+            </fieldset>
+            <fieldset className="linkedFields">
+              <legend>Объём и стоимость</legend>{" "}
+              <label>
+                Оплачено единиц
+                <input name="paid_seats" type="number" min="1" required />
+              </label>
+              <label>
+                Минимальный пакет
+                <input name="min_seats" type="number" min="0" />
+              </label>
+              <label>
+                Резерв
+                <input
+                  name="reserved_seats"
+                  type="number"
+                  min="0"
+                  defaultValue="0"
+                />
+              </label>
+              <label>
+                {metrics[metric]}
+                <input
+                  key={metric}
+                  name={
+                    metric === "server"
+                      ? "deployed_units"
+                      : metric === "concurrent"
+                        ? "peak"
+                        : "active_unique_90d"
+                  }
+                  type="number"
+                  min="0"
+                />
+              </label>
+              <label>
+                Покрытие журналов
+                <select name="coverage">
+                  <option value="unknown">Неизвестно</option>
+                  <option value="partial">Частичное</option>
+                  <option value="complete">Полное</option>
+                </select>
+              </label>
+              <label>
+                Годовая стоимость единицы, ₽ без НДС
+                <input
+                  name="annual_unit_price_rub"
+                  type="number"
+                  min="0"
+                  step=".01"
+                  required
+                />
+              </label>
+            </fieldset>
+            <fieldset className="linkedFields">
+              <legend>Продление и сроки</legend>{" "}
+              <label>
+                Срез на дату
+                <input
+                  name="as_of"
+                  type="date"
+                  min="2000-01-01"
+                  max="2100-12-31"
+                  required
+                />
+              </label>
+              <label>
+                Решить до
+                <input name="review_by" type="date" required />
+              </label>
+              <label>
+                Продление
+                <input name="renewal" type="date" required />
+              </label>
+              <label>
+                Сокращение при продлении
+                <select name="can_reduce" defaultValue="">
+                  <option value="">Неизвестно · нужна сверка</option>
+                  <option value="false">Не разрешено</option>
+                  <option value="true">Разрешено</option>
+                </select>
+              </label>
+              <label>
+                Основание условий
+                <input name="permission_source" maxLength={96} />
+              </label>
+              <label>
+                Начало окна сокращения
+                <input name="window_start" type="date" />
+              </label>
+              <label>
+                Срок уведомления, дней до продления
+                <input type="number" min="0" max="3650" name="notice_days" />
+              </label>
+              <label>
+                <input type="checkbox" name="included_in_plan" value="true" />
+                Включён в годовую сумму плана
+              </label>
+            </fieldset>
             <p>
               Регистрация договора не добавляет расходы к плану. Статьи вносятся
               отдельно.
