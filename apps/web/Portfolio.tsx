@@ -636,6 +636,68 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           ))}
         </div>
       ))}
+      {data.rows.length > 1 && (
+        <form
+          className="toolbar"
+          aria-label="Выбор систем для сравнения"
+          key={domain + year}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const fields = new FormData(event.currentTarget);
+            preview([
+              String(fields.get("original")),
+              String(fields.get("alternative")),
+            ]);
+          }}
+        >
+          <label>
+            Исходная система
+            <select
+              required
+              name="original"
+              defaultValue=""
+              onChange={(event) => {
+                const alt = event.currentTarget.form?.elements.namedItem(
+                  "alternative",
+                ) as HTMLSelectElement;
+                for (const option of alt.options)
+                  option.disabled =
+                    !option.value || option.value === event.target.value;
+                if (alt.value === event.target.value) alt.value = "";
+                preview(undefined);
+              }}
+            >
+              <option value="" disabled>
+                Выберите систему
+              </option>
+              {data.rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Возможная замена
+            <select
+              required
+              name="alternative"
+              defaultValue=""
+              onChange={() => preview(undefined)}
+            >
+              <option value="" disabled>
+                Выберите замену
+              </option>
+              {data.rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button>Подготовить сценарий</button>
+        </form>
+      )}
       {pair && (
         <Scenario
           key={JSON.stringify([pair, year, data.revision])}

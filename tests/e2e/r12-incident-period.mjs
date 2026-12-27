@@ -86,6 +86,24 @@ try {
   await interval
     .getByText("Восстановление ещё не зафиксировано в журнале.")
     .waitFor();
+  if (process.env.R122_PROCESS === "1") {
+    const risk = page
+      .locator("#impact section")
+      .filter({ hasText: "DEMO-SLA-03" })
+      .first();
+    await risk.getByText("Возможное влияние на процесс").waitFor();
+    await risk
+      .getByText(/99,90 %/)
+      .first()
+      .waitFor();
+    await risk.getByRole("link", { name: /Проверка заказа/ }).waitFor();
+    assert.equal(
+      await risk.getByText(/Нарушение процесса подтверждено/).count(),
+      0,
+    );
+    if (evidence)
+      await risk.screenshot({ path: evidence + "/process-risk.png" });
+  }
   await click("TEST");
   await page
     .locator(".instance")
