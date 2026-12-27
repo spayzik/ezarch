@@ -327,9 +327,10 @@ def augment(c, row, active, period):
 
 def register(api, User, DB):
     def reconcile(data, user, c, commit):
-        global_finance(c, user)
-        # Match the locking discipline of invoice imports and legacy proofs.
-        c.execute("lock table costs in share row exclusive mode")
+        global_finance(c, user, write=commit)
+        if commit:
+            # Match the locking discipline of invoice imports and legacy proofs.
+            c.execute("lock table costs in share row exclusive mode")
         evidence, raw_terms = preview(c, data)
         fingerprint = digest(evidence)
         active = c.execute(
@@ -422,7 +423,7 @@ def register(api, User, DB):
 
     @api.get("/savings/reconciliations/{id}")
     def details(id: int, user=User, c=DB):
-        global_finance(c, user)
+        global_finance(c, user, write=False)
         row = c.execute(
             "select * from invoice_reconciliations where id=%s", (id,)
         ).fetchone()

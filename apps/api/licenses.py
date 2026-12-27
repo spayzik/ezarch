@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import invoice_reconciliation
 from .core import Jsonb, event, require, who
 from .discovery import digest
-from .initiatives import allowed_domains, global_finance, registry
+from .initiatives import allowed_domains, finance_read, global_finance, registry
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 Units = Annotated[int, Field(ge=0, le=9999999)]
@@ -150,7 +150,13 @@ OTHER_INVOICE = """exists(
   select 1 from expenses extra join allocations part using(period,kind,reference)
   where extra.period=a.period and extra.kind='actual' and extra.category='license'
     and part.system=l.system and extra.reference<>a.reference
-    and (extra.contract=l.contract or extra.contract is null)
+    and (extra.contract=l.contract or (extra.contract is null and (
+        exists(select 1 from expense_contract_allocations x
+            where (x.period,x.kind,x.reference)=(extra.period,extra.kind,extra.reference)
+            and x.contract=l.contract)
+        or not exists(select 1 from expense_contract_allocations x
+            where (x.period,x.kind,x.reference)=(extra.period,extra.kind,extra.reference))
+    )))
 )"""
 
 
@@ -248,7 +254,7 @@ def register(api, User, DB):
 
     @api.get("/licenses")
     def list_licenses(period: int = 2026, domain: str = "", user=User, c=DB):
-        require(user in ("finance", "director"))
+        finance_read(c, user)
         return contracts(c, period, domain, user=user)
 
     @api.post("/licenses/import")

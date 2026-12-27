@@ -18,35 +18,40 @@ const y = 2024;
 const suffix = Date.now().toString(36);
 const code = "R12-FIN-" + suffix;
 const path = (value) => new URL(value, endpoint).href;
-const options = { headers: { "X-Demo": "finance" } };
 const dialog = () => page.locator("dialog[open]");
 const artifact = process.env.R12_FINANCE_GALLERY;
 const amountText = (a) => new RegExp(a.replace(/ /g, "\\s"));
 try {
-  assert.deepEqual(
-    await (await page.request.get(path("auth/session"))).json(),
-    { demo: true },
-  );
-  const result = await page.request.post(path("api/v1/licenses"), {
-    ...options,
-    data: {
-      system: "CRM",
-      contract: code,
-      publisher: "Контроль R12",
-      metric: "named",
-      paid_seats: 500,
-      min_seats: 400,
-      reserved_seats: 0,
-      active_unique_90d: 310,
-      annual_unit_price_rub: "16000",
-      as_of: `${y}-03-16`,
-      renewal: `${y + 1}-01-01`,
-      review_by: `${y}-10-01`,
-      coverage: "complete",
-      can_reduce: true,
-    },
-  });
-  assert(result.ok(), await result.text());
+  const licenses = path(`costs?contract=${code}&period=${y}`);
+  await page.goto(licenses);
+  await page
+    .getByRole("button", { name: "Зарегистрировать договор", exact: true })
+    .click();
+  const registration = dialog();
+  const terms = {
+    system: "CRM",
+    contract: code,
+    publisher: "Контроль R12",
+    paid_seats: "500",
+    min_seats: "400",
+    reserved_seats: "0",
+    active_unique_90d: "310",
+    annual_unit_price_rub: "16000",
+    as_of: `${y}-03-16`,
+    renewal: `${y + 1}-01-01`,
+    review_by: `${y}-10-01`,
+    permission_source: "Контрольный договор R12",
+  };
+  for (const [field, value] of Object.entries(terms))
+    await registration.locator(`[name="${field}"]`).fill(value);
+  await registration.locator('[name="coverage"]').selectOption("complete");
+  await registration.locator('[name="can_reduce"]').selectOption("true");
+  await registration
+    .getByRole("button", { name: "Зарегистрировать", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: code + " · CRM", exact: true })
+    .waitFor();
 
   async function expense({ ref, amount, from, until, correction }) {
     await page.goto(path(`portfolio?period=${y}&kind=actual`));
@@ -72,7 +77,7 @@ try {
       .fill("Счёт " + ref);
     if (correction) {
       await sheet
-        .getByLabel("Корректировка", { exact: true })
+        .getByLabel("Вид корректировки", { exact: true })
         .selectOption("credit");
       await sheet
         .getByLabel("Уникальный номер исходной строки")
@@ -86,7 +91,6 @@ try {
   const from = `${y}-01-01`,
     until = `${y}-06-30`;
   await expense({ ref: first, amount: "3250000", from, until });
-  const licenses = path(`costs?contract=${code}&period=${y}`);
   await page.goto(licenses);
   await page.getByRole("button", { name: "Сверить несколько счетов" }).click();
   let sheet = dialog();
@@ -103,6 +107,8 @@ try {
     await mkdir(artifact, { recursive: true });
     for (const [width, height] of [
       [1440, 900],
+      [1280, 720],
+      [834, 1112],
       [390, 844],
     ]) {
       await page.setViewportSize({ width, height });
@@ -152,7 +158,7 @@ try {
     .getByRole("button", { name: "Сверить несколько счетов" })
     .waitFor();
   console.log(
-    "PASS browser: dated invoice, interim effect, credit, replacement, cancellation",
+    "PASS browser: contract registration, dated invoice, interim effect, credit, replacement, cancellation",
   );
 } finally {
   await browser.close();

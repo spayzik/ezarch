@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from .core import Jsonb, event, require, who
 from .discovery import digest
 from .expenses import breakdown
-from .initiatives import allowed_domains
+from .initiatives import allowed_domains, finance_actor, finance_snapshot
 from .licenses import Money
 
 
@@ -38,6 +38,9 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
         "База изменилась. Выполните сравнение заново",
         409,
     )
+    # Architecture publication changes the finance clock while holding the
+    # organization row. Acquire those locks in the same order.
+    finance_snapshot(c)
     ids = [system, replacement]
     systems = c.execute(
         "select id,data from systems where id=any(%s) and data->>'lifecycle' is distinct from 'archived' order by id",
@@ -212,7 +215,7 @@ def register(api, User, DB):
         user=User,
         c=DB,
     ):
-        require(user in ("director", "finance"))
+        finance_actor(c, user, write=save)
         settings = inputs or Inputs()
         require(not (save and after), "Начните сохранение с первой страницы", 422)
         if save:

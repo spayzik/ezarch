@@ -4,6 +4,10 @@ import { money } from "./Scenario";
 import { Sheet } from "./Workspace";
 import WorkspaceForm from "./WorkspaceForm";
 
+function amount(value: string) {
+  return money(value).replace(/ ₽$/, "\u00a0₽");
+}
+
 type Props = {
   contract: string;
   period: string;
@@ -79,17 +83,18 @@ export default function InvoiceReconciliation({
       ) : preview ? (
         <>
           <p role="status">
-            Основание {money(preview.result.baseline)} · счета{" "}
-            {money(preview.result.paid)} · переход{" "}
-            {money(preview.result.transition)}
+            Основание {amount(preview.result.baseline)} · счета{" "}
+            {amount(preview.result.paid)} · переход{" "}
+            {amount(preview.result.transition)}
           </p>
           <p>
             Подтверждённый эффект после сохранения{" "}
-            {money(preview.result.confirmed)}
+            {amount(preview.result.confirmed)}
             {preview.result.through_month
-              ? " за закрытые месяцы: " + preview.result.through_month
-              : ""}
-            .
+              ? " за закрытый период из " +
+                preview.result.through_month +
+                " мес."
+              : "."}
           </p>
           {preview.result.remaining.length > 0 && (
             <p>Остались статьи {preview.result.remaining.join(", ")}.</p>
@@ -304,7 +309,7 @@ function ActiveReconciliation({
           {details.parts.map((part) => (
             <li key={part.invoice.reference}>
               {part.invoice.reference} · {part.document} ·{" "}
-              {money(part.invoice.amount)}
+              {amount(part.invoice.amount)}
             </li>
           ))}
         </ul>

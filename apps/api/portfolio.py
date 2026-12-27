@@ -200,7 +200,7 @@ def register(api, User, DB):
         user=User,
         c=DB,
     ):
-        require(user in ("director", "finance"))
+        initiatives.finance_read(c, user)
         return report(
             c, period, kind, minimum, domain, user=user, simulation=simulation
         )
@@ -218,7 +218,7 @@ def register(api, User, DB):
 
         from fastapi import Response
 
-        require(user in ("director", "finance"))
+        initiatives.finance_read(c, user)
         view = report(c, period, kind, domain=domain, user=user)
         out = io.StringIO()
         headers = [

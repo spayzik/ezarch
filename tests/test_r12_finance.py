@@ -4,6 +4,7 @@ import csv
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from io import BytesIO
+from urllib.parse import parse_qs, urlsplit
 
 from openpyxl import load_workbook
 from test_core import client, post
@@ -86,7 +87,7 @@ def answer(name):
     assert work()
     result = get(f"jobs/{job.json()['id']}")
     assert result["status"] == "done", result
-    return result["result"]["facts"][0][0]
+    return result["result"]
 
 
 def exports():
@@ -122,7 +123,12 @@ def test_interim_proof_and_annual_replacement_with_no_double_count():
     view = get(f"portfolio?period={YEAR}")
     assert Decimal(view["exact_potential"]) == Decimal(800000)
     assert view["exact_confirmed"] == "700000.00"
-    assert "подтверждено 700000.00 ₽" in answer(CRM)
+    ai = answer(CRM)
+    assert "подтверждено 700000.00 ₽" in ai["facts"][0][0]
+    assert "закрытые месяцы 01–06 2024 года" in ai["facts"][0][0]
+    key = parse_qs(urlsplit(ai["snapshot"]).query)["snapshot"][0]
+    evidence = get("assistant/snapshots/" + key)["evidence"]
+    assert evidence["lines"][0]["through_month"] == 6
 
     # A later invoice with a known, disjoint billing period leaves the
     # documented result intact. The annual proof replaces it atomically.
@@ -245,7 +251,7 @@ def test_refund_reopens_proof_and_caps_total_refunds():
         assert row["amount"] == "-100000.00"
 
 
-def test_implicit_overlap_of_initiatives_on_invoice_and_adjustment():
+def test_initiatives_keep_disjoint_slices_but_block_unqualified_invoice_claims():
     setup_catalog()
     license_for(CRM, "CRM")
     license_for(ERP, "ERP")
@@ -289,5 +295,69 @@ def test_implicit_overlap_of_initiatives_on_invoice_and_adjustment():
     )
     assert a.is_success and b.is_success, (a.text, b.text)
     states = get(f"initiatives?period={YEAR}")
+    assert not any(item["conflict"] for item in states)
+    expense(
+        reference="BASE",
+        period=YEAR,
+        kind="plan",
+        category="infra",
+        amount="300000",
+    ).raise_for_status()
+    general = proposal(
+        period=YEAR,
+        contract=None,
+        system="CRM",
+        kind="plan",
+        reference="BASE",
+        source="Годовая строка без доли договора",
+        amount="100000",
+    )
+    assert general.is_success, general.text
+    states = get(f"initiatives?period={YEAR}")
     assert all(item["conflict"] for item in states)
     assert decide(a.json()["id"], "approved").status_code == 409
+    assert decide(general.json()["id"], "rejected").is_success
+    assert decide(a.json()["id"], "approved").is_success
+    assert decide(b.json()["id"], "approved").is_success
+
+
+def test_legacy_proof_ignores_explicit_slices_of_other_contracts():
+    setup_catalog()
+    license_for(CRM, "CRM")
+    other = "OTHER-CRM-24"
+    license_for(other, "CRM")
+    expense(
+        period=YEAR,
+        reference="LEGACY",
+        amount="6400000",
+        contract=CRM,
+    ).raise_for_status()
+    post(
+        "savings",
+        "finance",
+        {
+            "contract": CRM,
+            "reference": "LEGACY",
+            "document": "Акт старого договора",
+            "transition": "0",
+        },
+    ).raise_for_status()
+    assert get(f"portfolio?period={YEAR}")["exact_confirmed"] == "1600000.00"
+    invoice(
+        "OTHER",
+        "100000.00",
+        "01-01",
+        "12-31",
+        contract=None,
+        contract_amounts={other: "100000.00"},
+    ).raise_for_status()
+    assert get(f"portfolio?period={YEAR}")["exact_confirmed"] == "1600000.00"
+    invoice(
+        "RELEVANT",
+        "100000.00",
+        "01-01",
+        "12-31",
+        contract=None,
+        contract_amounts={CRM: "100000.00"},
+    ).raise_for_status()
+    assert Decimal(get(f"portfolio?period={YEAR}")["exact_confirmed"]) == 0

@@ -235,7 +235,7 @@ export default function CostEntry({
                 </label>
                 <label>
                   Корректировка
-                  <select name="adjustment">
+                  <select name="adjustment" aria-label="Вид корректировки">
                     <option value="">Обычный счёт</option>
                     <option value="debit">Доначисление</option>
                     <option value="credit">Возврат</option>

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, event, require, who
 from .discovery import digest
+from .identity import lock_current_role
 
 Label = Annotated[str, Field(min_length=1, max_length=150, pattern=r"^[^\x00-\x1f]+$")]
 
@@ -60,10 +61,43 @@ def allowed_domains(c, user):
     return row["domains"] if row else None
 
 
-def global_finance(c, user):
+def _lock_scope(c, actor):
+    # A missing finance_scopes row also authorizes global access. Lock the
+    # stable actor key so creation of that row cannot race a finance write.
+    c.execute(
+        "select pg_advisory_xact_lock(hashtextextended('ezarch-finance-scope-'||%s,0))",
+        (actor,),
+    )
+
+
+def finance_actor(c, user, *, write=False):
+    require(user in ("finance", "director"))
+    lock_current_role(c, user)
+    if write:
+        _lock_scope(c, who(user))
+
+
+def finance_snapshot(c):
+    # Financial inputs and scopes advance the clock in the same transaction
+    # as their changes. A shared fence keeps all read statements consistent.
+    return c.execute("select version from finance_clock for share").fetchone()[
+        "version"
+    ]
+
+
+def finance_read(c, user):
+    finance_actor(c, user)
+    return finance_snapshot(c)
+
+
+def global_finance(c, user, *, write=True):
+    require(user == "finance", "Нужен финансовый доступ ко всему реестру")
+    if write:
+        finance_actor(c, user, write=True)
+    else:
+        finance_read(c, user)
     require(
-        user == "finance" and allowed_domains(c, user) is None,
-        "Нужен финансовый доступ ко всему реестру",
+        allowed_domains(c, user) is None, "Нужен финансовый доступ ко всему реестру"
     )
 
 
@@ -99,10 +133,12 @@ def registry(c, period, domain="", user=None):
             (item["kind"], item["reference"]): item
             for item in c.execute(
                 """select e.kind,e.reference,e.contract,e.correction_of,
-              array(select a.contract from expense_contract_allocations a
-                    where (a.period,a.kind,a.reference)=(e.period,e.kind,e.reference)
-                    order by a.contract) contracts
-            from expenses e where e.period=%s and e.reference=any(%s)""",
+                  coalesce(
+                    (select jsonb_object_agg(a.contract,a.system)
+                     from expense_contract_allocations a
+                     where (a.period,a.kind,a.reference)=(e.period,e.kind,e.reference)),
+                    '{}'::jsonb) slices
+                from expenses e where e.period=%s and e.reference=any(%s)""",
                 (period, references),
             ).fetchall()
         }
@@ -110,30 +146,34 @@ def registry(c, period, domain="", user=None):
         else {}
     )
     active = defaultdict(set)
+    by_reference = defaultdict(set)
+    by_slice = defaultdict(set)
     visible = []
     keys = {}
+    claims = {}
     for row in rows:
         identity = row["id"]
         keys[identity] = [
-            (key, row[key].casefold())
-            for key in ("source", "contract", "reference")
-            if row[key]
+            (key, row[key].casefold()) for key in ("source", "contract") if row[key]
         ]
-        basis = invoice_basis.get((row["kind"], row["reference"]))
+        reference = row["reference"]
+        basis = invoice_basis.get((row["kind"], reference))
+        refs = {reference.casefold()} if reference else set()
+        slice_key = None
         if basis:
             if basis["correction_of"]:
-                keys[identity].append(("reference", basis["correction_of"].casefold()))
-            # Use explicit financial provenance. Ignore unstructured evidence
-            # labels and keep genuinely separate contract allocations separate.
+                refs.add(basis["correction_of"].casefold())
             if basis["contract"]:
                 keys[identity].append(("contract", basis["contract"].casefold()))
-            if basis["contracts"] and not row["contract"]:
-                keys[identity].extend(
-                    ("contract", key.casefold()) for key in basis["contracts"]
-                )
+            if basis["slices"].get(row["contract"]) == row["system"]:
+                slice_key = (row["contract"].casefold(), row["system"])
+        claims[identity] = refs, slice_key
         if row["status"] != "rejected":
             for key in keys[identity]:
                 active[key].add(identity)
+            for ref in refs:
+                by_reference[ref].add(identity)
+                by_slice[ref, slice_key].add(identity)
         if (domains is None or row["domain"] in domains) and (
             not domain or row["domain"] == domain
         ):
@@ -141,9 +181,16 @@ def registry(c, period, domain="", user=None):
     permitted = {x["id"] for x in visible}
     for row in visible:
         identity = row["id"]
-        alternatives = set().union(*(active[key] for key in keys[identity])) - {
-            identity
-        }
+        alternatives = set().union(*(active[key] for key in keys[identity]))
+        refs, slice_key = claims[identity]
+        for ref in refs:
+            if slice_key is None:
+                alternatives.update(by_reference[ref])
+            else:
+                # A broad claim overlaps every slice of the same invoice.
+                # Explicit disjoint allocations are independent.
+                alternatives.update(by_slice[ref, None], by_slice[ref, slice_key])
+        alternatives.discard(identity)
         row["conflict"] = bool(alternatives) and row["status"] != "rejected"
         row["alternatives"] = sorted(alternatives & permitted)
         row["exact_amount"] = str(row["amount"])
@@ -214,7 +261,7 @@ def validate_basis(c, data):
 def register(api, User, DB):
     @api.get("/finance/access")
     def access(user=User, c=DB):
-        require(user in ("director", "finance"))
+        finance_read(c, user)
         domains = allowed_domains(c, user)
         return {"domains": domains, "can_write": user == "finance" and domains is None}
 
@@ -236,11 +283,12 @@ def register(api, User, DB):
     @api.put("/finance/scope")
     def set_scope(scope: Scope, user=User, c=DB):
         require(user == "security")
+        lock_current_role(c, user)
         if hasattr(user, "actor"):
             require(
                 c.execute(
                     """select 1 from principals where id::text=%s and role in ('finance','director')
-                and issuer=(select issuer from principals where id::text=%s)""",
+                and issuer=(select issuer from principals where id::text=%s) for share""",
                     (scope.actor, who(user)),
                 ).fetchone(),
                 "Участник недоступен",
@@ -250,6 +298,7 @@ def register(api, User, DB):
             require(
                 scope.actor in ("finance", "director"), "Нужна финансовая роль", 422
             )
+        _lock_scope(c, scope.actor)
         if scope.domains is None:
             c.execute("delete from finance_scopes where actor=%s", (scope.actor,))
         else:
@@ -286,12 +335,12 @@ def register(api, User, DB):
 
     @api.get("/initiatives")
     def list_initiatives(period: int = 2026, domain: str = "", user=User, c=DB):
-        require(user in ("director", "finance"))
+        finance_read(c, user)
         return registry(c, period, domain, user)
 
     @api.post("/initiatives")
     def create(data: Initiative, user=User, c=DB):
-        require(user in ("director", "finance"))
+        finance_actor(c, user, write=True)
         c.execute("lock table costs in share row exclusive mode")
         visible_system(c, user, data.system)
         record = data.model_dump()
@@ -342,6 +391,7 @@ def register(api, User, DB):
     @api.post("/initiatives/{id}/decision")
     def decide(id: int, body: Decision, user=User, c=DB):
         require(user == "director")
+        finance_actor(c, user, write=True)
         c.execute("lock table costs in share row exclusive mode")
         row = c.execute(
             "select period,system,status from initiatives where id=%s for update", (id,)

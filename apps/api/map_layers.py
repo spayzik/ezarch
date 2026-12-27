@@ -7,6 +7,7 @@ from fastapi import Query
 
 from .core import field_roles, require, roles, visible
 from .expenses import breakdown
+from .initiatives import finance_actor, finance_snapshot
 
 
 def published(c, kind, ids, revision):
@@ -34,7 +35,11 @@ def context(c, user, flow, environment, revision, at, layer, period, field):
     )
     require(not field or user in field_roles)
     require(not at or at.tzinfo, "Укажите часовой пояс", 422)
+    if layer == "costs":
+        finance_actor(c, user)
     org = c.execute("select rev from org for share").fetchone()
+    if layer == "costs":
+        finance_snapshot(c)
     require(
         org and (revision is None or 0 < revision <= org["rev"]),
         "Неизвестная ревизия",
