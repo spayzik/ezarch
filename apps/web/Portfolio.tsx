@@ -315,7 +315,15 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           </h2>
         </div>
       </section>
-      <div className="toolbar">
+      {role === "director" && (
+        <PortfolioAttention
+          data={data}
+          year={year}
+          licenseUrl={licenseUrl}
+          showSources={() => open("*")}
+        />
+      )}
+      <div className="toolbar" id="portfolio-decisions">
         <Initiatives
           items={data.initiatives}
           systems={rows}
@@ -679,5 +687,76 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
         </Sheet>
       ))}
     </>
+  );
+}
+
+function PortfolioAttention({
+  data,
+  year,
+  licenseUrl,
+  showSources,
+}: {
+  data: Data;
+  year: string;
+  licenseUrl: string;
+  showSources: () => void;
+}) {
+  const attention = data.renewals
+    .filter((r) => r.needs_review || r.can_reduce == null)
+    .sort(
+      (a, b) =>
+        a.review_by.localeCompare(b.review_by) ||
+        a.contract.localeCompare(b.contract),
+    );
+  const alternatives = data.initiatives.filter((item) => item.conflict).length;
+  const uncovered = data.rows.length - data.baseline_coverage;
+  const active = alternatives || uncovered || attention.length;
+  return (
+    <section aria-labelledby="portfolio-attention">
+      <h2 id="portfolio-attention">Требует внимания</h2>
+      <p>Период {year} · выбранный финансовый периметр</p>
+      {!active ? (
+        <p>По проверенным правилам открытых вопросов нет.</p>
+      ) : (
+        <ul className="qualityResults">
+          {!!alternatives && (
+            <li>
+              <a href="#portfolio-decisions">Проверить спорные инициативы</a>
+              <span>{alternatives}</span>
+            </li>
+          )}
+          {!!uncovered && (
+            <li>
+              <button type="button" onClick={showSources}>
+                Проверить покрытие годовой базы
+              </button>
+              <span>
+                Нет годовой базы у {uncovered} из {data.rows.length}
+              </span>
+            </li>
+          )}
+          {attention.slice(0, 3).map((item) => (
+            <li key={item.contract}>
+              <Link
+                to={
+                  licenseUrl + "&contract=" + encodeURIComponent(item.contract)
+                }
+              >
+                Сверить условия {item.contract}
+              </Link>
+              <span>
+                {item.system} · {item.review_by}
+              </span>
+            </li>
+          ))}
+          {attention.length > 3 && (
+            <li>
+              <Link to={licenseUrl}>Открыть реестр договоров</Link>
+              <span>Ещё {attention.length - 3}</span>
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
   );
 }
