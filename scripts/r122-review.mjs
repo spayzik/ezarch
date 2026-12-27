@@ -23,6 +23,7 @@ try {
     ["analyst", "map?flow=F-A4"],
     ["analyst", "integrations/INT-142?flow=F-A4"],
   ]) {
+    if (process.env.R122_SCREENS && !process.env.R122_SCREENS.split(",").includes(alias || path.split(/[/?]/)[0])) continue;
     const page = await browser.newPage({
       baseURL: base,
       viewport: { width: 1440, height: 900 },
@@ -40,7 +41,11 @@ try {
         await page.locator(".landscape").scrollIntoViewIfNeeded();
       }
       await page.evaluate(() => document.fonts.ready);
-      await page.locator("main [aria-busy=true]").first().waitFor({state:"hidden"}); await page.waitForTimeout(1200);
+      await page
+        .locator("main [aria-busy=true]")
+        .first()
+        .waitFor({ state: "hidden" });
+      await page.waitForTimeout(1200);
       for (const [width, height] of [
         [1440, 900],
         [390, 844],
@@ -52,7 +57,8 @@ try {
       ]) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(350);
-        if(alias === "landscape") await page.locator(".landscape").scrollIntoViewIfNeeded();
+        if (alias === "landscape")
+          await page.locator(".landscape").scrollIntoViewIfNeeded();
         const file = (alias || path.split(/[/?]/)[0]) + "-" + width + ".jpg";
         const issues = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth > innerWidth + 1,

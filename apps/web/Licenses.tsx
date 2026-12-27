@@ -51,7 +51,12 @@ type Row = {
   };
   needs_review: boolean;
   owner: string;
-  reconciliation?: { id: number; complete: boolean; through_month?: number; through_day?: number };
+  reconciliation?: {
+    id: number;
+    complete: boolean;
+    through_month?: number;
+    through_day?: number;
+  };
   document?: string;
   reference?: string;
   baseline: number;
@@ -558,10 +563,16 @@ function LicenseView() {
                 )}
                 <b>
                   Документ {r.document}
-                  {r.reconciliation?.through_day ? " · по " + r.reconciliation.through_day + "." + r.reconciliation.through_month + " включительно" : r.reconciliation?.through_month
-                    ? " · закрыто месяцев с января: " +
-                      r.reconciliation.through_month
-                    : ""}
+                  {r.reconciliation?.through_day
+                    ? " · по " +
+                      r.reconciliation.through_day +
+                      "." +
+                      r.reconciliation.through_month +
+                      " включительно"
+                    : r.reconciliation?.through_month
+                      ? " · закрыто месяцев с января: " +
+                        r.reconciliation.through_month
+                      : ""}
                   {r.reference && " · статья " + r.reference}
                 </b>
                 <p>

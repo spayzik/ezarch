@@ -73,24 +73,35 @@ try {
   await page.getByText("Вернуться к шагу A4 на карте", { exact: true }).click();
   await page.locator(".steps .chosen").getByText("A4").waitFor();
   await mark("Возврат к карте");
-  for(const [role,route,name] of [
-    ["director","/portfolio","ИТ-ландшафт"],
-    ["architect","/processes/1","Процессы и SLA"],
-    ["analyst","/systems/ERP?tab=profile","1С ERP"],
-    ["analyst","/imports","Импорт"],
-    ["finance","/costs","Лицензии"],
-    ["ops","/monitoring","Мониторинг"],
-    ["analyst","/assistant","AI"],
-    ["security","/settings","Настройки"],
+  for (const [role, route, name] of [
+    ["director", "/portfolio", "ИТ-ландшафт"],
+    ["architect", "/processes/1", "Процессы и SLA"],
+    ["analyst", "/systems/ERP?tab=profile", "1С ERP"],
+    ["analyst", "/imports", "Импорт"],
+    ["finance", "/costs", "Лицензии"],
+    ["ops", "/monitoring", "Мониторинг"],
+    ["analyst", "/assistant", "AI"],
+    ["security", "/settings", "Настройки"],
   ]) {
-    await page.evaluate(r=>localStorage.role=r,role);
+    await page.evaluate((r) => (localStorage.role = r), role);
     await page.goto(route);
     await page.locator("main").waitFor();
-    await page.waitForLoadState("networkidle",{timeout:4500}).catch(()=>{});
+    await page
+      .waitForLoadState("networkidle", { timeout: 4500 })
+      .catch(() => {});
     await mark(name);
-    if(role==="director") { await page.locator(".landscape").scrollIntoViewIfNeeded(); await mark("Распределение по доменам"); }
-    if(role==="finance") { await page.getByRole("button",{name:"Зарегистрировать договор",exact:true}).click(); await mark("Договор"); await page.keyboard.press("Escape"); }
-    await page.mouse.wheel(0,320);
+    if (role === "director") {
+      await page.locator(".landscape").scrollIntoViewIfNeeded();
+      await mark("Распределение по доменам");
+    }
+    if (role === "finance") {
+      await page
+        .getByRole("button", { name: "Зарегистрировать договор", exact: true })
+        .click();
+      await mark("Договор");
+      await page.keyboard.press("Escape");
+    }
+    await page.mouse.wheel(0, 320);
     await page.waitForTimeout(1200);
   }
 } finally {

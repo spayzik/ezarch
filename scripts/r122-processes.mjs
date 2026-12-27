@@ -37,7 +37,12 @@ try {
     );
   };
   const name = "Проверка заказа " + randomUUID().slice(0, 8);
-  await page.goto("/processes");
+  await page.goto("/systems");
+  await page
+    .getByRole("navigation", { name: "Архитектура" })
+    .getByRole("link", { name: "Бизнес-процессы", exact: true })
+    .click();
+  await page.waitForURL(/\/processes$/);
   await click(page, "Создать процесс");
   for (const [field, value] of Object.entries({
     name,
@@ -94,6 +99,7 @@ try {
     JSON.stringify({
       process: new URL(original).pathname,
       checks: [
+        "sidebar",
         "create",
         "escape",
         "restore",

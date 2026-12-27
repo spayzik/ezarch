@@ -229,6 +229,8 @@ jobs:
           foreach ($action in 'START','STOP','STATUS','BACKUP') {
             if (!(Test-Path "$action-EZARCH.bat")) { throw "Missing $action" }
           }
+          powershell.exe -NoProfile -File scripts/r122-windows-check.ps1 2> "$env:RUNNER_TEMP\windows-errors.txt"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\windows-errors.txt" -First 4 | ForEach-Object { Write-Host "::error title=Windows::$_" }; throw "Launcher command test failed" }
   ai-diagnostics:
     if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
     runs-on: ubuntu-latest

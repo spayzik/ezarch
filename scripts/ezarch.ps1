@@ -6,7 +6,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-Set-Location (Split-Path -Parent $PSScriptRoot)
+Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 $project='ezarch-r122-'+$Mode.ToLowerInvariant()
 $secure=$Mode -eq 'Enterprise'
 $port=@{Demo=56721; Empty=56722; Enterprise=56723}[$Mode]
@@ -36,6 +36,12 @@ if ($Action -eq 'Check') {
     exit 0
 }
 if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Install and start Docker Desktop (Linux containers).' }
+# Never forward the build context, volume operations or credentials to a remote engine.
+$endpoint=Invoke-Docker context inspect --format '{{.Endpoints.docker.Host}}'
+if ($endpoint -notmatch '^npipe:////\./pipe/[a-zA-Z0-9._-]+$' -or
+    ($env:DOCKER_HOST -and $env:DOCKER_HOST -notmatch '^npipe:////\./pipe/[a-zA-Z0-9._-]+$')) {
+    throw 'Select a local Docker Desktop named pipe. Remote Docker hosts are not supported.'
+}
 Invoke-Docker compose version
 $engine=Invoke-Docker info --format '{{.OSType}} {{.NCPU}} {{.MemTotal}}'
 if ($engine -notmatch '^linux (\d+) (\d+)$') { throw 'Switch Docker Desktop to Linux containers.' }
@@ -44,6 +50,9 @@ if ([long]$Matches[2] -lt 2147483648) { Write-Warning 'Docker has less than 2 GB
 if ($Action -eq 'Doctor') { Get-PSDrive -PSProvider FileSystem | Select-Object Name,Free; exit 0 }
 if (!(Test-Path -LiteralPath $config)) {
     if ($Action -ne 'Start') { throw "No local profile $Mode" }
+    if (Invoke-Docker volume ls -q --filter "label=com.docker.compose.project=$project") {
+        throw 'An existing database volume has no local profile. Restore local.env from your backup before starting.'
+    }
     [void][IO.Directory]::CreateDirectory($state)
     $stream=[IO.File]::Open($config,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try {
@@ -71,6 +80,12 @@ if ($secure) {
     $dc+=@('-f','compose.oidc.yaml','--env-file',$env:EZARCH_ENTERPRISE_ENV)
     $base=$env:EZ_ORIGIN
     if (!$base -or $base -notmatch '^https://[a-zA-Z0-9.-]+:56723$') { throw 'Set EZ_ORIGIN to the local trusted HTTPS name, port 56723.' }
+    if ($Action -eq 'Start') {
+        $targets=[Net.Dns]::GetHostAddresses(([uri]$base).Host)
+        if (!$targets -or ($targets | Where-Object { ![Net.IPAddress]::IsLoopback($_) })) {
+            throw 'The local TLS hostname must resolve exclusively to loopback.'
+        }
+    }
 } else {
     $profile=if ($Mode -eq 'Demo') { 'demo' } else { 'local' }
     $dc+=@('-f','compose.yaml','--profile',$profile)
@@ -87,9 +102,10 @@ switch ($Action) {
         $ready=$false
         for ($i=0; $i -lt 45; $i++) {
             try {
-                $response=Invoke-RestMethod -Uri "$base/api/v1/ready" -TimeoutSec 4
+                $response=Invoke-RestMethod -Uri "$base/api/v1/ready" -TimeoutSec 4 -MaximumRedirection 0
                 if ($response.ok -eq 1) { $ready=$true; break }
-            } catch { Start-Sleep -Seconds 2 }
+            } catch { $ready=$false }
+            Start-Sleep -Seconds 2
         }
         if (!$ready) { throw 'The API did not become ready. Run STATUS-EZARCH.bat.' }
         Write-Output "EzArch $Mode ready at $base"

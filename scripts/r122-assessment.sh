@@ -22,9 +22,13 @@ for suite in direct original held r11 independent blind; do
     rounds=3
     args=(--suite independent --set docs/r122/holdout --manifest-sha 3b5799c20578177e219531217b166b92a2f9729307db84199e33a33093e37975)
   fi
-  python -m scripts.r122_ai_diagnostic "${args[@]}" --runs "$rounds" --out "$out/$suite.json" || status=$?
+  python -m scripts.r122_ai_diagnostic "${args[@]}" --runs "$rounds" --out "$out/$suite.json" 2>"$out/../$suite.stderr" || status=$?
   if (( status != 0 )); then failed=1; fi
-  test -s "$out/$suite.json"
+  if ! test -s "$out/$suite.json"; then
+    echo "::error title=AI $suite::No report, code=$status"
+    grep -E '^([A-Za-z]+Error:| +File )' "$out/../$suite.stderr" | tail -6 | cut -c1-140 | while read -r line; do echo "::error title=Evaluator::$line"; done
+    exit 1
+  fi
   python - "$out/$suite.json" "$status" <<'PY'
 import sys,json
 d=json.load(open(sys.argv[1]))
