@@ -342,6 +342,7 @@ def apply(
     c=DB,
 ):
     require(user == "analyst")
+    identity.lock_current_role(c, user)
     c.execute("select rev from org for update")
     body = [id, base, selected]
     saved = c.execute(

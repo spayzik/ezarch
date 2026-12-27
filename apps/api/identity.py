@@ -91,6 +91,21 @@ def role(request: Request):
     return Principal(row["role"], row["id"])
 
 
+def lock_current_role(c, user):
+    """Fence an already authenticated write against concurrent revocation."""
+    if not hasattr(user, "actor"):
+        return
+    require(
+        c.execute(
+            """select 1 from principals
+            where id=%s and issuer=%s and role=%s and enabled for share""",
+            (UUID(user.actor), os.environ["OIDC_ISSUER"], str(user)),
+        ).fetchone(),
+        "Доступ изменился. Выполните вход заново",
+        403,
+    )
+
+
 def worker_actor(actor):
     if DEMO:
         require(actor in roles)

@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from .core import draft, require, roles, visible
+from .core import PERSON_REFERENCE_FIELDS, draft, require, roles, visible
 
 
 class Card(BaseModel):
@@ -22,7 +22,7 @@ class Card(BaseModel):
     criticality: Literal["", "low", "medium", "high"] = ""
 
 
-OWNER_ROLES = ("business_owner_id", "technical_owner_id", "analyst_id", "deputy_id")
+OWNER_ROLES = PERSON_REFERENCE_FIELDS
 PROFILE_CHECKS = (
     "name",
     "purpose",

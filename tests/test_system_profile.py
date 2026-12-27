@@ -113,6 +113,10 @@ def test_directory_assignments_preserve_id_and_revalidate_publication():
     profile = card().json()["responsibilities"]["business_owner_id"]
     assert profile["active"] is True and profile["id"] == selected
     assert card(role="reader").json()["responsibilities"] == {}
+    for path in ("/api/v1/systems/ERP", "/api/v1/catalog/systems", "/api/v1/state"):
+        response = client.get(path, headers={"X-Demo": "reader"}).raise_for_status()
+        assert "business_owner_id" not in response.text
+        assert selected not in response.text
     with tx() as c:
         c.execute(
             "update people set display_name='Обновлённое имя' where id=%s", (selected,)

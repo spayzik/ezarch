@@ -56,19 +56,34 @@ def require(ok, msg="Недостаточно прав", status=403):
 field_roles = roles[1:5] + ["auditor"]
 
 
+PERSON_REFERENCE_FIELDS = (
+    "business_owner_id",
+    "technical_owner_id",
+    "analyst_id",
+    "deputy_id",
+)
+
+
 def visible(user, k):
     require(user in roles and k in columns)
     if k in ("fields", "mapping"):
         require(user in field_roles)
-    if user == "auditor":
-        return "scoped_" + k
-    if user != "sales_reader":
-        return k
     sales = "select * from systems where data->>'domain'='Продажи'"
-    if k == "systems":
-        return f"({sales})"
-    return f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
-    join ({sales}) b on b.id=f.receiver)"""
+    if user == "auditor":
+        table = "scoped_" + k
+    elif user == "sales_reader":
+        table = (
+            f"({sales})"
+            if k == "systems"
+            else f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
+              join ({sales}) b on b.id=f.receiver)"""
+        )
+    else:
+        table = k
+    if k == "systems" and user not in roles[1:5]:
+        keys = ",".join(f"'{field}'" for field in PERSON_REFERENCE_FIELDS)
+        return f"(select id,uid,data-array[{keys}] as data from {table} visible_system)"
+    return table
 
 
 def catalog(c, user):

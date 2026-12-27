@@ -639,6 +639,26 @@ export default function Import() {
             >
               Сохранить выбор
             </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                try {
+                  await api("imports/" + job.id + "/rebase", {
+                    expected_base: job.base,
+                    selected: chosen,
+                  });
+                  retryPoll((attempt) => attempt + 1);
+                } catch (e) {
+                  note((e as Error).message);
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Обновить предпросмотр по текущей ревизии
+            </button>
             <span role="status">{saved}</span>
           </div>
         </form>
