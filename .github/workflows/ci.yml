@@ -40,7 +40,11 @@ jobs:
       - run: docker compose cp scripts api:/src/scripts
       - run: docker compose exec -T db createdb -U postgres ezarch_upgrade_test
       - run: docker compose exec -T -e DB_NAME=ezarch_upgrade_test -e PYTHONPATH=/src api python /tmp/tests/check_upgrade.py
-      - run: docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests
+      - name: Run server regressions and report actual counts
+        run: |
+          set -o pipefail
+          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests | tee "$RUNNER_TEMP/tests.txt"
+          echo "::notice title=pytest::$(tail -1 "$RUNNER_TEMP/tests.txt")"
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs
       - name: Stop worker cleanly before restart
@@ -104,7 +108,7 @@ jobs:
           packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
           git diff --exit-code -- packages/contracts
   r12-performance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r12-enterprise-1-0'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -121,10 +125,10 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Compare R11 and R12 on this runner
+      - name: Compare R12 and R12.1 on this runner
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r11" 344ba53c9721cdfdec14a496d969582ef287abd8
-          scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r11"
+          git worktree add --detach "$RUNNER_TEMP/r12-base" 5421897df53031957a347603ae72234ff69ebd43
+          scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r12-base"
       - name: Record measurements and failed attempts
         if: always()
         run: |
