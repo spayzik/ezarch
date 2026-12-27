@@ -42,6 +42,7 @@ type Service = {
   ends?: string;
 };
 type Detail = Process & {
+  snapshot: boolean;
   history: {
     revision: number;
     created: string;
@@ -139,7 +140,7 @@ export default function Processes() {
       {list?.items.map((p) => (
         <section className="processRow" key={p.id}>
           <div>
-            <Link to={href(p)}>
+            <Link to={"/processes/" + p.id}>
               <strong>{p.name}</strong>
             </Link>
             <p>
@@ -227,10 +228,10 @@ function ProcessCard({ item: p }: { item: Detail }) {
                   </p>
                 ))}
                 <h2>Сервисы и потоки</h2>
-                {!active && (
+                {p.snapshot && (
                   <p>
-                    Идентификаторы из версии процесса. Показаны текущие сведения
-                    о связанных объектах.
+                    Связи на момент сохранения процесса. Ссылки открывают
+                    текущие карточки.
                   </p>
                 )}
                 {p.links.map((s) => (

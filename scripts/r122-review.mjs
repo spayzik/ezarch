@@ -8,7 +8,10 @@ const browser = await chromium.launch({
 const rows = [];
 await mkdir(out, { recursive: true });
 try {
-  for (const [role, path, action] of [
+  for (const [role, path, action, alias] of [
+    ["director", "portfolio", "", "landscape"],
+    ["finance", "costs", "", "licenses"],
+    ["architect", "processes/1"],
     ["analyst", "quality?metric=contracts"],
     ["finance", "costs", "Зарегистрировать договор"],
     ["analyst", "imports"],
@@ -32,6 +35,10 @@ try {
       await page.locator("main").waitFor();
       if (action)
         await page.getByRole("button", { name: action, exact: true }).click();
+      if (alias === "landscape") {
+        await page.locator(".landscape").waitFor();
+        await page.locator(".landscape").scrollIntoViewIfNeeded();
+      }
       await page.evaluate(() => document.fonts.ready);
       await page.locator("main [aria-busy=true]").first().waitFor({state:"hidden"}); await page.waitForTimeout(1200);
       for (const [width, height] of [
@@ -44,8 +51,9 @@ try {
         [1920, 1080],
       ]) {
         await page.setViewportSize({ width, height });
-        await page.waitForTimeout(140);
-        const file = path.split(/[/?]/)[0] + "-" + width + ".jpg";
+        await page.waitForTimeout(350);
+        if(alias === "landscape") await page.locator(".landscape").scrollIntoViewIfNeeded();
+        const file = (alias || path.split(/[/?]/)[0]) + "-" + width + ".jpg";
         const issues = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth > innerWidth + 1,
           clipped: [...document.querySelectorAll("dialog[open] button")].filter(

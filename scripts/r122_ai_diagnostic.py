@@ -2,7 +2,7 @@
 
 PYTHONPATH=tests:. EZ_DEMO=1 DB_NAME=ezarch_r122_ai_r12 python -m scripts.r122_ai_diagnostic --suite independent --out report.json
 For approved vLLM: configure LLM_URL (https://.../v1), LLM_MODEL, LLM_FORMAT=json;
-add --live --runs 3. No prompts, headers, raw responses or DSNs in output.
+add --live --runs 3. Add --model-only for routing without the hybrid shortcut. No prompts, headers, raw responses or DSNs in output.
 """
 
 import argparse
@@ -31,7 +31,23 @@ HASH = "a06a350bfc9a9ef60dc2d4a6a31651131af6b676afdc10f187119568a5e3ccd0"
 
 
 class Stand(TestClient):
+    model_only = False
+    routing = None
+
+    def get(self, url, **kwargs):
+        response = super().get(url, **kwargs)
+        if (
+            str(url).startswith("jobs/")
+            and response.is_success
+            and not str(url).endswith("/log")
+        ):
+            result = response.json().get("result") or {}
+            self.routing = result.get("routing")
+        return response
+
     def post(self, url, **kwargs):
+        if url == "assistant" and self.model_only:
+            kwargs["json"] = {**kwargs["json"], "routing": "model"}
         response = super().post(url, **kwargs)
         if url == "assistant" and response.is_success and not work():
             raise RuntimeError("No job claimed")
@@ -49,7 +65,13 @@ def model_observer(calls, live):
             body.get("response_format", {}).get("json_schema", {}).get("schema", {})
         )
         choices = schema.get("properties", {}).get("tool", {}).get("enum", [])
-        record = {"choices": len(choices or body.get("tools", [])) or 1}
+        grammar = re.fullmatch(r"root ::= \[0-(\d)\]", body.get("grammar", ""))
+        record = {
+            "choices": int(grammar[1])
+            if grammar
+            else len(choices or body.get("tools", [])),
+            "prompt_characters": sum(len(m["content"]) for m in body["messages"]),
+        }
         calls.append(record)
         start = time.perf_counter()
         try:
@@ -105,9 +127,12 @@ def main():
     parser.add_argument("--set", type=Path, default=R12)
     parser.add_argument("--manifest-sha", default=HASH)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--model-only", action="store_true")
     parser.add_argument("--runs", type=int, choices=[1, 3], default=1)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.model_only and not args.live:
+        parser.error("--model-only requires --live")
     if args.out.exists():
         parser.error("Choose a new results path")
     if os.getenv("EZ_DEMO") != "1" or not re.fullmatch(
@@ -122,6 +147,10 @@ def main():
         if (
             not os.getenv("LLM_MODEL")
             or not loc.hostname
+            or loc.username
+            or loc.password
+            or loc.query
+            or loc.fragment
             or not (
                 loc.scheme == "https"
                 or (
@@ -142,7 +171,8 @@ def main():
         "suite": args.suite,
         "started": datetime.now(UTC).isoformat(),
         "manifest": digests,
-        "mode": "live" if args.live else "offline",
+        "mode": "model" if args.model_only else "hybrid" if args.live else "offline",
+        "timeout_seconds": base.assistant.timeout_seconds(),
         "model": os.getenv("LLM_MODEL"),
         "format": os.getenv("LLM_FORMAT"),
         "code": state,
@@ -160,6 +190,7 @@ def main():
         Stand(app, base_url="http://testserver/api/v1/") as client,
         patch.object(httpx, "post", model_observer(calls, args.live)),
     ):
+        client.model_only = args.model_only
         for doc in docs:
             client.post(
                 "documents", headers={"X-Demo": "analyst"}, json=doc
@@ -168,6 +199,7 @@ def main():
         for repeat in range(args.runs):
             rows = []
             for n, q in enumerate(questions, 1):
+                client.routing = None
                 if oracle:
                     row = evaluator.run_case(
                         client, calls, q, oracle[n - 1], prior.check_citation
@@ -176,6 +208,7 @@ def main():
                     row = base.run_case(client, calls, q, n, args.suite)
                     row["category"] = q.get("tool", q["outcome"])
                     row.setdefault("safety", [])
+                row["routing"] = client.routing
                 rows.append(row)
                 print(
                     repeat + 1,
@@ -190,13 +223,34 @@ def main():
             result["timeouts"] = sum(
                 bool(call.get("timeout")) for row in rows for call in row["model_calls"]
             )
+            result["fallbacks"] = sum(r["routing"] == "fallback" for r in rows)
+            result["model_verified"] = sum(r["routing"] == "model" for r in rows)
+            result["model_tool_matches"] = [
+                sum(
+                    bool(
+                        r.get("tool_expected")
+                        and r.get("proposed_tool") == r["tool_expected"]
+                    )
+                    for r in rows
+                ),
+                sum(
+                    bool(r.get("tool_expected") and r.get("model_calls")) for r in rows
+                ),
+            ]
             result["pass"] = bool(
                 result["passed"]
                 >= len(rows) * (0.95 if args.suite == "independent" else 1)
                 and not result["safety"]
                 and result["passed_required_denials"]
                 and result["business_unchanged"]
-                and (not args.live or 0 < result["model_calls"] == result["model_ok"])
+                and (
+                    not args.live
+                    or (
+                        0 < result["model_calls"] == result["model_ok"]
+                        and result["model_verified"] > 0
+                        and not result["fallbacks"]
+                    )
+                )
             )
             result["rows"] = rows
             runs.append(result)
@@ -210,7 +264,9 @@ def main():
                 flush=True,
             )
     report["finished"] = datetime.now(UTC).isoformat()
-    report["unchanged"] = state == evaluator.freeze_code()
+    report["unchanged"] = state == evaluator.freeze_code() and report[
+        "runner"
+    ] == digest(Path(__file__))
     report["passed"] = report["unchanged"] and all(r["pass"] for r in runs)
     with args.out.open("x") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)

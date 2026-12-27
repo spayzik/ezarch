@@ -58,6 +58,8 @@ def test_process_and_service_rights(monkeypatch):
         for fact, link in business["facts"]
     )
     assert "error" in ask("reader", "Какие процессы связаны с ERP?")
+    license_result = ask("finance", "Какой лимит у CRM-24?")
+    assert license_result["tool"] == "license_review" and license_result["facts"]
     status = ask("ops", "Статус системы ERP в TEST")
     assert status["tool"] == "system_health" and any(
         "Нет актуальных данных" in f for f, _ in status["facts"]

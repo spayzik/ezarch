@@ -35,6 +35,7 @@ try {
   const submit = page.getByRole("button", { name: "Выполнить", exact: true });
   await tool.waitFor();
   try {
+    if (mode === "LIVE" || process.env.R121_OUTAGE === "1") await page.selectOption("[name=routing]", "model");
     if (mode === "LIVE") {
       assert.equal(await tool.inputValue(), "");
       await input.fill("Откуда приходит purchasePrice?");
@@ -60,18 +61,18 @@ try {
           "28",
           "Unavailable model, retained question and PROD, selected direct tool",
         );
-      } else {
-        assert.equal(
-          await page.locator('[name=tool] option[value=""]').count(),
-          0,
-        );
-        await tool.selectOption("trace_field");
+        await input.fill("purchasePrice");
+        await submit.click();
+        await page.getByRole("link", { name: /purchasePrice/ }).first().waitFor();
+        await page.selectOption("[name=routing]", "local");
       }
-      await input.fill("purchasePrice");
+      await tool.selectOption("");
+      await input.fill("Откуда приходит purchasePrice?");
     }
     await submit.click();
     const link = page.getByRole("link", { name: /purchasePrice/ }).first();
     await link.waitFor();
+    await page.getByText(mode === "LIVE" ? /Инструмент выбран моделью/ : /Без модели/).first().waitFor();
     const href = new URL(await link.getAttribute("href"), base);
     assert.equal(href.searchParams.get("flow"), "F-A4");
     assert(Number(href.searchParams.get("revision")) > 0);

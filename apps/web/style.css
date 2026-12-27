@@ -2064,3 +2064,50 @@ main.route-map:fullscreen {
 html[data-checking-access] body {
   visibility: hidden;
 }
+
+/* Common controls for workspaces and sheets. Graph labels retain their scale. */
+:root {
+  --form-control: 38px;
+  --field-radius: 9px;
+  --field-border: #c6d1df;
+  --field-focus: #2364c5;
+  --section-gap: 20px;
+}
+:where(dialog, form) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]), select, textarea) {
+  border-radius: var(--field-radius);
+  border-color: var(--field-border);
+  padding-inline: 11px;
+  font-size: 14px;
+  transition: box-shadow 140ms, border-color 140ms;
+}
+:where(dialog, form) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]), select) {
+  min-height: var(--form-control);
+}
+:where(dialog,form) :is(input,textarea,select):focus-visible {
+  border-color: var(--field-focus);
+  box-shadow: 0 0 0 3px #2563eb20;
+}
+:where(dialog,form) :is(input,textarea,select)[aria-invalid=true] {
+  border-color: #b62d3b;
+}
+:where(dialog,form) :is(input,textarea,select):disabled {
+  color: #53647b;
+  background: var(--wash);
+}
+form :is(input[type=checkbox],input[type=radio]) { accent-color: var(--blue); }
+dialog :where(h2,h3) { text-wrap: balance; }
+dialog form :where(label,fieldset) { min-width: 0; }
+dialog form :where(fieldset) { border: 0; margin: 0; padding: 0; }
+dialog form :where(fieldset + fieldset) { margin-top: var(--section-gap); }
+dialog form :where(legend) { font-weight: 620; padding: 0 0 8px; }
+@media (prefers-reduced-motion:no-preference) {
+  [role=tabpanel], [role=menu] { animation: reveal-content 140ms ease-out; }
+  @keyframes reveal-content { from { opacity: .65; transform: translateY(2px); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

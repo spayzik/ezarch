@@ -14,7 +14,7 @@ record() {
     printf '%s PASS\n' "$scenario" | tee -a "$out/status.txt"
   else
     printf '%s FAIL\n' "$scenario" | tee -a "$out/status.txt"
-    head -14 "$out/$scenario.log" | cut -c1-160
+    head -18 "$out/$scenario.log" | cut -c1-160 | while read -r line; do echo "::error title=$scenario::$line"; done
     return 1
   fi
 }

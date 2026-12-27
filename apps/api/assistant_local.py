@@ -4,6 +4,7 @@ import re
 from difflib import get_close_matches
 
 from .core import field_roles, require, visible
+from .initiatives import allowed_domains
 from .monitoring import recorded_signal
 from .operations import impact
 
@@ -115,6 +116,14 @@ def resolve(
             match = re.search(r"процесс(?:а|у|е|ом)?\s+(.+)", text, re.IGNORECASE)
             name = match[1].strip(" .?!") if match else None
         return ("search_processes", name) if name else None
+    if arg and user in ("finance", "director") and not subjects:
+        domains = allowed_domains(c, user)
+        if c.execute(
+            """select 1 from licenses l join systems s on s.id=l.system
+             where l.contract=%s and (%s::text[] is null or s.data->>'domain'=any(%s::text[])) limit 1""",
+            (arg, domains, domains),
+        ).fetchone():
+            return "license_review", arg
     if "license_review" in subjects:
         return ("license_review", arg) if arg else None
     if "calculate_tco" in subjects:
@@ -192,9 +201,10 @@ def resolve(
     ):
         return "describe_flow", arg
     if (
-        "describe_flow" in subjects
-        and not entity_kind
+        not entity_kind
+        and ("describe_flow" in subjects or has(r"\bпоток[ауе]\b|\bмаршрут[ауе]\b"))
         and has(r"\bшаг|поток|маршрут|flow")
+        and not has(r"не (?:поток|маршрут)")
     ):
         return "describe_flow", arg
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):

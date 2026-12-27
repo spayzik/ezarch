@@ -14,11 +14,15 @@ for suite in direct original held r11 independent; do
   "${dc[@]}" exec -T db createdb -U postgres "$DB_NAME"
   python -m alembic upgrade head
   status=0
-  python -m scripts.r122_ai_diagnostic --suite "$suite" --out "$out/$suite.json" || status=$?
+  rounds=1
+  if [[ $suite == independent ]]; then rounds=3; fi
+  python -m scripts.r122_ai_diagnostic --suite "$suite" --runs "$rounds" --out "$out/$suite.json" || status=$?
   test -s "$out/$suite.json"
   python - "$out/$suite.json" "$status" <<'PY'
 import sys,json
 d=json.load(open(sys.argv[1]))
+print('::notice title=Runs '+d['suite']+'::'+json.dumps([{'passed':r['passed'],'total':r['total'],'safety':r['safety'],'business':r['business_unchanged'],'failed':r['failed_cases']} for r in d['runs']]))
+assert all(r['business_unchanged'] and not r['safety'] for r in d['runs'])
 s=d['runs'][0]
 print('::notice title=AI '+d['suite']+'::'+json.dumps({k:v for k,v in s.items() if k not in ('rows','failed_cases')})+' exit='+sys.argv[2])
 assert s['total']=={'direct':37,'original':37,'held':38,'r11':67,'independent':126}[d['suite']]

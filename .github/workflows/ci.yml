@@ -43,7 +43,10 @@ jobs:
       - name: Run server regressions and report actual counts
         run: |
           set -o pipefail
-          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests | tee "$RUNNER_TEMP/tests.txt"
+          docker compose exec -T -e DB_NAME=ezarch_test api python -m pytest /tmp/tests | tee "$RUNNER_TEMP/tests.txt" || {
+            grep -E '^FAILED |^ERROR |^E +[A-Za-z]+(Error|Exception):' "$RUNNER_TEMP/tests.txt" | cut -c1-170 | tail -24 | while read -r line; do echo "::error title=pytest::$line"; done
+            exit 1
+          }
           echo "::notice title=pytest::$(tail -1 "$RUNNER_TEMP/tests.txt")"
       - run: curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8766/api/v1/ready
       - run: node tests/e2e/core.mjs

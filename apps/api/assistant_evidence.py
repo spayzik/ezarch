@@ -106,7 +106,10 @@ def license_facts(c, user, period, q):
             if entry.get("needs_review"):
                 text += " · нужна повторная сверка суммы"
             gap = "Подтверждённая сумма вычисляется по фактической статье и документу. Проверьте условия продления."
-            if through_month is not None:
+            day = (entry.get("reconciliation") or {}).get("through_day")
+            if day and through_month:
+                text += f" · по {day:02d}.{through_month:02d}.{period} включительно"
+            elif through_month is not None:
                 text += f" · закрытые месяцы 01–{through_month:02d} {period} года"
                 gap = "Сверка относится только к закрытым месяцам. Остаток годового потенциала требует отдельных первичных документов."
         facts.append([text, link])

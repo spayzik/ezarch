@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, event, field_roles, require, who
 from .initiatives import allowed_domains
+from .identity import lock_current_role
 
 READERS = ("architect", "analyst", "ops", "director")
 Text = Annotated[str, Field(min_length=1, max_length=180)]
@@ -74,8 +75,41 @@ def search(c, user, q="", system=None, flow=None, offset=0):
     return [flat(row) for row in rows]
 
 
+def references(c, identifier, data, include_fields):
+    result = {}
+    result["routes"] = c.execute(
+        """select id,sender,receiver,data->>'environment' environment,data->>'interaction_id' interaction
+        from flows where id=any(%s) order by id""",
+        (data["flows"],),
+    ).fetchall()
+    result["links"] = c.execute(
+        """select id,service,provider,consumer,environment,flow,ends::text ends
+        from operational_links where id=any(%s) order by id""",
+        (data["services"],),
+    ).fetchall()
+    result["related"] = c.execute(
+        """select id,data->>'name' name,id=any(%s) upstream,data->'dependencies' @> %s downstream
+        from business_processes where id=any(%s) or data->'dependencies' @> %s order by id""",
+        (
+            data["dependencies"],
+            Jsonb([identifier]),
+            data["dependencies"],
+            Jsonb([identifier]),
+        ),
+    ).fetchall()
+    if include_fields:
+        fields = c.execute(
+            "select id,flow,data->>'path' path from fields where flow=any(%s) order by flow,id limit 101",
+            (data["flows"],),
+        ).fetchall()
+        result["fields"] = fields[:100]
+        result["more_fields"] = len(fields) > 100
+    return result
+
+
 def record(c, user, data, identifier=None, match=None, seed=False):
     require(user == "architect")
+    lock_current_role(c, user)
     org = c.execute("select rev from org for share").fetchone()
     require(org, "Создайте организацию", 409)
     if identifier is not None:
@@ -115,7 +149,7 @@ def record(c, user, data, identifier=None, match=None, seed=False):
         )
     require(
         not c.execute(
-            """select from flows where id=any(%s) and
+            """select 1 from flows where id=any(%s) and
         not (sender=any(%s) and receiver=any(%s))""",
             (data.flows, data.systems, data.systems),
         ).fetchone(),
@@ -124,7 +158,7 @@ def record(c, user, data, identifier=None, match=None, seed=False):
     )
     require(
         not c.execute(
-            """select from operational_links l
+            """select 1 from operational_links l
         join instances p on (p.id,p.environment)=(l.provider,l.environment)
         join instances r on (r.id,r.environment)=(l.consumer,l.environment)
         where l.id=any(%s) and (l.ends is not null or not p.system=any(%s) or not r.system=any(%s)
@@ -150,12 +184,8 @@ def record(c, user, data, identifier=None, match=None, seed=False):
         require(False, "Процесс с таким названием уже есть в этом домене", 409)
     actor = "demo" if seed else who(user)
     # Preserve routing evidence for incident-time lookups even after master edits.
-    routes = c.execute(
-        """select id,sender,receiver,data->>'environment' environment,data->>'interaction_id' interaction
-        from flows where id=any(%s) order by id""",
-        (data.flows,),
-    ).fetchall()
-    snapshot = Jsonb({**data.model_dump(), "routes": routes})
+    snapshot_data = data.model_dump()
+    snapshot = Jsonb({**snapshot_data, **references(c, row["id"], snapshot_data, True)})
 
     c.execute(
         """insert into process_revisions(id,revision,data,actor,architecture_revision,created)
@@ -278,36 +308,18 @@ def register(api, User, DB):
             "select revision,created,architecture_revision from process_revisions where id=%s order by revision desc",
             (identifier,),
         ).fetchall()
-        result["routes"] = c.execute(
-            """select id,sender,receiver,data->>'environment' environment,data->>'interaction_id' interaction
-            from flows where id=any(%s) order by id""",
-            (data["flows"],),
-        ).fetchall()
-        result["links"] = c.execute(
-            """select id,service,provider,consumer,environment,flow,ends
-            from operational_links where id=any(%s) order by id""",
-            (data["services"],),
-        ).fetchall()
+        if revision is None:
+            result.update(references(c, identifier, data, user in field_roles))
+        else:
+            for key in ("routes", "links", "related"):
+                result[key] = data.get(key, [])
+            if user in field_roles:
+                result["fields"] = data.get("fields", [])
+                result["more_fields"] = data.get("more_fields", False)
+        result["snapshot"] = revision is not None
         if user not in ("ops", "architect"):
             for service in result["links"]:
                 del service["provider"], service["consumer"]
-        result["related"] = c.execute(
-            """select id,data->>'name' name,id=any(%s) upstream,data->'dependencies' @> %s downstream
-            from business_processes where id=any(%s) or data->'dependencies' @> %s order by id""",
-            (
-                data["dependencies"],
-                Jsonb([identifier]),
-                data["dependencies"],
-                Jsonb([identifier]),
-            ),
-        ).fetchall()
-        if user in field_roles:
-            fields = c.execute(
-                "select id,flow,data->>'path' path from fields where flow=any(%s) order by flow,id limit 101",
-                (data["flows"],),
-            ).fetchall()
-            result["fields"] = fields[:100]
-            result["more_fields"] = len(fields) > 100
         return result
 
     @api.post("/processes")
@@ -323,6 +335,7 @@ def register(api, User, DB):
     @api.post("/processes/{identifier}/disruptions")
     def confirm(identifier: Identifier, data: Disruption, user=User, c=DB):
         require(user == "ops")
+        lock_current_role(c, user)
         item = c.execute(
             "select * from incident where id=%s and classification='Факт'",
             (data.incident_id,),

@@ -101,7 +101,7 @@ export default function InvoiceReconciliation({
               {contract} · {period}
             </h3>
             <p>
-              {preview.result.through_month
+              {preview.result.through_day ? "По " + preview.result.through_day + "." + preview.result.through_month + " включительно" : preview.result.through_month
                 ? "Закрыто месяцев с января · " + preview.result.through_month
                 : preview.input.complete
                   ? "Годовой комплект"

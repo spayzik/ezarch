@@ -82,6 +82,9 @@ def test_process_history_and_invalid_references():
     path = "processes/" + str(created["id"])
     assert read(path).json()["related"][0]["upstream"]
     assert read("processes/1").json()["related"][0]["downstream"]
+    original = read("processes/1?revision=1").json()
+    assert original["related"] == []
+    assert original["routes"] and original["fields"]
 
     def edit():
         return client.put(

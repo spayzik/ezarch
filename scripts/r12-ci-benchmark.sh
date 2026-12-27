@@ -67,7 +67,8 @@ api_load=$!
 python -m apps.api.worker > "$out/worker.log" 2>&1 &
 worker=$!
 wait_ready 56626 "$api_load" "$out/load-api.log"
-python scripts/r11-load.py --url http://127.0.0.1:56626 --out "$out/load.json" | tee "$out/load-summary.txt"
+load_exit=0
+python scripts/r11-load.py --url http://127.0.0.1:56626 --out "$out/load.json" | tee "$out/load-summary.txt" || load_exit=$?
 kill "$api_load" "$worker"
 wait "$api_load" || true
 wait "$worker" || true
@@ -104,3 +105,5 @@ assert not score['catalog_revision_changed']
 (out / 'inventory-repeat.json').write_text(json.dumps(last))
 PY
 node tests/e2e/r121-conflicts.mjs http://127.0.0.1:56627 "$out/owner-decisions.json"
+
+exit "$load_exit"
