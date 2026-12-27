@@ -1,3 +1,5 @@
+import { session } from "./auth";
+import PrincipalAccess from "./PrincipalAccess";
 import Directory from "./Directory";
 import { useEffect, useState } from "react";
 import { api } from "./main";
@@ -110,6 +112,7 @@ export default function Access() {
       <button onClick={() => reload()}>Загрузить сохранённые</button>
       <p role="status">{message}</p>
       <Directory />
+      {!session.demo && <PrincipalAccess />}
       <h2>История доступа</h2>
       {policy.log.map((e) => (
         <div key={e.detail.version} className="row">

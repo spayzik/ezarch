@@ -6,6 +6,11 @@ import { Link } from "react-router-dom";
 import { api } from "./main";
 
 type Field = Record<string, string>;
+type Break = {
+  field: string;
+  path: string;
+  reasons: { code: string; label: string }[];
+};
 type Snapshot = {
   revision: number;
   version: string;
@@ -30,22 +35,73 @@ export default function Versions({
   const [rows, set] = useState<Snapshot[]>();
 
   const [number, select] = useState(0);
+  const [attempt, retry] = useState(0);
+  const [error, fail] = useState("");
   useEffect(() => {
-    let mounted = true;
+    const controller = new AbortController();
+    set(undefined);
+    fail("");
     api(
       "contracts?" +
         new URLSearchParams(revision ? { flow, revision } : { flow }),
-    ).then((x) => {
-      if (mounted) set(x);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [flow, revision]);
+      undefined,
+      "",
+      undefined,
+      undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) set(data);
+      })
+      .catch((e: Error) => {
+        if (!controller.signal.aborted) fail(e.message);
+      });
+    return () => controller.abort();
+  }, [flow, revision, attempt]);
+  const selected = rows?.find((x) => x.revision === number) ?? rows?.[0];
+  const previous =
+    selected && rows ? rows[rows.indexOf(selected) + 1] : undefined;
+  const [assessment, setAssessment] = useState<{
+    key: string;
+    risks?: Break[];
+    error?: boolean;
+  }>();
+  const older = previous?.revision;
+  const newer = selected?.revision;
+  const comparison = JSON.stringify([flow, older, newer, attempt]);
+  useEffect(() => {
+    if (!older || !newer) return;
+    const controller = new AbortController();
+    api(
+      "contracts/compatibility?" +
+        new URLSearchParams({
+          flow,
+          older: String(older),
+          newer: String(newer),
+        }),
+      undefined,
+      "",
+      undefined,
+      undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setAssessment({ key: comparison, risks: data.potential_breaks });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setAssessment({ key: comparison, error: true });
+      });
+    return () => controller.abort();
+  }, [comparison, flow, older, newer]);
+  if (error)
+    return (
+      <Feedback kind="error" text={error} retry={() => retry(attempt + 1)} />
+    );
   if (!rows) return <Feedback kind="loading" text="Загрузка версий…" />;
-  const selected = rows.find((x) => x.revision === number) || rows[0];
   if (!selected) return <Empty>Нет доступных снимков контракта</Empty>;
-  const previous = rows[rows.indexOf(selected) + 1];
+  const compatibility = assessment?.key === comparison ? assessment : undefined;
   const names = new Set(
     [...selected.fields, ...(previous?.fields || [])].map((f) => f.external_id),
   );
@@ -91,6 +147,34 @@ export default function Versions({
                   .join(", ")}
               </p>
             </>
+          )}
+          {previous && (
+            <section aria-label="Совместимость контракта">
+              <h3>Потенциальная несовместимость</h3>
+              {compatibility?.error ? (
+                <Feedback
+                  kind="error"
+                  text="Не удалось проверить совместимость"
+                  retry={() => retry(attempt + 1)}
+                />
+              ) : !compatibility?.risks ? (
+                <p role="status">Сравниваем ревизии…</p>
+              ) : compatibility.risks.length ? (
+                <ul>
+                  {compatibility.risks.map((item) => (
+                    <li key={item.field}>
+                      {item.path || item.field} ·{" "}
+                      {item.reasons.map((reason) => reason.label).join(" · ")}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>
+                  Проверенные изменения полей не требуют предупреждения.
+                  Проверьте правила потребителей отдельно.
+                </p>
+              )}
+            </section>
           )}
           <table>
             <thead>
