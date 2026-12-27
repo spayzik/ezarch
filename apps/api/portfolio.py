@@ -35,14 +35,19 @@ def report(
 ):
     data = breakdown(c, period, kind, domain, user=user)
     ledger = contracts(c, period, domain, user=user)
-    # Estimates and documented effects have separate ledgers. A contract with
-    # a proof must not also contribute a future opportunity in the same year.
+    # Elapsed and future periods are disjoint. Only the remainder contributes
+    # to opportunity totals, and an interim proof cannot be resimulated.
     opportunities = [
         entry
         for entry in ledger
-        if entry["estimate"] is not None and entry["net"] is None
+        if entry["estimate"] is not None
+        and entry["remaining_potential"] is not None
+        and (
+            entry["net"] is None
+            or (entry.get("reconciliation") or {}).get("through_month")
+        )
     ]
-    selectable = [x for x in opportunities if not x.get("blocked")]
+    selectable = [x for x in opportunities if x["net"] is None and not x.get("blocked")]
     focus = max(selectable, key=lambda x: x["estimate"]["potential"], default=None)
     if simulation:
         focus = next(
@@ -75,11 +80,15 @@ def report(
             }
         )
     potential = (
-        sum(x["estimate"]["potential"] for x in opportunities)
+        sum(Decimal(x["remaining_potential"]) for x in opportunities)
         if opportunities
         else None
     )
-    if ledger and all(x["net"] is not None and not x["needs_review"] for x in ledger):
+    if (
+        potential is None
+        and ledger
+        and all(x["net"] is not None and not x["needs_review"] for x in ledger)
+    ):
         potential = Decimal(0)
     confirmed = (
         sum(x["terms"]["confirmed_savings_rub"] for x in ledger) if ledger else None
@@ -92,8 +101,11 @@ def report(
     ]
     if realized:
         confirmed = (confirmed or Decimal(0)) + sum(realized)
+    documented_contracts = {
+        x["terms"]["contract"]: x["terms"]["confirmed_savings_rub"] for x in ledger
+    }
     approved = sum(
-        x["amount"]
+        max(Decimal(0), x["amount"] - documented_contracts.get(x["contract"], 0))
         for x in decisions
         if x["status"] == "approved" and not x["conflict"]
     )
@@ -105,17 +117,21 @@ def report(
     if additional:
         potential = (potential or Decimal(0)) + sum(additional)
     visible = [r["id"] for r in data["rows"]]
-    plans = c.execute(
-        """with eligible as (
-       select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s and plan->>'system'=any(%s) and plan->>'replacement'=any(%s)
-    )
-    select a.*,exists(select 1 from eligible b where b.id<>a.id and
-        (a.plan->>'system' in (b.plan->>'system',b.plan->>'replacement')
-        or a.plan->>'replacement' in (b.plan->>'system',b.plan->>'replacement'))) as overlap
-    from eligible a
-    order by a.id desc limit 26""",
-        (str(period), visible, visible),
-    ).fetchall()
+    # The historical payload can contain third-party systems and opaque
+    # dependency text. Its main pair cannot establish the scope of those facts.
+    plans = []
+    if not data["restricted"]:
+        plans = c.execute(
+            """with eligible as (
+           select * from scenarios where coalesce(plan->'inputs'->>'period','2026')=%s and plan->>'system'=any(%s) and plan->>'replacement'=any(%s)
+        )
+        select a.*,exists(select 1 from eligible b where b.id<>a.id and
+            (a.plan->>'system' in (b.plan->>'system',b.plan->>'replacement')
+            or a.plan->>'replacement' in (b.plan->>'system',b.plan->>'replacement'))) as overlap
+        from eligible a
+        order by a.id desc limit 26""",
+            (str(period), visible, visible),
+        ).fetchall()
     comparison = []
     for year in (period - 1, period):
         for mode in ("plan", "actual"):
@@ -188,7 +204,7 @@ def register(api, User, DB):
         user=User,
         c=DB,
     ):
-        require(user in ("director", "finance"))
+        initiatives.finance_read(c, user)
         return report(
             c, period, kind, minimum, domain, user=user, simulation=simulation
         )
@@ -198,6 +214,7 @@ def register(api, User, DB):
         period: int = 2026,
         domain: str = "",
         kind: Literal["plan", "actual"] = "plan",
+        format: Literal["csv", "xlsx"] = "csv",
         user=User,
         c=DB,
     ):
@@ -205,7 +222,7 @@ def register(api, User, DB):
 
         from fastapi import Response
 
-        require(user in ("director", "finance"))
+        initiatives.finance_read(c, user)
         view = report(c, period, kind, domain=domain, user=user)
         out = io.StringIO()
         headers = [
@@ -233,11 +250,32 @@ def register(api, User, DB):
             "evidence",
             "reason",
         ]
-        writer = csv.DictWriter(out, fieldnames=headers)
-        writer.writeheader()
+        if format == "xlsx":
+            from openpyxl import Workbook
+            from openpyxl.cell import WriteOnlyCell
+
+            book = Workbook(write_only=True)
+            sheet = book.create_sheet("EzCost")
+            sheet.append(headers)
+        else:
+            writer = csv.DictWriter(out, fieldnames=headers)
+            writer.writeheader()
 
         def add(category, **row):
             cells = {"type": category, "period": period, **row}
+            if format == "xlsx":
+                values = []
+                for key in headers:
+                    value = cells.get(key)
+                    if isinstance(value, (str, Decimal)):
+                        # Preserve every decimal digit and write untrusted strings as text.
+                        cell = WriteOnlyCell(sheet, value=str(value))
+                        cell.data_type = "s"
+                        values.append(cell)
+                    else:
+                        values.append(value)
+                sheet.append(values)
+                return
             writer.writerow(
                 {
                     k: (
@@ -259,7 +297,11 @@ def register(api, User, DB):
                         system=row["id"],
                         owner=row["owner"],
                         included=included,
-                        **{k: v for k, v in line.items() if k in headers},
+                        **{
+                            k: Decimal(v) if k == "amount" else v
+                            for k, v in line.items()
+                            if k in headers
+                        },
                     )
             if row["exact_amount"] is None:
                 add("missing", kind=kind, system=row["id"], owner=row["owner"])
@@ -270,7 +312,7 @@ def register(api, User, DB):
                     kind=kind,
                     source=item["reference"],
                     vendor=item["vendor"],
-                    amount=item["exact_remaining"],
+                    amount=Decimal(item["exact_remaining"]),
                 )
         for row in view["renewals"]:
             add(
@@ -310,14 +352,34 @@ def register(api, User, DB):
                 and item["status"] == "candidate"
                 and not item["conflict"]
                 else None,
-                approved=item["exact_amount"]
+                approved=max(
+                    Decimal(0),
+                    item["amount"]
+                    - next(
+                        (
+                            Decimal(r["confirmed"])
+                            for r in view["renewals"]
+                            if r["contract"] == item["contract"]
+                        ),
+                        Decimal(0),
+                    ),
+                )
                 if item["status"] == "approved" and not item["conflict"]
                 else None,
+            )
+        attachment = {
+            "Content-Disposition": f'attachment; filename="ezcost-{period}-{kind}.{format}"'
+        }
+        if format == "xlsx":
+            binary = io.BytesIO()
+            book.save(binary)
+            return Response(
+                binary.getvalue(),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers=attachment,
             )
         return Response(
             out.getvalue().encode("utf-8-sig"),
             media_type="text/csv",
-            headers={
-                "Content-Disposition": f'attachment; filename="ezcost-{period}-{kind}.csv"'
-            },
+            headers=attachment,
         )

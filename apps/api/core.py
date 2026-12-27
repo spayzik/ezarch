@@ -56,19 +56,34 @@ def require(ok, msg="Недостаточно прав", status=403):
 field_roles = roles[1:5] + ["auditor"]
 
 
+PERSON_REFERENCE_FIELDS = (
+    "business_owner_id",
+    "technical_owner_id",
+    "analyst_id",
+    "deputy_id",
+)
+
+
 def visible(user, k):
     require(user in roles and k in columns)
     if k in ("fields", "mapping"):
         require(user in field_roles)
-    if user == "auditor":
-        return "scoped_" + k
-    if user != "sales_reader":
-        return k
     sales = "select * from systems where data->>'domain'='Продажи'"
-    if k == "systems":
-        return f"({sales})"
-    return f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
-    join ({sales}) b on b.id=f.receiver)"""
+    if user == "auditor":
+        table = "scoped_" + k
+    elif user == "sales_reader":
+        table = (
+            f"({sales})"
+            if k == "systems"
+            else f"""(select f.* from flows f join ({sales}) a on a.id=f.sender
+              join ({sales}) b on b.id=f.receiver)"""
+        )
+    else:
+        table = k
+    if k == "systems" and user not in roles[1:5]:
+        keys = ",".join(f"'{field}'" for field in PERSON_REFERENCE_FIELDS)
+        return f"(select id,uid,data-array[{keys}] as data from {table} visible_system)"
+    return table
 
 
 def catalog(c, user):
@@ -173,7 +188,10 @@ def validate(c, items):
 
 
 def draft(c, user, items, base):
+    from .identity import lock_current_role
+
     require(user == "analyst")
+    lock_current_role(c, user)
     require(
         c.execute("select rev from org for update").fetchone()["rev"] == base,
         "Версия изменилась",
@@ -196,6 +214,9 @@ def draft(c, user, items, base):
 
 
 def advance(c, user, id, action, match=None):
+    from .identity import lock_current_role
+
+    lock_current_role(c, user)
     row = c.execute("select * from changes where id=%s for update", (id,)).fetchone()
     require(row, "Нет проекта", 404)
     from .contracts import capture, signature, touched, validate_versions
@@ -257,6 +278,14 @@ def advance(c, user, id, action, match=None):
         from .peer import verify_publication
 
         verify_publication(c, row)
+        from .systems import check_owner_assignment
+
+        for index, (kind, data) in enumerate(row["body"]):
+            if kind == "systems":
+                baseline = row["baseline"]
+                check_owner_assignment(
+                    c, data, baseline[index] if baseline else None, 409
+                )
         versions = validate_versions(c, row["body"])
         affected = touched(c, row["body"])
         if row["removed_fields"]:

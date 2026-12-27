@@ -19,6 +19,8 @@ def main():
     for path in mounts:
         if not (root / path).is_dir():
             parser.error(f"Missing directory {path}")
+    if (root / "fixtures").is_dir():
+        mounts["fixtures"] = "/src/fixtures"
     volumes = [
         {
             "type": "bind",

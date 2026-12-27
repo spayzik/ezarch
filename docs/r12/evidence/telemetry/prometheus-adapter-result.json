@@ -1,0 +1,53 @@
+{
+  "checks_passed": 4,
+  "endpoint": "http://127.0.0.1:19091",
+  "observations": {
+    "initial": {
+      "elapsed_seconds": 0.662,
+      "availability": "Доступен",
+      "status": "Получены показатели",
+      "values": [
+        {
+          "name": "up",
+          "value": 1.0,
+          "age": 1,
+          "observed": "2026-12-27T12:30:32.792000+00:00",
+          "status": "Норма"
+        }
+      ]
+    },
+    "other_environment": {
+      "availability": "Нет актуальных данных",
+      "status": "Нет наблюдений",
+      "values": []
+    },
+    "scrape_failure": {
+      "elapsed_seconds": 8.898,
+      "availability": "Отказ",
+      "status": "Получены показатели",
+      "values": [
+        {
+          "name": "up",
+          "value": 0.0,
+          "age": 1,
+          "observed": "2026-12-27T12:30:41.039000+00:00",
+          "status": "Отказ"
+        }
+      ]
+    },
+    "recovery": {
+      "elapsed_seconds": 10.965,
+      "availability": "Доступен",
+      "status": "Получены показатели",
+      "values": [
+        {
+          "name": "up",
+          "value": 1.0,
+          "age": 2,
+          "observed": "2026-12-27T12:30:42.766000+00:00",
+          "status": "Норма"
+        }
+      ]
+    }
+  }
+}

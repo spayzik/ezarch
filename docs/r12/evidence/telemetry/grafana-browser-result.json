@@ -1,0 +1,9 @@
+{
+  "app_generated_link": "http://127.0.0.1:13331/d/ezarch-local?var-instance=telemetry-demo&var-environment=TEST&from=1798374521691&to=1798375156691",
+  "panel": "Доступность источника",
+  "datasource": "ezarch-local",
+  "up": 1,
+  "browser": "156.0.8078.79",
+  "blocked_external_origins": [],
+  "screenshot": "grafana-dashboard.png"
+}

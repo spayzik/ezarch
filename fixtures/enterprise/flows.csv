@@ -1,0 +1,11 @@
+external_id,interaction_id,interaction_name,local_code,sender,receiver,role,reply_to,format,label,environment,transport,owner_group
+R12-F1,INT-R12-1,Заявка на закупку,E1,PROC,ERP,event,,JSON,Заявка на закупку,PROD,HTTP,procurement
+R12-F2,INT-R12-2,Факт закупок,E2,ERP,BI,event,,JSON,Факт закупок,PROD,HTTP,bi
+R12-F3,INT-R12-3,Данные сделки для договора,E3,CRM,LEGAL,event,,JSON,Данные сделки для договора,PROD,HTTP,legal
+R12-F4,INT-R12-4,Согласование договора,E4,LEGAL,DOC,event,,JSON,Согласование договора,PROD,HTTP,doc
+R12-F5,INT-R12-5,Статус согласования,E5,DOC,PORTAL,event,,JSON,Статус согласования,PROD,HTTP,portal
+R12-F6,INT-R12-6,Обращение сотрудника,E6,PORTAL,SD,event,,JSON,Обращение сотрудника,PROD,HTTP,support
+R12-F7,INT-R12-7,Событие доступности,E7,SD,BI,event,,JSON,Событие доступности,PROD,HTTP,support
+R12-F8,INT-R12-8,Группа доступа,E8,IAM,PORTAL,event,,JSON,Группа доступа,PROD,HTTP,security
+R12-F9,INT-R12-9,Справочник поставщиков,E9,MDM,PROC,event,,JSON,Справочник поставщиков,PROD,HTTP,procurement
+R12-F10,INT-R12-10,Обезличенные метаданные документов,E10,DOC,AI,event,,JSON,Обезличенные метаданные документов,PROD,HTTP,ml

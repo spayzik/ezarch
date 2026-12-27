@@ -1,0 +1,39 @@
+.systemCompleteness {
+  max-width: 44rem;
+  margin-block: 1rem 0.5rem;
+}
+.systemCompleteness > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.8rem;
+  justify-content: space-between;
+}
+.systemCompleteness progress {
+  display: block;
+  width: 100%;
+  height: 0.4rem;
+  margin-block: 0.45rem;
+  accent-color: #155bc6;
+}
+.systemProfileRows {
+  display: block;
+  margin-block: 0.5rem 1rem;
+}
+.systemProfileRows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+  gap: 0.3rem 1rem;
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+.systemProfileRows dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+@media (max-width: 510px) {
+  .systemProfileRows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

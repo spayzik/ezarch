@@ -24,7 +24,7 @@ from .core import Jsonb, event, require, tx, who
 from .discovery import digest, owner_source, sync
 from .feed_formats import FORMATS, PRIVATE, project
 from .feed_transport import decode, read_http
-from .initiatives import allowed_domains
+from .initiatives import global_finance
 from .jobs import enqueue
 
 
@@ -232,10 +232,10 @@ class Upload(BaseModel):
         return "file"
 
 
-def permissions(c, user):
+def permissions(c, user, *, write=False):
     require(user in ("security", "analyst", "architect", "finance"))
     if user == "finance":
-        require(allowed_domains(c, user) is None)
+        global_finance(c, user, write=write)
 
 
 def configured(c, feed):
@@ -525,7 +525,7 @@ def register(api, User, DB):
 
     @api.post("/feed-files")
     def upload(data: Upload, user=User, c=DB):
-        permissions(c, user)
+        permissions(c, user, write=bool(data.expected))
         require(data.kind in formats(user))
         require(data.observed_at.tzinfo, "Укажите время с часовым поясом", 422)
         require(c.execute("select 1 from org").fetchone(), "Создайте организацию", 409)
@@ -568,7 +568,7 @@ def register(api, User, DB):
 
     @api.post("/feeds/{name}/settings")
     def settings(name: str, data: Settings, user=User, c=DB):
-        permissions(c, user)
+        permissions(c, user, write=True)
         feed = next((x for x in feeds() if x.name == name and x.allowed(user)), None)
         require(feed and user in ("security", "finance", "architect"))
         c.execute("select pg_advisory_xact_lock(hashtext(%s))", (feed.actor,))
@@ -629,7 +629,7 @@ def register(api, User, DB):
 
     @api.post("/feeds/{name}")
     def poll(name: str, check: bool = False, preview: bool = False, user=User, c=DB):
-        permissions(c, user)
+        permissions(c, user, write=True)
         require(not (check and preview), "Выберите одну операцию", 422)
         feed = next((x for x in feeds() if x.name == name and x.allowed(user)), None)
         require(

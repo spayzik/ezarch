@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source")
     parser.add_argument("restored")
+    parser.add_argument("--period", type=int, action="append")
     args = parser.parse_args()
     for url in (args.source, args.restored):
         assert urlparse(url).hostname == "127.0.0.1"
@@ -32,7 +33,8 @@ def main():
                 .json()
             )
 
-        for period in (2026, 2027):
+        periods = args.period or [2026, 2027]
+        for period in periods:
             path = f"portfolio?period={period}"
             assert get(args.source, path, "director") == get(
                 args.restored, path, "director"
@@ -63,7 +65,7 @@ def main():
             json.dumps(
                 {
                     "pass": True,
-                    "portfolio_equal": [2026, 2027],
+                    "portfolio_equal": periods,
                     "denials": [403, 403],
                     "draft": result["id"],
                     "revision": base,

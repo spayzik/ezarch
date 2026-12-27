@@ -13,6 +13,7 @@ from . import (
     assistant,
     attestation,
     comments,
+    compatibility,
     contracts,
     discovery,
     documents,
@@ -32,6 +33,8 @@ from . import (
     operations,
     peer,
     portfolio,
+    principal_admin,
+    quality,
     scenarios,
     systems,
     topology,
@@ -76,13 +79,37 @@ def ready(c=DB):
 
 def seed(c, dataset="north", include_routes=False):
     require(identity.DEMO, "В защищённом режиме демоданные запрещены")
-    require(dataset in ("north", "publication"), "Неизвестный набор", 422)
+    require(dataset in ("north", "publication", "enterprise"), "Неизвестный набор", 422)
     c.execute("lock table org in exclusive mode")
-    north = dataset == "north"
+    north = dataset in ("north", "enterprise")
     folder = Path("fixtures") if north else Path("fixtures/publication")
     files = {
         k + ".csv": (folder / (k + ".csv")).read_text(encoding="utf-8") for k in columns
     }
+    if dataset == "enterprise":
+        for key in ("systems", "flows", "fields"):
+            file = key + ".csv"
+            extension = Path("fixtures/enterprise", file).read_text(encoding="utf-8")
+            source_header, _, source_rows = files[file].lstrip("\ufeff").partition("\n")
+            header, _, extra_rows = extension.partition("\n")
+            # The systems fixture contains separate finance data. Its extra
+            # column is ignored by master import and left empty on new rows.
+            if key == "systems":
+                require(
+                    source_header.rstrip() == header + ",plan_rub_2026",
+                    "Неверная схема демоинвентаря",
+                    500,
+                )
+                extra_rows = "".join(line + ",\n" for line in extra_rows.splitlines())
+            else:
+                require(
+                    source_header.rstrip() == header,
+                    "Неверная схема демоинвентаря",
+                    500,
+                )
+            files[file] = (
+                source_header.rstrip() + "\n" + source_rows.rstrip() + "\n" + extra_rows
+            )
     items = parse(files)
     existing = c.execute("select * from org").fetchone()
     if existing:
@@ -108,7 +135,14 @@ def seed(c, dataset="north", include_routes=False):
     else:
         c.execute(
             "insert into org(id,name,domain,dataset) values(1,%s,'Продажи',%s)",
-            ("Север" if north else "Публикация цен", dataset),
+            (
+                {
+                    "north": "Север",
+                    "enterprise": "Север · Enterprise",
+                    "publication": "Публикация цен",
+                }[dataset],
+                dataset,
+            ),
         )
         i = draft(c, "analyst", items, 0)["id"]
         imports.attach(
@@ -158,7 +192,7 @@ class Setup(BaseModel):
     domain: str = Field(min_length=1)
     demo: bool = False
     include_routes: bool = False
-    dataset: Literal["north", "publication"] = "north"
+    dataset: Literal["north", "publication", "enterprise"] = "north"
 
 
 @api.post("/setup")
@@ -287,6 +321,14 @@ def job(id: int, user=User, c=DB):
                 }
     if kind == "import":
         require(user == "analyst")
+        if row["status"] == "done":
+            receipt = c.execute(
+                """select a.answer->'id' project_id from applied a
+                where a.actor=%s and a.key=%s and a.body->0=to_jsonb(%s::bigint)""",
+                (who(user), f"job-{id}", id),
+            ).fetchone()
+            if receipt and receipt["project_id"]:
+                row["project_id"] = receipt["project_id"]
     return row
 
 
@@ -300,6 +342,7 @@ def apply(
     c=DB,
 ):
     require(user == "analyst")
+    identity.lock_current_role(c, user)
     c.execute("select rev from org for update")
     body = [id, base, selected]
     saved = c.execute(
@@ -347,11 +390,13 @@ portfolio.register(api, User, DB)
 monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
+compatibility.register(api, User, DB)
 jobs.register(api, User, DB)
 feeds.register(api, User, DB)
 expenses.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
+principal_admin.register(api, User, DB)
 alias_ledger.register(api, User, DB)
 attestation.register(api, User, DB)
 licenses.register(api, User, DB)
@@ -367,6 +412,7 @@ comments.register(api, User, DB)
 finance_import.register(api, User, DB)
 peer.register(api, User, DB)
 onboarding.register(api, User, DB)
+quality.register(api, User, DB)
 app.include_router(api)
 
 

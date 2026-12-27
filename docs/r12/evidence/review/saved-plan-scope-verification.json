@@ -1,0 +1,26 @@
+{
+  "regression": "test_saved_plans_hide_unverified_historical_scope_after_access_narrows",
+  "baseline_sha": "3a8434491bb7acdb9fe921cf9657b6099c500b32",
+  "before": {
+    "result": "FAIL_EXPECTED",
+    "exit_code": 1,
+    "saved_plans_visible": 25,
+    "more_plans": true,
+    "out_of_scope_live_process_visible": true
+  },
+  "after": {
+    "result": "PASS",
+    "exit_code": 0,
+    "saved_plans_visible": 0,
+    "more_plans": false,
+    "out_of_scope_live_process_visible": false,
+    "in_scope_live_process_visible": true,
+    "history_restored_with_unrestricted_scope": true,
+    "duration_seconds": 37.89
+  },
+  "verified_on": "isolated synthetic PostgreSQL and actual FastAPI routes",
+  "files": {
+    "saved-and-live-before.txt": "8871f600f4ee62c191de06906148ed4dbee8e288f6a76abdb8d8b160cf6782f1",
+    "saved-and-live-after.txt": "fdaece0595322157be0920d8a452afcd4bd9ff9805ae5c77489a395ad102024d"
+  }
+}

@@ -7,7 +7,8 @@ from hashlib import sha256
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from .core import Jsonb, columns, require, roles, who
+from .core import Jsonb, columns, event, require, roles, who
+from .identity import lock_current_role
 from .sheets import spreadsheet
 
 
@@ -21,6 +22,11 @@ class Settings(BaseModel):
 class Files(Settings):
     files: dict[str, str] = Field(max_length=32)
     owners: dict[str, str] = Field(default_factory=dict, max_length=5000)
+
+
+class Rebase(BaseModel):
+    expected_base: int = Field(ge=0)
+    selected: list[int] = Field(max_length=5000)
 
 
 def digest(data):
@@ -421,6 +427,86 @@ def register(api, User, DB):
             (Jsonb(selected), id),
         )
         return {"saved": len(selected)}
+
+    @api.post("/imports/{id}/rebase")
+    def rebase(id: int, data: Rebase, user=User, c=DB):
+        require(user == "analyst")
+        lock_current_role(c, user)
+        require(
+            c.execute("select 1 from org for share").fetchone(),
+            "Организация не настроена",
+            409,
+        )
+        row = c.execute(
+            "select result from jobs where id=%s and actor=%s and kind='import' and status='done' for update",
+            (id, who(user)),
+        ).fetchone()
+        require(row, "Загрузка недоступна", 404)
+        saved = row["result"]
+        require(
+            saved.get("base") == data.expected_base,
+            "Предпросмотр уже изменён. Откройте его заново.",
+            409,
+        )
+        require(
+            not c.execute(
+                "select 1 from applied where actor=%s and body->0=to_jsonb(%s::bigint)",
+                (who(user), id),
+            ).fetchone(),
+            "Для этой загрузки уже создан проект",
+            409,
+        )
+        items = saved.get("items", [])
+        proof = saved.get("evidence", [])
+        selection = set(data.selected)
+        require(
+            items
+            and len(items) == len(proof)
+            and saved.get("namespace")
+            and len(selection) == len(data.selected)
+            and all(0 <= i < len(items) for i in selection),
+            "Нужны строки предпросмотра с основаниями и корректный выбор",
+            422,
+        )
+        records = [
+            {
+                "kind": kind,
+                "data": record,
+                "file": value["file"],
+                "line": value["line"],
+                "checksum": value["checksum"],
+                "error": "",
+            }
+            for (kind, record), value in zip(items, proof, strict=True)
+        ]
+        refreshed = preview(
+            c,
+            {
+                "rows": records,
+                "namespace": saved["namespace"],
+                "ignored": saved["ignored"],
+            },
+        )
+        selected_ids = {(items[i][0], items[i][1]["external_id"]) for i in selection}
+        old_dupes = {
+            key for group in saved.get("duplicates", []) for key in group["ids"]
+        }
+        new_dupes = {
+            key for group in refreshed.get("duplicates", []) for key in group["ids"]
+        } - old_dupes
+        refreshed["selection"] = [
+            i
+            for i, (kind, value) in enumerate(refreshed["items"])
+            if (kind, value["external_id"]) in selected_ids
+            and not (kind == "systems" and value["external_id"] in new_dupes)
+        ]
+        refreshed["errors"] = [
+            *saved.get("errors", []),
+            *refreshed["errors"],
+        ]
+        c.execute("update jobs set result=%s where id=%s", (Jsonb(refreshed), id))
+        event(c, user, "import_rebase", {"job": id, "base": refreshed["base"]})
+        return {"base": refreshed["base"], "retained": len(refreshed["selection"])}
 
     @api.get("/import-profiles")
     def profiles(user=User, c=DB):

@@ -1,0 +1,38 @@
+{
+  "test_fixtures": "synthetic only",
+  "scoped_suite": {
+    "passed": 37,
+    "warnings": 4,
+    "reported_seconds": 589.93,
+    "schema": "036"
+  },
+  "partial_effect_followup": {
+    "passed": 1,
+    "deselected": 5,
+    "warnings": 4
+  },
+  "local_qwen_probe": [
+    {
+      "mode": "docker_4_threads",
+      "max_tokens": 3,
+      "http_code": 0,
+      "seconds": 55.001135
+    },
+    {
+      "mode": "native_4_threads",
+      "max_tokens": 3,
+      "http_code": 200,
+      "seconds": 22.383719
+    },
+    {
+      "mode": "native_1_thread",
+      "max_tokens": 3,
+      "http_code": 200,
+      "seconds": 5.068722
+    }
+  ],
+  "diagnostic_was_interrupted": true,
+  "diagnostic_attempts": 3,
+  "original_reference": "R11 prior pinned Qwen3 1.7B Q4_K_M",
+  "notes": "Structured R11 diagnostic stopped after repeated local timeouts. This file is not a scored sealed run."
+}

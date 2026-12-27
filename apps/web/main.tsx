@@ -1,5 +1,6 @@
 import WorkspaceForm from "./WorkspaceForm";
 import { useAccessRevision } from "./useAccessRevision";
+import Quality from "./Quality";
 import Onboarding from "./Onboarding";
 import FullMap from "./FullMap";
 import {
@@ -520,7 +521,10 @@ function App() {
     ]);
   if (author) links.push(["imports", "Загрузка", Upload]);
   if (author || role === "architect")
-    links.push(["review", "Сверка данных", Inbox]);
+    links.push(
+      ["review", "Сверка данных", Inbox],
+      ["quality", "Качество данных", Activity],
+    );
   if (["finance", "director"].includes(role))
     links.push(["portfolio", "ИТ-портфель", ChartColumn]);
   if (["finance", "director"].includes(role))
@@ -834,6 +838,7 @@ function App() {
     costs: ["finance", "director"].includes(role) && <Licenses />,
     portfolio: ["finance", "director"].includes(role) && <Portfolio />,
     review: (author || role === "architect") && <Review />,
+    quality: (author || role === "architect") && <Quality />,
     documents:
       technical && role !== "auditor" ? (
         <DocumentPage key={id} id={id} />

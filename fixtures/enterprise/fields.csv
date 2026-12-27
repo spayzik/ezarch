@@ -1,0 +1,11 @@
+external_id,flow_id,contract_version,path,type,required,nullable,master_id
+R12-P1,R12-F1,1.0,purchaseRequest,String,true,false,PROC
+R12-P2,R12-F2,1.0,purchaseAmount,"Decimal(18,2)",true,false,ERP
+R12-P3,R12-F3,1.0,opportunityId,String,true,false,CRM
+R12-P4,R12-F4,1.0,contractId,String,true,false,LEGAL
+R12-P5,R12-F5,1.0,approvalStatus,String,true,false,DOC
+R12-P6,R12-F6,1.0,ticketTopic,String,true,false,PORTAL
+R12-P7,R12-F7,1.0,incidentType,String,true,false,SD
+R12-P8,R12-F8,1.0,groupCode,String,true,false,IAM
+R12-P9,R12-F9,1.0,supplierCode,String,true,false,MDM
+R12-P10,R12-F10,1.0,documentKind,String,true,false,DOC

@@ -50,7 +50,7 @@ type Row = {
   };
   needs_review: boolean;
   owner: string;
-  reconciliation?: { id: number; complete: boolean };
+  reconciliation?: { id: number; complete: boolean; through_month?: number };
   document?: string;
   reference?: string;
   baseline: number;
@@ -479,11 +479,13 @@ function LicenseView() {
                 <h2>
                   {r.needs_review
                     ? "На проверке"
-                    : r.net !== null
-                      ? "Сверено"
-                      : e
-                        ? rub(e.exact_potential)
-                        : "Не определён"}
+                    : r.reconciliation?.through_month
+                      ? rub(r.remaining_potential)
+                      : r.net !== null
+                        ? "Сверено"
+                        : e
+                          ? rub(e.exact_potential)
+                          : "Не определён"}
                 </h2>
               </div>
               <div>
@@ -520,6 +522,10 @@ function LicenseView() {
                 )}
                 <b>
                   Документ {r.document}
+                  {r.reconciliation?.through_month
+                    ? " · закрыто месяцев с января: " +
+                      r.reconciliation.through_month
+                    : ""}
                   {r.reference && " · статья " + r.reference}
                 </b>
                 <p>

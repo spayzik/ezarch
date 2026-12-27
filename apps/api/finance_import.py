@@ -134,7 +134,7 @@ def reconcile(c, data):
 def register(api, User, DB):
     @api.post("/costs/import")
     def upload(data: LedgerFile, user=User, c=DB):
-        global_finance(c, user)
+        global_finance(c, user, write=bool(data.expected))
         result = reconcile(c, data)
         if data.expected and result["changes"]:
             event(
