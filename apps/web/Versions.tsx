@@ -105,12 +105,13 @@ export default function Versions({
   const names = new Set(
     [...selected.fields, ...(previous?.fields || [])].map((f) => f.external_id),
   );
+  const selectedRevision = selected.revision;
   async function restore() {
     const project = await api(
       "contracts/restore?" +
         new URLSearchParams({
           flow,
-          revision: String(selected.revision),
+          revision: String(selectedRevision),
           base: String(base),
         }),
       {},
