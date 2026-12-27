@@ -25,3 +25,114 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.quality {
+  max-width: 88rem;
+}
+.qualityLayout {
+  display: grid;
+  grid-template-columns: minmax(230px, 290px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.qualityLayout .qualityMetrics {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  background: white;
+  padding: 0;
+}
+.qualityLayout .qualityMetrics a {
+  margin: 0;
+  color: #243650;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  min-height: 40px;
+  transition: background-color 140ms;
+}
+.qualityLayout .qualityMetrics a:hover {
+  background: #f3f6fa;
+}
+.qualityLayout .qualityMetrics a[aria-current] {
+  border-left-color: var(--blue);
+  background: #e9f2ff;
+  font-weight: 600;
+  color: #104caa;
+}
+.qualityQueue h2 {
+  margin-top: 6px;
+}
+.qualityQueue > p {
+  color: var(--secondary-text);
+}
+.qualityQueue table {
+  width: 100%;
+  table-layout: fixed;
+}
+.qualityQueue th:first-child {
+  width: 48%;
+}
+.qualityQueue :is(th, td) {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: 12px 8px;
+}
+.qualityQueue small {
+  display: block;
+  margin-top: 4px;
+  color: var(--secondary-text);
+}
+.qualityQueue .reviewedRow {
+  background: #edf4ff;
+}
+.qualityMobile {
+  display: none;
+}
+@media (max-width: 900px) {
+  .qualityLayout {
+    display: block;
+  }
+  .qualityLayout .qualityMetrics {
+    display: none;
+  }
+  .qualityMobile {
+    display: grid;
+    margin-bottom: 18px;
+    gap: 6px;
+  }
+  .qualityMobile select {
+    width: 100%;
+    min-width: 0;
+  }
+  .qualityQueue table,
+  .qualityQueue tbody {
+    display: block;
+  }
+  .qualityQueue thead {
+    display: none;
+  }
+  .qualityQueue tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 12px 0;
+    border-top: 1px solid #dfe5ee;
+  }
+  .qualityQueue td {
+    border: 0;
+    padding: 4px;
+    display: block;
+  }
+  .qualityQueue td:first-child {
+    grid-column: 1/-1;
+  }
+  .qualityQueue td:nth-child(2)::before {
+    content: "Команда · ";
+    color: var(--secondary-text);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qualityLayout .qualityMetrics a {
+    transition: none;
+  }
+}

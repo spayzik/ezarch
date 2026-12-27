@@ -77,9 +77,37 @@ def register(api, User, DB):
             + ") q where key>%s order by key limit 26",
             (after,),
         ).fetchall()
+        metadata = {}
+        ids = [row["key"] for row in entries[:25]]
+        if metric == "contracts":
+            metadata = {
+                r["id"]: r
+                for r in c.execute(
+                    """select id,data->>'owner_group' owner,data->>'interaction_name' name,
+                    data->>'sender' sender,data->>'receiver' receiver from flows where id=any(%s)""",
+                    (ids,),
+                )
+            }
+        elif metric == "origins":
+            metadata = {
+                r["id"]: r
+                for r in c.execute(
+                    """select p.id,f.data->>'owner_group' owner from fields p join flows f on f.id=p.flow where p.id=any(%s)""",
+                    (ids,),
+                )
+            }
+        elif metric == "overdue":
+            metadata = {
+                r["id"]: r
+                for r in c.execute(
+                    "select id,data->>'owner_group' owner from systems where id=any(%s)",
+                    (ids,),
+                )
+            }
         return {
             "revision": org["rev"],
             "metrics": counts,
+            "metadata": metadata,
             "rows": [{**row, "href": target(metric, row)} for row in entries[:25]],
             "next_after": entries[24]["key"] if len(entries) > 25 else None,
         }

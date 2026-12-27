@@ -1,0 +1,126 @@
+:root {
+  --form-gap: 12px;
+  --group-gap: 20px;
+  --control-radius: 8px;
+  --form-line: #dce4ef;
+  --secondary-text: #50627a;
+  --work-surface: #fff;
+}
+.sheetBody .workspaceForm {
+  min-width: 0;
+  gap: var(--form-gap);
+}
+.sheetBody .workspaceForm label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheetBody
+  .workspaceForm
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea),
+.ask :is(input, select) {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--control-radius);
+  font-size: 14px;
+}
+.sheetBody .workspaceForm button {
+  min-height: 36px;
+  border-radius: var(--control-radius);
+  white-space: normal;
+}
+.sheetBody .workspaceForm > fieldset > button.withdrawDecision {
+  color: #a02231;
+  border-color: #d9b2b6;
+  background: white;
+}
+.sheetBody .workspaceForm > fieldset > button.withdrawDecision:hover {
+  background: #fff4f4;
+}
+.sheetBody .workspaceForm [role="alert"] {
+  color: #942231;
+}
+.sheet:has(~ .sheet[open])::backdrop {
+  background: transparent;
+}
+.calculation {
+  overflow-wrap: anywhere;
+}
+.calculation h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.calculation > p:not(.calculationTotal) {
+  color: var(--secondary-text);
+}
+.calculation dl {
+  display: block;
+  margin: var(--group-gap) 0 0;
+}
+.calculation dl > div,
+.calculation .calculationTotal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  border-top: 1px solid var(--form-line);
+  padding: 12px 0;
+  font-size: 14px;
+}
+.calculation dt,
+.calculationTotal span {
+  flex: 1 1 155px;
+  color: #243650;
+}
+.calculation dd,
+.calculation strong {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-weight: 600;
+  color: #192b44;
+  max-width: 100%;
+}
+.calculation .prior {
+  flex-basis: 100%;
+  color: var(--secondary-text);
+  font-size: 13px;
+  font-weight: 400;
+}
+.calculation .calculationTotal {
+  background: #edf4ff;
+  padding: 14px 12px;
+  margin: 0;
+  border-top: 0;
+  border-radius: var(--control-radius);
+}
+.calculation strong {
+  color: #104caa;
+  font-size: 18px;
+}
+.sheetBody .calculationActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sheetBody .workspaceForm:has(.calculationActions) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: white;
+  padding-block: 12px;
+  border-top: 1px solid var(--form-line);
+}
+@media (max-width: 460px) {
+  .calculationActions button {
+    flex: 1 1 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet::backdrop {
+    transition: none;
+    animation: none;
+  }
+}
