@@ -1,5 +1,7 @@
 # EzArch
 
+[R12.2 · быстрый запуск](README-FIRST.md) · [Установка](docs/r122/INSTALLATION.md) · [Результаты и ограничения](docs/r122/ACCEPTANCE.md)
+
 Локальный демостенд. [Сценарии приёмки](docs/ACCEPTANCE.md) · [Статус и ограничения](docs/STATUS.md) · [Журнал проверок](docs/progress.md).
 
 ## Запуск
