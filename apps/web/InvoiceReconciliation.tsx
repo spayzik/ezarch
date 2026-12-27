@@ -13,7 +13,7 @@ function amount(value: string) {
 type Props = {
   contract: string;
   period: string;
-  active?: { id: number; complete: boolean; through_month?: number };
+  active?: { id: number; complete: boolean; through_month?: number; through_day?: number };
   onSaved: () => void;
 };
 
@@ -24,6 +24,7 @@ type Input = {
   transition: string;
   complete: boolean;
   through_month?: number;
+  through_day?: number;
   replaces?: number;
   replacement_reason?: string;
   parts: { reference: string; document: string }[];
@@ -37,6 +38,7 @@ type Preview = {
   confirmed: string;
   remaining: string[];
   through_month?: number;
+  through_day?: number;
 };
 
 export default function InvoiceReconciliation({
@@ -83,6 +85,7 @@ export default function InvoiceReconciliation({
               transition: details.transition,
               complete: active.complete,
               through_month: active.through_month,
+              through_day: active.through_day,
               parts,
             };
             const start = next;
@@ -103,6 +106,10 @@ export default function InvoiceReconciliation({
                 : preview.input.complete
                   ? "Годовой комплект"
                   : "Часть счетов"}{" "}
+              {preview.input.through_day &&
+                " · по " +
+                  preview.input.through_day +
+                  " число включительно"}{" "}
               · ₽ без НДС
             </p>
             <p>Документ · {preview.input.document}</p>
@@ -173,6 +180,7 @@ export default function InvoiceReconciliation({
               transition: String(values.get("transition")),
               complete: values.has("complete"),
               through_month: Number(values.get("through_month")) || undefined,
+              through_day: Number(values.get("through_day")) || undefined,
               ...(active && replace
                 ? {
                     replaces: active.id,
@@ -266,9 +274,19 @@ export default function InvoiceReconciliation({
               name="through_month"
               type="number"
               min="1"
-              max="11"
+              max="12"
               step="1"
               defaultValue={lastInput.current?.through_month}
+            />
+          </label>
+          <label>
+            Последний день периода, если месяц неполный
+            <input
+              name="through_day"
+              type="number"
+              min="1"
+              max="31"
+              defaultValue={lastInput.current?.through_day}
             />
           </label>
           <p>

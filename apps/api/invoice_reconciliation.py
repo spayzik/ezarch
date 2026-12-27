@@ -25,7 +25,8 @@ class Reconciliation(StrictInput):
     document: Label
     transition: Annotated[Decimal, Field(ge=0, max_digits=22, decimal_places=2)]
     complete: bool
-    through_month: int | None = Field(default=None, ge=1, le=11)
+    through_month: int | None = Field(default=None, ge=1, le=12)
+    through_day: int | None = Field(default=None, ge=1, le=31)
     parts: list[Part] = Field(min_length=1, max_length=250)
     expected: str = Field(default="", max_length=64)
     replaces: int | None = Field(default=None, gt=0)
@@ -114,14 +115,30 @@ def prorate(value, month):
     return (value * Decimal(month) / 12).quantize(ZERO, rounding=ROUND_HALF_UP)
 
 
-def billing_scope(rows, period, through_month, complete):
+def elapsed_amount(terms, units, month, day=None):
+    """Prorate only the last month by calendar days. Round once per amount."""
+    prices = terms.get("monthly_unit_prices")
+    year = int(str(terms["as_of"])[:4])
+    days = monthrange(year, month)[1]
+    require(day is None or 1 <= day <= days, "Такого дня в месяце нет", 422)
+    if prices:
+        full = sum((Decimal(v) for v in prices[: month - 1]), ZERO)
+        partial = Decimal(prices[month - 1]) * (day or days) / days
+        value = (full + partial) * units
+    else:
+        annual = Decimal(str(terms["annual_unit_price_rub"])) * units
+        value = annual * ((month - 1) * days + (day or days)) / (12 * days)
+    return value.quantize(ZERO, rounding=ROUND_HALF_UP)
+
+
+def billing_scope(rows, period, through_month, complete, through_day=None):
     if not through_month and not complete:
         return rows
     if not through_month and not any(row.get("billing_start") for row in rows):
         # Only the historical annual flow allows entirely undated invoices.
         return rows
     last_month = through_month or 12
-    cutoff = date(period, last_month, monthrange(period, last_month)[1])
+    cutoff = date(period, last_month, through_day or monthrange(period, last_month)[1])
     eligible, intervals = [], []
     for row in rows:
         require(
@@ -162,7 +179,12 @@ def annual_effect(c, period, contract, terms, evidence, reconciliation=0):
     baseline = Decimal(evidence["baseline"])
     net = baseline - paid - transition
     cap = (
-        prorate(limits["potential"], evidence.get("through_month", 12))
+        elapsed_amount(
+            terms,
+            limits["seats"],
+            evidence.get("through_month", 12),
+            evidence.get("through_day"),
+        )
         if limits
         else ZERO
     )
@@ -200,18 +222,33 @@ def preview(c, data):
         "Выберите годовую сверку или закрытый промежуточный период",
         422,
     )
+    require(not data.through_day or data.through_month, "Укажите месяц сверки", 422)
     if data.through_month:
+        last_day = monthrange(data.period, data.through_month)[1]
+        require(
+            not data.through_day or data.through_day <= last_day,
+            "Такого дня в месяце нет",
+            422,
+        )
+        require(
+            data.through_month != 12
+            or (data.through_day and data.through_day < last_day),
+            "Для полного декабря выберите годовую сверку",
+            422,
+        )
         closed = date(
             data.period,
             data.through_month,
-            monthrange(data.period, data.through_month)[1],
+            data.through_day or last_day,
         )
         require(
             closed < c.execute("select current_date today").fetchone()["today"],
             "Промежуточный период ещё не закрыт",
             422,
         )
-    eligible = billing_scope(current, data.period, data.through_month, data.complete)
+    eligible = billing_scope(
+        current, data.period, data.through_month, data.complete, data.through_day
+    )
     references = {p.reference: p.document for p in data.parts}
     documents = sorted(
         {data.document.lower(), *(p.document.lower() for p in data.parts)}
@@ -258,9 +295,8 @@ def preview(c, data):
         "Корректировка учитывается вместе с исходным счётом",
         422,
     )
-    baseline = prorate(
-        Decimal(terms["annual_unit_price_rub"]) * terms["paid_seats"],
-        data.through_month or 12,
+    baseline = elapsed_amount(
+        terms, terms["paid_seats"], data.through_month or 12, data.through_day
     )
     paid = sum((Decimal(r["amount"]) for r in selected), ZERO)
     evidence = {
@@ -282,6 +318,8 @@ def preview(c, data):
     }
     if data.through_month:
         evidence["through_month"] = data.through_month
+        if data.through_day:
+            evidence["through_day"] = data.through_day
     return evidence, terms
 
 
@@ -296,6 +334,8 @@ def augment(c, row, active, period):
     row["reconciliation"] = {"id": entry["id"], "complete": evidence["complete"]}
     if month:
         row["reconciliation"]["through_month"] = month
+        if "through_day" in evidence:
+            row["reconciliation"]["through_day"] = evidence["through_day"]
     elif not evidence["complete"]:
         return
     terms = row["terms"]
@@ -303,7 +343,11 @@ def augment(c, row, active, period):
     system = terms["system"]
     try:
         current = billing_scope(
-            invoices(c, system, contract, period), period, month, evidence["complete"]
+            invoices(c, system, contract, period),
+            period,
+            month,
+            evidence["complete"],
+            evidence.get("through_day"),
         )
         scope_matches = digest(current) == evidence["invoice_digest"]
     except HTTPException:
