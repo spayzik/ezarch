@@ -63,7 +63,7 @@ function Matrix() {
   if (!state) return <Feedback kind="loading" text="Загрузка участников…" />;
   return (
     <>
-      {!state.rows.length && <Empty>В этой выборке нет участников</Empty>}
+      {!state.rows.length && <Empty>Участников не найдено</Empty>}
       <ul className="qualityResults">
         {state.rows.map((row) => (
           <li key={row.id}>
@@ -81,8 +81,7 @@ function Matrix() {
                 trigger="Изменить доступ"
               >
                 <p>
-                  Изменение завершает сеансы этого участника. Для продолжения
-                  потребуется вход.
+                  После изменения прав сотруднику нужно будет войти заново.
                 </p>
                 <WorkspaceForm
                   draft={row.id + "/" + row.version}

@@ -109,7 +109,9 @@ switch ($Action) {
         }
         if (!$ready) { throw 'The API did not become ready. Run STATUS-EZARCH.bat.' }
         Write-Output "EzArch $Mode ready at $base"
-        if (!$NoBrowser) { Start-Process $base }
+        if (!$NoBrowser) {
+            if ($Mode -eq "Demo") { Start-Process "$base/login" } else { Start-Process $base }
+        }
     }
     'Stop' { Invoke-Docker @dc stop }
     'Status' { Invoke-Docker @dc ps -a }

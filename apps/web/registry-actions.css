@@ -46,3 +46,40 @@
 .registryItems li span {
   min-width: 0;
 }
+.registryPanel {
+  max-width: 860px;
+  gap: 20px;
+  container-type: inline-size;
+}
+.registryPanel > fieldset {
+  gap: 16px;
+}
+.registryPanel > fieldset > label {
+  font-size: 14px;
+  font-weight: 520;
+}
+.registryPanel > fieldset > label :is(input, select) {
+  font-weight: 400;
+  border-radius: 9px;
+}
+.registryPanel > fieldset > p {
+  margin: 0;
+  max-width: 70ch;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.registryPanel > fieldset > div:empty {
+  display: none;
+}
+.registryPanel > fieldset > div > button {
+  margin: 0 6px 6px 0;
+}
+@container (min-width: 600px) {
+  .registryPanel > fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 22px;
+  }
+  .registryPanel > fieldset > :not(label) {
+    grid-column: 1/-1;
+  }
+}

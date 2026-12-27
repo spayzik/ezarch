@@ -89,7 +89,7 @@ try {
     await link.waitFor();
     await page
       .locator(".answer .context")
-      .getByText(mode === "LIVE" ? /Инструмент выбран моделью/ : /Без модели/)
+      .getByText(mode === "LIVE" ? /Действие выбрал ИИ/ : /Без модели/)
       .first()
       .waitFor();
     const href = new URL(await link.getAttribute("href"), base);

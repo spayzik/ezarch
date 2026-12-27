@@ -127,7 +127,7 @@ def normalize(c, kind, d, source):
         yield {
             "kind": "Предложение AI-архитектора",
             "title": d["proposal"],
-            "fact": f"Ревизия {d['revision']} · требуется проверка",
+            "fact": f"Версия {d['revision']} · требуется проверка",
         }
     elif kind == "survey":
         require(

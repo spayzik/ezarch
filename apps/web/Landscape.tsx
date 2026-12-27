@@ -95,13 +95,12 @@ export default function Landscape({ domain }: { domain: string }) {
         <div>
           <h2>ИТ-ландшафт</h2>
           <p>
-            Активный реестр на{" "}
-            {new Date(state.observed).toLocaleDateString("ru")} · связи внутри
-            выборки
+            Данные на{" "}
+            {new Date(state.observed).toLocaleDateString("ru")} · показаны связи между выбранными системами
           </p>
         </div>
         <label>
-          Подразделение реестра
+          Подразделение
           <select
             value={department}
             onChange={(e) => {

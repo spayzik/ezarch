@@ -277,9 +277,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       )}
       {data.baseline_coverage < rows.length && (
         <p>
-          Годовая база · {data.baseline_coverage}/{rows.length}. В известную
-          сумму включены дополнительные статьи. Системы без сумм не приравнены к
-          нулю.
+          Годовые расходы указаны для {data.baseline_coverage} из {rows.length} систем. В итог входят известные дополнительные расходы.
         </p>
       )}
       {data.initiatives.some((x) => x.conflict) && (
@@ -293,20 +291,20 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           Системы<h1>{rows.length}</h1>
         </div>
         <div>
-          {full < rows.length ? "Неполные данные" : "За год"} · покрытие {full}/
+          Расходы · полные данные по {full} из{" "}
           {rows.length}
           <h2>
             <button onClick={() => open("*")}>{money(total)}</button>
           </h2>
         </div>
         <div>
-          Потенциал · договоры {data.assessed}/{data.renewals.length}
+          Возможная экономия · договоры {data.assessed}/{data.renewals.length}
           <h2>
             <Link to={licenseUrl}>{money(data.exact_potential)}</Link>
           </h2>
         </div>
         <div>
-          Утверждённый план эффекта
+          План экономии
           <h2>{money(data.exact_approved)}</h2>
         </div>
         <div>
@@ -406,8 +404,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
         {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
-              Доля в известных расходах за {year} год. Базовые суммы без
-              разбивки по поставщикам входят только в знаменатель.
+              Доля в известных расходах за {year} год. Расходы без указания поставщика учитываются только в общей сумме.
             </p>
             {!data.vendors.length && <Empty>Нет статей с поставщиками</Empty>}
             {data.vendors.map((v) => (
@@ -523,7 +520,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       {detail && (
         <section>
           {detail !== "*" && !rows.some((x) => x.id === detail) && (
-            <p>Система недоступна в выбранном периметре.</p>
+            <p>Система недоступна при этих фильтрах.</p>
           )}
           <button onClick={() => open("")}>Закрыть</button>
           {rows
@@ -621,7 +618,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       )}
       <h2>Пересечения функций</h2>
       {!data.overlaps.length && (
-        <Empty>Нет подтверждённых пересечений в выбранном периметре</Empty>
+        <Empty>Для выбранных систем совпадений пока не подтверждено</Empty>
       )}
       {data.overlaps.map((o) => (
         <div key={o.capability} className="row">
@@ -727,7 +724,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
             <>
               {" "}
               Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} ·
-              ревизия {r.base} {r.overlap && " · Пересечение"}
+              версия {r.base} {r.overlap && " · Пересечение"}
               {r.plan.inputs?.due && " · до " + r.plan.inputs.due}{" "}
               {r.base !== data.revision ? "· Нужна повторная сверка" : ""}{" "}
             </>
@@ -778,9 +775,9 @@ function PortfolioAttention({
   return (
     <section aria-labelledby="portfolio-attention">
       <h2 id="portfolio-attention">Требует внимания</h2>
-      <p>Период {year} · выбранный финансовый периметр</p>
+      <p>Расходы за {year} год</p>
       {!active ? (
-        <p>По проверенным правилам открытых вопросов нет.</p>
+        <p>Нет вопросов, требующих решения.</p>
       ) : (
         <ul className="qualityResults">
           {!!alternatives && (
@@ -792,10 +789,10 @@ function PortfolioAttention({
           {!!uncovered && (
             <li>
               <button type="button" onClick={showSources}>
-                Проверить покрытие годовой базы
+                Проверить расходы
               </button>
               <span>
-                Нет годовой базы у {uncovered} из {data.rows.length}
+                Нет данных за год у {uncovered} из {data.rows.length}
               </span>
             </li>
           )}

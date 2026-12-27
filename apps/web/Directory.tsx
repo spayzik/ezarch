@@ -93,7 +93,7 @@ export default function Directory() {
       <Sheet title="Каталоги пользователей">
         <p>
           Проверьте пользователей и группы до загрузки. Блокировка отзывает
-          сеансы привязанных сотрудников. Роли OIDC назначаются отдельно.
+          сеансы привязанных сотрудников. Права на вход назначаются отдельно.
         </p>
         <form
           onChange={(e) => {
@@ -185,7 +185,7 @@ export default function Directory() {
             <h3>
               {check.summary.directory} · {check.file}
             </h3>
-            <p>Наблюдение · {when(check.summary.observed)}</p>
+            <p>Данные на {when(check.summary.observed)}</p>
             <p>
               Пользователей {check.summary.users} · групп {check.summary.groups}{" "}
               · отключено {check.summary.disabled}
@@ -206,7 +206,7 @@ export default function Directory() {
                   setCheck(undefined);
                   refresh((n) => n + 1);
                   notify(
-                    "Загрузка завершена. Проверьте время последнего наблюдения.",
+                    "Данные загружены. Проверьте дату обновления.",
                   );
                 })
               }

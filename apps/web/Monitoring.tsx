@@ -134,7 +134,7 @@ export default function Monitoring() {
     <>
       <h1>Мониторинг</h1>
       {typeof state?.back === "string" && state.back.startsWith("/map?") && (
-        <Link to={state.back}>Вернуться к выбору карты</Link>
+        <Link to={state.back}>Вернуться на карту</Link>
       )}
       <div className="toolbar">
         <span>Окружение</span>
@@ -158,7 +158,7 @@ export default function Monitoring() {
       {data?.historical && incident && (
         <p role="status">
           {data.captured
-            ? "Снимок события · ревизия " +
+            ? "На момент события · версия " +
               incident.revision +
               " · " +
               incident.source
@@ -384,7 +384,7 @@ export default function Monitoring() {
         <>
           <h2>
             {data.historical
-              ? "Потоки из свидетельства"
+              ? "Потоки из подтверждения"
               : "Проверенный маршрут"}
           </h2>
           {data.paths.map(({ instance, evidence, data: f }) => (
@@ -402,7 +402,7 @@ export default function Monitoring() {
             </Link>
           ))}
           <p>
-            Дальнейшее влияние на связанные процессы требует отдельной проверки.
+            Проверьте, затронул ли сбой другие процессы.
           </p>
         </>
       )}

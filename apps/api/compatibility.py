@@ -59,7 +59,7 @@ def register(api, User, DB):
         c=DB,
     ):
         require(user in (*roles[1:5], "auditor"))
-        require(older < newer, "Укажите более раннюю ревизию для сравнения", 422)
+        require(older < newer, "Выберите более раннюю версию", 422)
         table = "scoped_contracts" if user == "auditor" else "contract_versions"
         snapshots = {
             row["revision"]: row["fields"]
@@ -68,7 +68,7 @@ def register(api, User, DB):
                 (flow, [older, newer]),
             )
         }
-        require(len(snapshots) == 2, "Обе ревизии должны быть доступны", 404)
+        require(len(snapshots) == 2, "Для сравнения нужен доступ к обеим версиям", 404)
         return {
             "flow": flow,
             "older": older,

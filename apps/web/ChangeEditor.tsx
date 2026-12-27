@@ -62,7 +62,7 @@ export default function ChangeEditor({
     <>
       {editable && stale && (
         <p role="alert">
-          Основа проекта · {report.base}. В реестре уже ревизия{" "}
+          Проект создан по версии {report.base}. Сейчас в реестре версия{" "}
           {report.revision}. Сверьте изменения до повторной отправки.
         </p>
       )}

@@ -304,7 +304,7 @@ export function Impact({
             {proof && <p>{proof.proof}</p>}
             <p>
               {r.steps.length === 1 && "Основание · " + r.evidence + " · "}
-              Ревизия {r.revision}
+              Версия {r.revision}
             </p>
             {r.interaction && (
               <Link

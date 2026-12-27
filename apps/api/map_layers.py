@@ -42,7 +42,7 @@ def context(c, user, flow, environment, revision, at, layer, period, field):
         finance_snapshot(c)
     require(
         org and (revision is None or 0 < revision <= org["rev"]),
-        "Неизвестная ревизия",
+        "Версия не найдена",
         404,
     )
     current = c.execute(
@@ -71,7 +71,7 @@ def context(c, user, flow, environment, revision, at, layer, period, field):
             (revision or org["rev"], at, at),
         ).fetchone()
         if not row or (revision and row["rev"] != revision):
-            return {**result, "gap": "Нет снимка для сочетания ревизии и времени"}
+            return {**result, "gap": "Нет данных за это время для выбранной версии"}
         revision = row["rev"]
         at = at or row["published_at"]
         result.update(at=at, revision=revision)
@@ -172,7 +172,7 @@ def context(c, user, flow, environment, revision, at, layer, period, field):
             (result["revision"], flow, user in roles[1:5], flow),
         ).fetchall()
     if layer != "architecture" and not result["items"]:
-        result["gap"] = "Нет доступных свидетельств для этого выбора"
+        result["gap"] = "По выбранным условиям нет данных"
     if len(result["items"]) > 25:
         result.update(truncated=True, items=result["items"][:25])
     return result

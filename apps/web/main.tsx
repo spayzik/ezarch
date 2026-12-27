@@ -116,20 +116,7 @@ type State = {
   }[];
   events: { actor: string; action: string; detail: Row; created: string }[];
 };
-const roles: Row = {
-  analyst: "Аналитик",
-  sender: "Отправитель",
-  receiver: "Получатель",
-  architect: "Архитектор",
-  reader: "Читатель",
-  auditor: "Аудитор",
-  security: "Безопасность",
-  sales_reader: "Только продажи",
-  finance: "Финансы",
-  director: "ИТ-директор",
-  ops: "Эксплуатация",
-};
-
+import { roles } from "./roles";
 const author = role === "analyst";
 const technical = [
   "auditor",
@@ -159,18 +146,43 @@ export async function api(
     body: JSON.stringify(body),
   });
   if (r.status === 401 && !session.demo) location.replace("/");
-  const data = await r.json();
+  if (r.status >= 500 && r.status !== 503)
+    throw Error("Не удалось выполнить запрос. Попробуйте позже.");
+  const data = await r.json().catch(() => {
+    throw Error("Сервис не ответил. Повторите попытку позже.");
+  });
   if (!r.ok)
     throw Error(
       typeof data.detail === "string"
         ? [
             data.detail,
-            ...(data.fields || []),
-            data.request_id && "Запрос " + data.request_id,
+            ...(data.fields || []).map((path: string) => {
+              const names: Record<string, string> = {
+                name: "Название",
+                domain: "Домен",
+                sender: "Отправитель",
+                receiver: "Получатель",
+                description: "Описание",
+                owner: "Владелец",
+                owner_group: "Команда владельца",
+                reason: "Причина",
+                format: "Формат",
+                environment: "Среда",
+                external_id: "Код",
+                period: "Период",
+                query: "Вопрос",
+                amount: "Сумма",
+                year: "Год",
+                email: "Почта",
+                service: "Сервис",
+                status: "Статус",
+              };
+              return names[path.split(".").at(-1) || ""] || "";
+            }),
           ]
             .filter(Boolean)
             .join(" · ")
-        : "Проверьте значения полей",
+        : "Проверьте заполненные поля",
     );
   return data;
 }
@@ -402,7 +414,7 @@ function App() {
         <Mark />
         <Feedback
           kind={error ? "error" : "loading"}
-          text={error || "Открываем рабочее пространство…"}
+          text={error || "Загружаем EzArch…"}
           retry={error ? () => location.reload() : undefined}
         />
       </div>
@@ -444,11 +456,11 @@ function App() {
           <Mark />
           EzArch
         </div>
-        <h1>Рабочее пространство</h1>
+        <h1>Настройка реестра</h1>
         <p>
           {author
-            ? "Создайте реестр организации или выберите демонстрацию."
-            : "Для настройки требуется роль аналитика."}
+            ? "Укажите организацию и направление работы."
+            : "Создать реестр может аналитик."}
         </p>
         {profile}
         {author && (
@@ -647,7 +659,7 @@ function App() {
     links.find((l) => l[0] === page)?.[1] ||
     (
       {
-        contracts: "Снимок контракта",
+        contracts: "Версия контракта на дату ответа",
         documents: "Документ",
         setup: "Настройка",
       } as Row
@@ -798,12 +810,9 @@ function App() {
       <>
         <h1>Контракт {selected}</h1>
         {origin?.startsWith("/map?") && (
-          <Link to={origin}>Вернуться к выбору карты</Link>
+          <Link to={origin}>Вернуться на карту</Link>
         )}
-        <p>
-          Показано состояние на ревизию{" "}
-          {new URLSearchParams(params).get("revision")}
-        </p>
+        <p>Версия реестра {new URLSearchParams(params).get("revision")}</p>
         <Versions
           key={params}
           flow={selected}
@@ -1162,7 +1171,7 @@ function App() {
                       })
                     }
                   >
-                    Контракт на момент ответа · ревизия{" "}
+                    Контракт на момент ответа · версия{" "}
                     {scopeQuery.get("revision")}
                   </Link>
                 </p>
@@ -1171,7 +1180,7 @@ function App() {
               На карте <ArrowUpRight aria-hidden="true" />
             </Link>
             {state?.back?.startsWith("/map?") && (
-              <Link to={state.back}>Вернуться к выбору карты</Link>
+              <Link to={state.back}>Вернуться на карту</Link>
             )}
             {state?.returnMap && (
               <Link to={state.returnMap}>
@@ -1191,7 +1200,7 @@ function App() {
         ) : (
           <p>Поле недоступно</p>
         )}
-        <p>Передача за пределы указанных правил не подтверждена</p>
+        <p>Других подтверждённых маршрутов для этого поля нет.</p>
         {field && <Discussion key={id} kind="fields" target={id} />}
       </>
     ),
@@ -1405,7 +1414,11 @@ function App() {
             )}
             <div className="spacer" />
             {page === "map" && <FullMap />}
-            {session.demo && <span className="demoLabel">Демо</span>}
+            {session.demo && (
+              <a className="demoLabel" href="/login" title="Выбрать роль">
+                Демо
+              </a>
+            )}
             {page !== "assistant" && (
               <Sheet
                 title="AI-архитектор"
@@ -1492,7 +1505,7 @@ function App() {
             />
           ) : page === "map" && selected && !find(flows, selected) ? (
             <article>
-              <Feedback text="Поток недоступен для этого выбора" />
+              <Feedback text="Поток не найден. Проверьте фильтры." />
               <Link to="/map">К карте</Link>
             </article>
           ) : page === "map" && active ? (

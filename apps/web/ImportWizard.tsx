@@ -669,7 +669,7 @@ export default function Import() {
                 }
               }}
             >
-              Обновить предпросмотр по текущей ревизии
+              Сравнить с текущей версией
             </button>
             <span role="status">{saved}</span>
           </div>

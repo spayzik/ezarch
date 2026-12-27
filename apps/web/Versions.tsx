@@ -122,7 +122,7 @@ export default function Versions({
     <section className="versions">
       {
         <>
-          <p>Выберите ревизию для сравнения с предыдущей</p>
+          <p>Выберите версию для сравнения с предыдущей</p>
           {rows.map((x) => (
             <button
               key={x.revision}
@@ -159,7 +159,7 @@ export default function Versions({
                   retry={() => retry(attempt + 1)}
                 />
               ) : !compatibility?.risks ? (
-                <p role="status">Сравниваем ревизии…</p>
+                <p role="status">Сравниваем версии…</p>
               ) : compatibility.risks.length ? (
                 <ul>
                   {compatibility.risks.map((item) => (
@@ -221,7 +221,7 @@ export default function Versions({
           </table>
           {selected.change_id &&
             ["analyst", "sender", "receiver", "architect"].includes(role) && (
-              <Sheet title="Обсуждение ревизии">
+              <Sheet title="Обсуждение версии">
                 <Discussion
                   key={selected.revision}
                   kind="contracts"

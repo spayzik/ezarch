@@ -89,7 +89,7 @@ export default function FieldPreview({
             {result.before.path} · {result.before.type} → {result.target_type}
           </h3>
           <p>
-            {result.environment} · ревизия {result.revision} · предпросмотр без
+            {result.environment} · версия {result.revision} · предпросмотр без
             публикации
           </p>
           <p>Гипотеза · {result.hypothesis}</p>

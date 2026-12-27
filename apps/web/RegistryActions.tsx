@@ -148,7 +148,7 @@ export function Decision({ action }: { action: Action }) {
       {!!action.withdrawn.length && (
         <>
           <strong>
-            Уйдут из действующего реестра · {action.withdrawn.length}
+            Будут удалены из реестра · {action.withdrawn.length}
           </strong>
           <Entries items={action.withdrawn} />
         </>
@@ -268,7 +268,7 @@ export default function RegistryActions({
   const cards = result?.cards;
   return (
     <section className="registryPanel">
-      <h2>Сверка опубликованных данных</h2>
+      <h2>Объединение и отмена изменений</h2>
       {options?.groups.map((group) => (
         <p key={group.id}>
           Объединение № {group.id} ·{" "}
@@ -367,16 +367,14 @@ export default function RegistryActions({
               ))}
             </div>
             <p>
-              Потоки и атрибуты перейдут на основную карточку. Остальные
-              карточки уйдут в архив. Документы, расходы и процессы сохранят
-              исходные привязки.
+              Потоки и поля перейдут в основную карточку. Остальные карточки попадут в архив. Документы, расходы и процессы останутся связаны с исходными карточками.
             </p>
           </>
         ) : (
           <label>
             {operation === "undo"
               ? "Объединение"
-              : "Публикация из любого источника"}
+              : "Какую загрузку отменить"}
             <select
               value={target}
               onChange={(e) => {
@@ -396,7 +394,7 @@ export default function RegistryActions({
                   ))
                 : options?.imports.map((r) => (
                     <option key={r.id} value={r.id}>
-                      Ревизия {r.rev} · {r.source} · {r.records} записей
+                      Версия {r.rev} · {r.source} · {r.records} записей
                     </option>
                   ))}
             </select>
@@ -411,7 +409,7 @@ export default function RegistryActions({
               reset();
             }}
           >
-            Снять исключение · {x}
+            Вернуть в список · {x}
           </button>
         ))}
         <button
@@ -486,7 +484,7 @@ export default function RegistryActions({
           )}
           {!!result.withdrawn?.length && (
             <>
-              <h3>Уйдут в историю · {result.withdrawn.length}</h3>
+              <h3>Будут исключены из реестра · {result.withdrawn.length}</h3>
               <Entries
                 items={result.withdrawn}
                 choose={(x) => {
@@ -530,11 +528,11 @@ export default function RegistryActions({
                 <textarea name="reason" required maxLength={512} />
               </label>
               <button className="primary">
-                Создать проект для согласования
+                Подготовить изменения к согласованию
               </button>
             </WorkspaceForm>
           ) : (
-            <p>Нет безопасных изменений</p>
+            <p>Нечего менять без потери данных</p>
           )}
         </>
       )}

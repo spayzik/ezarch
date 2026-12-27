@@ -1,0 +1,87 @@
+body.signing {
+  margin: 0;
+  color: #162338;
+  background: #f4f6fa;
+  font:
+    14px/1.55 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+.signing #root {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 20px;
+}
+.signin {
+  width: min(100%, 414px);
+  box-sizing: border-box;
+  background: white;
+  border: 1px solid #dfe5ed;
+  border-radius: 20px;
+  padding: clamp(24px, 6vw, 40px);
+  box-shadow:
+    0 12px 40px #1934520a,
+    0 2px 6px #19345206;
+}
+.signin .brand {
+  display: flex;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.7px;
+  gap: 10px;
+}
+.signin h1 {
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+  margin: 34px 0 8px;
+}
+.signin p {
+  margin: 0 0 26px;
+  color: #51627a;
+}
+.signin label {
+  display: block;
+  font-weight: 550;
+  margin-bottom: 20px;
+}
+.signin :is(a, button, select) {
+  display: block;
+  font: inherit;
+  width: 100%;
+  border-radius: 10px;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+.signin select {
+  margin-top: 7px;
+  background: white;
+  border: 1px solid #cdd7e6;
+  color: #17283f;
+}
+.signin :is(a, button) {
+  border: 0;
+  text-align: center;
+  background: #155bc6;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.signin :is(a, button):hover {
+  background: #104da8;
+}
+.signin :focus-visible {
+  outline: 3px solid #427ddc;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin :is(a, button) {
+    transition: none;
+  }
+}

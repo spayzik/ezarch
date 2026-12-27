@@ -315,7 +315,7 @@ export default function SystemCard({
             label: "История",
             body: card.history.map((r) => (
               <div className="row" key={r.id}>
-                <Link to={"/changes/" + r.id}>Ревизия № {r.rev}</Link>
+                <Link to={"/changes/" + r.id}>Версия № {r.rev}</Link>
                 {r.data.name} ·{" "}
                 {r.data.lifecycle === "archived" ? "Архив" : "В эксплуатации"} ·{" "}
                 {r.published_at

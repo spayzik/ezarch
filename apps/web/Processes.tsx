@@ -298,7 +298,7 @@ function ProcessCard({ item: p }: { item: Detail }) {
                 <Link to={"/processes/" + p.id + "?revision=" + h.revision}>
                   Версия {h.revision}
                 </Link>{" "}
-                · {new Date(h.created).toLocaleString("ru")} · ревизия реестра{" "}
+                · {new Date(h.created).toLocaleString("ru")} · версия реестра{" "}
                 {h.architecture_revision}
               </p>
             )),

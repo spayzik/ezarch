@@ -67,7 +67,7 @@ function Entries() {
             {action[r.operation]} · {r.alias} → {r.record.system_id}
           </h2>
           <p>
-            {r.source} · {r.environment} · ревизия {r.revision} ·{" "}
+            {r.source} · {r.environment} · версия {r.revision} ·{" "}
             {new Date(r.recorded).toLocaleString("ru")}
           </p>
           <p>{r.reason}</p>
@@ -77,7 +77,7 @@ function Entries() {
             )}
             {r.proposal && (
               <Link to={"/review?proposal=" + r.proposal}>
-                Свидетельство № {r.proposal}
+                Основание № {r.proposal}
               </Link>
             )}
           </div>

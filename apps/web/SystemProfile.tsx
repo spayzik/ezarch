@@ -428,7 +428,7 @@ export default function SystemProfile({
                 <dt>Источник импорта</dt>
                 <dd>
                   <Link to={"/changes/" + source.change_id}>
-                    {source.namespace} · ревизия {source.rev}
+                    {source.namespace} · версия {source.rev}
                   </Link>
                 </dd>
               </div>

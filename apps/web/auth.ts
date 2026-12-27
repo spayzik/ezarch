@@ -1,28 +1,10 @@
-type Session =
-  { demo: true } | { demo: false; role: string; actor: string; csrf: string };
-const r = await fetch("/auth/session", { cache: "no-store" }).catch(() => null);
-if (!r?.ok) {
-  const box = document.createElement("article");
-  box.className = "setup";
-  const name = document.createElement("h1");
-  name.textContent = "EzArch";
-  const message = document.createElement("p");
-  const login = r?.status === 401;
-  message.textContent = login
-    ? "Войдите в рабочее пространство с корпоративной учётной записью."
-    : "Не удалось проверить сеанс. Проверьте подключение и повторите попытку.";
-  const link = document.createElement("a");
-  link.href = login ? "/auth/login" : location.href;
-  link.className = "primary";
-  link.textContent = login ? "Войти через организацию" : "Повторить";
-  box.append(name, message, link);
-  document.getElementById("root")!.replaceChildren(box);
-  throw new Error("Сессия недоступна");
-}
-export const session: Session = await r.json();
-export const role = session.demo
-  ? localStorage.role || "analyst"
-  : session.role;
+import { initial } from "./initialSession";
+import { roles } from "./roles";
+type Session = ReturnType<typeof initial>;
+export const session = initial();
+const demoRole = () =>
+  Object.hasOwn(roles, localStorage.role) ? localStorage.role : "analyst";
+export const role = session.demo ? demoRole() : session.role;
 export const identity = session.demo ? role : session.actor;
 export const headers: Record<string, string> = session.demo
   ? { "X-Demo": role }
@@ -84,7 +66,7 @@ if (!session.demo) {
   setInterval(() => void verify(false), 30000);
 } else {
   function verifyDemo() {
-    if ((localStorage.role || "analyst") !== role) location.replace("/");
+    if (demoRole() !== role) location.replace("/");
   }
   window.addEventListener("storage", verifyDemo);
   window.addEventListener("pageshow", verifyDemo);

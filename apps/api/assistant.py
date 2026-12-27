@@ -487,7 +487,7 @@ def execute(
         ]
         gap = (
             "Первые 20. " if len(rows) > 20 else ""
-        ) + "Свидетельство не подтверждает состав полей или публикацию связи."
+        ) + "По этим данным нельзя подтвердить список полей или публикацию связи."
     elif tool == "search_processes":
         rows = processes.search(c, user, q)
 
@@ -585,7 +585,7 @@ def execute(
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
         if len(matches) > 1:
             gap = (
-                "Показаны доступные совпадения. При расхождениях сравните даты, ревизии и источник каждой версии с владельцем. "
+                "Если данные различаются, уточните у владельца дату и источник каждой версии. "
                 + gap
             )
         if include_objects and matches:
@@ -755,7 +755,7 @@ def execute(
                 else "Нет подтверждённых преобразований поля."
             )
         else:
-            gap = "Показаны опубликованные преобразования. Сбой потребителя при смене формата требует отдельной проверки."
+            gap = "Показаны опубликованные правила. Проверьте, сможет ли получатель принять новый формат."
         if truncated or len(facts) > 20:
             gap = "Показана часть пути. " + gap
         facts = facts[:20]
@@ -880,7 +880,7 @@ def run(user, data):
         revisions = {
             int(v)
             for v in re.findall(
-                r"\b(?:ревизи\w*|revision)\s*#?\s*(\d+)\b", q, re.IGNORECASE
+                r"\b(?:ревизи\w*|верси\w*\s+реестра|revision)\s*#?\s*(\d+)\b", q, re.IGNORECASE
             )
         }
         if revisions:
@@ -890,7 +890,7 @@ def run(user, data):
                 and revision not in revisions
                 or not 1 <= min(revisions) <= 2147483647
             ):
-                return unknown(user, "Какую одну ревизию проверить?")
+                return unknown(user, "Уточните номер версии реестра.")
             revision = min(revisions)
         if not terms and (
             quoted := re.search(
@@ -1215,7 +1215,7 @@ def register(api, User, DB):
             current = c.execute("select rev from org").fetchone()
             require(
                 current and question.revision in (None, current["rev"]),
-                "Ревизия изменилась. Повторите подтверждение.",
+                "Данные изменились. Проверьте их ещё раз.",
                 409,
             )
             payload["revision"] = current["rev"]

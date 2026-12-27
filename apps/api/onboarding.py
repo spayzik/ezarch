@@ -126,6 +126,6 @@ def register(api, User, DB):
           from proposals p where owner_requests.id=%s and p.source=%s returning owner_requests.id""",
             (id, "survey/" + source),
         ).fetchone()
-        require(saved, "Свидетельство не сохранено", 409)
+        require(saved, "Не удалось сохранить подтверждение", 409)
         event(c, user, "owner_answered", saved)
         return saved

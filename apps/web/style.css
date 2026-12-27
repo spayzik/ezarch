@@ -2016,11 +2016,13 @@ aside:not(:has(.profile)) footer button {
     display: none;
   }
   .tabSet [role="tablist"] {
-    flex-wrap: wrap;
-    gap: 0 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    gap: 0 16px;
   }
   .tabSet [role="tab"] {
-    padding: 6px 1px;
+    padding: 10px 1px;
   }
   .queueFilters {
     margin: 8px 0;

@@ -55,4 +55,4 @@ def register(app):
         fields = [
             ".".join(str(x) for x in issue["loc"][:3]) for issue in exc.errors()[:20]
         ]
-        return failure(request, 422, "Проверьте значения полей", fields)
+        return failure(request, 422, "Проверьте заполненные поля", fields)

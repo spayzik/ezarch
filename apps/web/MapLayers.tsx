@@ -162,7 +162,7 @@ export function MapLayer({
         {!["sales_reader", "auditor"].includes(role) && (
           <>
             <label>
-              Ревизия
+              Версия
               <input
                 name="revision"
                 type="number"
@@ -325,7 +325,7 @@ export function MapLayer({
                 >
                   {row.system} · {row.kind === "plan" ? "План" : "Факт"} ·{" "}
                   {money(row.value)}
-                  {!row.covered ? " · покрытие неполное" : ""}
+                  {!row.covered ? " · данные неполные" : ""}
                 </Link>
               )}
               {layer === "changes" && (
@@ -335,7 +335,7 @@ export function MapLayer({
                       update({ revision: String(row.rev), at: "", field: "" })
                     }
                   >
-                    Ревизия {row.rev}
+                    Версия {row.rev}
                   </button>
                   <p>
                     {row.published_at ? date(row.published_at) : "Нет даты"}

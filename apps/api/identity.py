@@ -173,7 +173,10 @@ def register(app):
     @app.get("/auth/login", include_in_schema=False)
     async def login(request: Request):
         request.session.clear()
-        metadata = await provider.load_server_metadata()
+        try:
+            metadata = await provider.load_server_metadata()
+        except (httpx.HTTPError, OAuthError, ValueError):
+            return RedirectResponse("/login?error=provider", status_code=303)
         require(
             metadata.get("issuer") == issuer
             and all(
@@ -191,6 +194,8 @@ def register(app):
             token = await provider.authorize_access_token(request)
             claims = token.get("userinfo") if token.get("id_token") else {}
         except (OAuthError, JoseError, httpx.HTTPError, ValueError, KeyError) as e:
+            if "text/html" in request.headers.get("accept", ""):
+                return RedirectResponse("/login?error=retry", status_code=303)
             raise HTTPException(401, "Не удалось проверить вход") from e
         require(
             claims and claims.get("iss") == issuer and claims.get("sub"),
@@ -203,6 +208,10 @@ def register(app):
                 "select id,role from principals where issuer=%s and subject=%s and enabled for share",
                 (issuer, claims["sub"]),
             ).fetchone()
+            if (
+                not user or user["role"] not in roles
+            ) and "text/html" in request.headers.get("accept", ""):
+                return RedirectResponse("/login?error=denied", status_code=303)
             require(user and user["role"] in roles)
             c.execute(
                 "delete from web_sessions where expires<=now() or sid=%s",
