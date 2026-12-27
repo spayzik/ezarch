@@ -1,0 +1,27 @@
+.quality {
+  max-width: 62rem;
+}
+.qualityMetrics,
+.qualityResults {
+  margin-block: 1rem;
+  padding: 0;
+}
+.qualityMetrics a,
+.qualityResults li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid #dfe5ee;
+  overflow-wrap: anywhere;
+}
+.qualityMetrics a[aria-current="page"] {
+  background: #e9f2ff;
+}
+.qualityMetrics a span:last-child,
+.qualityResults li span {
+  color: #52627a;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

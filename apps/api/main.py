@@ -32,6 +32,7 @@ from . import (
     operations,
     peer,
     portfolio,
+    quality,
     scenarios,
     systems,
     topology,
@@ -287,6 +288,14 @@ def job(id: int, user=User, c=DB):
                 }
     if kind == "import":
         require(user == "analyst")
+        if row["status"] == "done":
+            receipt = c.execute(
+                """select a.answer->'id' project_id from applied a
+                where a.actor=%s and a.key=%s and a.body->0=to_jsonb(%s::bigint)""",
+                (who(user), f"job-{id}", id),
+            ).fetchone()
+            if receipt and receipt["project_id"]:
+                row["project_id"] = receipt["project_id"]
     return row
 
 
@@ -367,6 +376,7 @@ comments.register(api, User, DB)
 finance_import.register(api, User, DB)
 peer.register(api, User, DB)
 onboarding.register(api, User, DB)
+quality.register(api, User, DB)
 app.include_router(api)
 
 

@@ -1,14 +1,20 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Sheet } from "./Workspace";
 import JobHistory from "./JobHistory";
 import FilePicker from "./FilePicker";
 import { identity, headers } from "./auth";
 import { Diff, Issues, type Summary } from "./Evidence";
 import { api } from "./main";
+import {
+  defaultImportSelection,
+  duplicateSystemIds,
+  importIssuesCsv,
+} from "./importReview";
 import { Columns, ImportMap, type Layout } from "./ImportPreview";
 type Row = Record<string, string>;
 type Items = [string, Row][];
+const PAGE_SIZE = 40;
 async function readFiles(form: HTMLFormElement) {
   const files: Row = {};
   const options = new FormData(form);
@@ -51,8 +57,19 @@ export default function Import() {
   const [saved, note] = useState("");
   const ref = useRef<HTMLFormElement>(null);
   const generation = useRef(0);
+  const uploadKey = useRef<string | undefined>(undefined);
+  const verifyInFlight = useRef(false);
+  const applying = useRef(false);
+  const [projectId, showProject] = useState<number>();
+  const [offset, setOffset] = useState(0);
+  const [pollError, setPollError] = useState("");
+  const [pollAttempt, retryPoll] = useState(0);
+  const selectedIds = useMemo(() => new Set(chosen), [chosen]);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  function invalidate() {
+  function invalidate(clearKey = true) {
+    if (clearKey) uploadKey.current = undefined;
+    setPollError("");
+    setOffset(0);
     generation.current++;
     wait(false);
     warn("");
@@ -78,21 +95,28 @@ export default function Import() {
     }
   }
   async function verify() {
-    invalidate();
+    if (verifyInFlight.current) return;
+    verifyInFlight.current = true;
+    invalidate(false);
     const request = generation.current;
     wait(true);
     warn("");
     try {
       const files = await readFiles(ref.current!);
+      if (request !== generation.current) return;
       const { id } = await api(
         "imports",
         { files, namespace, profile, sheets, owners, delimiter },
-        crypto.randomUUID(),
+        (uploadKey.current ??= crypto.randomUUID()),
       );
-      if (request === generation.current) select(id);
+      if (request === generation.current) {
+        uploadKey.current = undefined;
+        select(id);
+      }
     } catch (e) {
       if (request === generation.current) warn((e as Error).message);
     } finally {
+      verifyInFlight.current = false;
       if (request === generation.current) wait(false);
     }
   }
@@ -147,15 +171,21 @@ export default function Import() {
       timer: number | undefined;
     set([]);
     describe(undefined);
+    setOffset(0);
+    showProject(undefined);
+    setPollError("");
     msg(current ? "Обработка…" : "");
     async function poll() {
-      const { result } = await api("jobs/" + current);
+      const { result, project_id } = await api("jobs/" + current);
       if (!active || request !== generation.current) return;
       if (!result) {
         timer = window.setTimeout(
           () =>
             poll().catch((e) => {
-              if (active && request === generation.current) msg(e.message);
+              if (active && request === generation.current) {
+                msg("");
+                setPollError(e.message);
+              }
             }),
           750,
         );
@@ -165,22 +195,33 @@ export default function Import() {
         msg(result.error || "Нет данных загрузки");
         return;
       }
+      showProject(project_id);
       describe(result);
       save({ id: current, base: result.base });
       set(result.items);
-      mark(result.selection ?? result.items.map((_: unknown, i: number) => i));
+      mark(
+        result.selection ??
+          defaultImportSelection(result.items, result.duplicates),
+      );
       note("");
       msg("Изменений · " + result.items.length);
     }
     if (current)
       poll().catch((e) => {
-        if (active && request === generation.current) msg(e.message);
+        if (active && request === generation.current) {
+          msg("");
+          setPollError(e.message);
+        }
       });
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [current]);
+  }, [current, pollAttempt]);
+  const duplicateIds = useMemo(
+    () => duplicateSystemIds(summary?.duplicates),
+    [summary?.duplicates],
+  );
   return (
     <>
       <h1>Загрузка реестра</h1>
@@ -393,11 +434,33 @@ export default function Import() {
       <h2 ref={titleRef} tabIndex={-1} aria-live="polite">
         {message}
       </h2>
+      {pollError && (
+        <div role="alert">
+          <p>Не удалось получить состояние загрузки · {pollError}</p>
+          <button onClick={() => retryPoll((attempt) => attempt + 1)}>
+            Повторить получение результата
+          </button>
+        </div>
+      )}
       {summary && <Issues summary={summary} />}
+      {!!summary?.errors.length && (
+        <button
+          onClick={() =>
+            download(
+              new Blob([importIssuesCsv(summary.errors)], {
+                type: "text/csv;charset=utf-8",
+              }),
+              "ezarch-import-issues.csv",
+            )
+          }
+        >
+          Скачать проблемные строки CSV
+        </button>
+      )}
       {summary?.duplicates?.map((x) => (
         <p key={x.name}>
-          Возможный дубль · {x.name} · {x.ids.join(", ")}. Проверьте коды перед
-          публикацией. Автоматического объединения нет.
+          Возможный дубль · {x.name} · {x.ids.join(", ")}. Новая карточка
+          включается в проект только после явного выбора.
         </p>
       ))}
       {!!summary?.unassigned?.length && (
@@ -414,6 +477,7 @@ export default function Import() {
                 aria-label={"Владелец " + x.id}
                 value={owners[x.kind + ":" + x.id] || ""}
                 onChange={(e) => {
+                  uploadKey.current = undefined;
                   set([]);
                   mark([]);
                   appoint({ ...owners, [x.kind + ":" + x.id]: e.target.value });
@@ -427,11 +491,19 @@ export default function Import() {
         </section>
       )}
       {summary?.preview_flows && <ImportMap flows={summary.preview_flows} />}
-      {!!items.length && (
+      {projectId && (
+        <p role="status">
+          Проект уже создан.{" "}
+          <Link to={"/changes/" + projectId}>Открыть проект № {projectId}</Link>
+        </p>
+      )}
+      {!!items.length && !projectId && (
         <form
           className="importSelection"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (applying.current) return;
+            applying.current = true;
             wait(true);
             note("");
             try {
@@ -444,43 +516,75 @@ export default function Import() {
             } catch (e) {
               note((e as Error).message);
             } finally {
+              applying.current = false;
               wait(false);
             }
           }}
         >
-          {items.map(([k, d], i) => (
-            <label key={i}>
-              <input
-                type="checkbox"
-                name="selected"
-                checked={chosen.includes(i)}
-                value={i}
-                onChange={(e) => {
-                  note("");
-                  mark(
-                    e.target.checked
-                      ? [...chosen, i].sort((a, b) => a - b)
-                      : chosen.filter((value) => value !== i),
-                  );
-                }}
-              />
-              {summary?.evidence?.[i] ? (
-                <>
-                  <b>
-                    {summary.evidence[i].file} · строка{" "}
-                    {summary.evidence[i].line} · {d.external_id}
-                  </b>
-                  <span style={{ display: "block" }}>
-                    <Diff current={d} previous={summary.evidence[i].previous} />
-                  </span>
-                </>
-              ) : (
-                <>
-                  {k} · {Object.values(d).join(" / ")}
-                </>
-              )}
-            </label>
-          ))}
+          <p role="status">
+            Строки {offset + 1}–{Math.min(offset + PAGE_SIZE, items.length)} из{" "}
+            {items.length} · выбрано {chosen.length}
+          </p>
+          {items.slice(offset, offset + PAGE_SIZE).map(([k, d], position) => {
+            const i = offset + position;
+            const possibleDuplicate =
+              k === "systems" && duplicateIds.has(d.external_id);
+            return (
+              <label key={i}>
+                <input
+                  type="checkbox"
+                  name="selected"
+                  checked={selectedIds.has(i)}
+                  value={i}
+                  onChange={(e) => {
+                    note("");
+                    mark(
+                      e.target.checked
+                        ? [...chosen, i].sort((a, b) => a - b)
+                        : chosen.filter((value) => value !== i),
+                    );
+                  }}
+                />
+                {possibleDuplicate && <strong>Возможный дубль · </strong>}
+                {summary?.evidence?.[i] ? (
+                  <>
+                    <b>
+                      {summary.evidence[i].file} · строка{" "}
+                      {summary.evidence[i].line} · {d.external_id}
+                    </b>
+                    <span style={{ display: "block" }}>
+                      <Diff
+                        current={d}
+                        previous={summary.evidence[i].previous}
+                      />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {k} · {Object.values(d).join(" / ")}
+                  </>
+                )}
+              </label>
+            );
+          })}
+          {items.length > PAGE_SIZE && (
+            <div className="toolbar" aria-label="Страницы проверки">
+              <button
+                type="button"
+                disabled={!offset}
+                onClick={() => setOffset(offset - PAGE_SIZE)}
+              >
+                Предыдущие строки
+              </button>
+              <button
+                type="button"
+                disabled={offset + PAGE_SIZE >= items.length}
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+              >
+                Следующие строки
+              </button>
+            </div>
+          )}
           <div className="toolbar">
             <button className="primary" disabled={!chosen.length || busy}>
               Создать проект

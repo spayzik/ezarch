@@ -42,3 +42,24 @@ def test_bounded_retry(monkeypatch):
             c.execute("update jobs set available=now() where id=%s", (id,))
     assert not worker.work()
     assert "internal detail" not in str(read(f"/{id}"))
+
+
+def test_import_job_exposes_existing_browser_project_after_retry():
+    post("setup", data={"name": "Лаборатория", "domain": "Контроль"}).raise_for_status()
+    rows = "external_id,name,domain,purpose,owner_group\nQA,QA,Контроль,Тест,ops\n"
+    job = (
+        post("imports", data={"files": {"systems.csv": rows}})
+        .raise_for_status()
+        .json()["id"]
+    )
+    assert worker.work()
+    resource = f"/{job}"
+    result = read(resource)["result"]
+    path = f"imports/{job}/apply?base={result['base']}"
+    draft = post(path, data=[0], key=f"job-{job}").raise_for_status().json()
+    assert read(resource)["project_id"] == draft["id"]
+    assert post(path, data=[0], key=f"job-{job}").json() == draft
+    assert (
+        client.get("/api/v1/jobs" + resource, headers={"X-Demo": "reader"}).status_code
+        == 404
+    )
