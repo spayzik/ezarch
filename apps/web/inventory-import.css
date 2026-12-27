@@ -74,3 +74,52 @@
     overflow: auto;
   }
 }
+.mappingRows {
+  margin-top: 16px;
+}
+.mappingHead,
+.columnPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+}
+.mappingHead {
+  font-size: 13px;
+  font-weight: 600;
+  color: #50627a;
+}
+.columnPair {
+  border-top: 1px solid var(--form-line);
+}
+.columnPair select {
+  min-width: 0;
+  width: 100%;
+}
+.columnPair .sample {
+  color: #50627a;
+  overflow-wrap: anywhere;
+}
+.columnPair b {
+  overflow-wrap: anywhere;
+}
+.reviewStats {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .mappingHead {
+    display: none;
+  }
+  .columnPair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-block: 12px;
+  }
+  .columnPair b {
+    grid-row: 1;
+  }
+  .columnPair .sample::before {
+    content: "Первая строка · ";
+  }
+}

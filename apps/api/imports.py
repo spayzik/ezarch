@@ -376,19 +376,18 @@ def publish(c, change, revision):
 
 def register(api, User, DB):
     @api.post("/imports/layout")
-    def layout(body: Files, user=User):
+    def layout(body: Files, examples: bool = False, user=User):
         require(user == "analyst")
         output = []
         for path, default, value in tables(body.files, body.delimiter):
             try:
-                headers = next(
-                    csv.reader(
-                        io.StringIO(value.lstrip("\ufeff")),
-                        delimiter=body.delimiter,
-                        strict=True,
-                    ),
-                    [],
+                reader = csv.reader(
+                    io.StringIO(value.lstrip("\ufeff")),
+                    delimiter=body.delimiter,
+                    strict=True,
                 )
+                headers = next(reader, [])
+                example = next(reader, []) if examples else []
             except csv.Error as e:
                 raise HTTPException(
                     422, f"{path} · строка 1 · Проверьте разделитель и заголовки"
@@ -399,8 +398,14 @@ def register(api, User, DB):
                 f"{path} · строка 1 · Нужно от 1 до 64 заголовков",
                 422,
             )
+            samples = {
+                name: cell[:80]
+                for name, cell in zip(headers, example, strict=False)
+                if not sensitive(name)
+            }
             output.append(
                 {
+                    **({"samples": samples} if examples else {}),
                     "sheet": path,
                     "kind": default if default in columns else "",
                     "headers": [h for h in headers if not sensitive(h)],

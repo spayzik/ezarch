@@ -12,7 +12,12 @@ import { Sheet } from "./Workspace";
 import "./inventory-import.css";
 
 type Row = Record<string, string>;
-export type Layout = { sheet: string; kind: string; headers: string[] };
+export type Layout = {
+  sheet: string;
+  kind: string;
+  headers: string[];
+  samples?: Row;
+};
 const tables: Row = {
   systems: "Системы",
   flows: "Потоки",
@@ -120,12 +125,16 @@ export function Columns({
             Проверьте соответствие заголовков. Отсутствующих владельцев можно
             назначить после проверки.
           </p>
-          <div className="inventoryInputs">
+          <div className="mappingRows">
+            <div className="mappingHead">
+              <span>Входная колонка</span>
+              <span>Первая строка</span>
+              <span>Поле реестра</span>
+            </div>
             {columns[kind].split(" ").map((key) => {
               const selected = profile[kind]?.[key] ?? key;
               return (
-                <label key={key}>
-                  {labels[key] || key}
+                <div className="columnPair" key={key}>
                   <select
                     aria-label={labels[key] || key}
                     value={item.headers.includes(selected) ? selected : ""}
@@ -142,7 +151,13 @@ export function Columns({
                       </option>
                     ))}
                   </select>
-                </label>
+                  <span className="sample">
+                    {item.headers.includes(selected)
+                      ? item.samples?.[selected] || "—"
+                      : "—"}
+                  </span>
+                  <b>{labels[key] || key}</b>
+                </div>
               );
             })}
           </div>

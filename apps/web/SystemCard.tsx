@@ -75,7 +75,9 @@ export default function SystemCard({
       <Link to={back || "/systems"}>← Реестр</Link>
       <div className="entityTitle">
         <EntityIcon code={code} />
-        <h1>{card.data.name}</h1>
+        <h1 style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+          {card.data.name}
+        </h1>
         <div className="spacer" />{" "}
         {author && (
           <>
@@ -165,6 +167,7 @@ export default function SystemCard({
       <div className="subtitle">
         <code>{code}</code>
         <span>{card.data.domain}</span>
+        <span>Команда · {card.data.owner_group || "Не назначена"}</span>
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs

@@ -5364,7 +5364,9 @@ export interface operations {
     };
     layout_api_v1_imports_layout_post: {
         parameters: {
-            query?: never;
+            query?: {
+                examples?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
