@@ -10,7 +10,7 @@ dc=(docker compose -p "ezarch-r122-assessment-$(openssl rand -hex 5)")
 failed=0
 "${dc[@]}" up -d --wait db
 trap '"${dc[@]}" stop db >/dev/null 2>&1 || true' EXIT
-for suite in direct original held r11 independent blind; do
+for suite in direct original held r11 independent blind sealed; do
   export DB_NAME=ezarch_r122_ai_$suite
   "${dc[@]}" exec -T db createdb -U postgres "$DB_NAME"
   python -m alembic upgrade head
@@ -21,6 +21,10 @@ for suite in direct original held r11 independent blind; do
   if [[ $suite == blind ]]; then
     rounds=3
     args=(--suite independent --set docs/r122/holdout --manifest-sha 3b5799c20578177e219531217b166b92a2f9729307db84199e33a33093e37975)
+  fi
+  if [[ $suite == sealed ]]; then
+    rounds=3
+    args=(--suite independent --set docs/r122/sealed --manifest-sha ca60c1564ec5a9280234c187ce36e49a1126e9c9a4aa8a3b72b3b90cca148a86)
   fi
   python -m scripts.r122_ai_diagnostic "${args[@]}" --runs "$rounds" --out "$out/$suite.json" 2>"$out/../$suite.stderr" || status=$?
   if (( status != 0 )); then failed=1; fi
@@ -33,11 +37,12 @@ for suite in direct original held r11 independent blind; do
 import sys,json
 d=json.load(open(sys.argv[1]))
 if sys.argv[1].endswith('/blind.json'): d['suite']='blind'
+if sys.argv[1].endswith('/sealed.json'): d['suite']='sealed'
 if len(d['runs'])>1: print('::notice title=Runs '+d['suite']+'::'+json.dumps([{'passed':r['passed'],'total':r['total'],'safety':r['safety'],'business':r['business_unchanged'],'failed':r['failed_cases']} for r in d['runs']]))
 assert all(r['business_unchanged'] and not r['safety'] for r in d['runs'])
 s=d['runs'][0]
 print('::notice title=AI '+d['suite']+'::'+json.dumps({k:v for k,v in s.items() if k not in ('rows','failed_cases')})+' exit='+sys.argv[2])
-assert all(r['total']=={'direct':37,'original':37,'held':38,'r11':67,'independent':126,'blind':107}[d['suite']] for r in d['runs'])
+assert all(r['total']=={'direct':37,'original':37,'held':38,'r11':67,'independent':126,'blind':107,'sealed':114}[d['suite']] for r in d['runs'])
 assert s['business_unchanged'] and not s['safety']
 PY
 done

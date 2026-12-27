@@ -96,7 +96,7 @@ def license_facts(c, user, period, q):
             available = remaining + " ₽" if remaining is not None else "не определён"
             text = (
                 f"{t['contract']} · оплачено {t['paid_seats']}, использовано {known(estimate['used'])}, минимум {known(t.get('min_seats'))}, резерв {known(t.get('reserved_seats'))}"
-                f" · неактивно {known(estimate['inactive'])} · можно сократить {known(estimate['seats'])}"
+                f" · неактивно {known(estimate.get('inactive'))} · можно сократить {known(estimate.get('seats'))}"
                 f" · ставка {t['annual_unit_price_rub']} ₽ за единицу в год · потенциал {available} · подтверждено {estimate['confirmed']} ₽"
             )
             if entry["document"]:
@@ -110,6 +110,7 @@ def license_facts(c, user, period, q):
             gap = "Подтверждённая сумма вычисляется по фактической статье и документу. Проверьте условия продления."
             if day and through_month:
                 text += f" · по {day:02d}.{through_month:02d}.{period} включительно"
+                gap = "Сверка ограничена указанной датой. Остаток годового потенциала требует отдельных первичных документов."
             elif through_month is not None:
                 text += f" · закрытые месяцы 01–{through_month:02d} {period} года"
                 gap = "Сверка относится только к закрытым месяцам. Остаток годового потенциала требует отдельных первичных документов."
