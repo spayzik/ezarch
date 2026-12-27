@@ -269,4 +269,4 @@ def test_object_links_supplement_contract_and_document():
         url == "/systems/CRM" and "Сапфир" in title for title, url in docs["facts"]
     )
     restricted = ask("reader", question, include_objects=True)
-    assert not restricted["facts"]
+    assert restricted == {"error": "Запрос недоступен для этой роли"}

@@ -589,20 +589,22 @@ def execute(
                 + gap
             )
         if include_objects and matches:
-            titles = {}
-            for doc in matches:
-                titles.setdefault(doc["system_id"], set()).add(doc["title"])
-            for obj in c.execute(
-                f"select id,data from {visible(user, 'systems')} where id=any(%s) order by id",
-                (list(titles),),
-            ):
-                documents_in_card = " · ".join(sorted(titles[obj["id"]]))
-                facts.append(
-                    [
-                        f"Материалы системы {obj['data']['name']} · {documents_in_card}",
-                        "/systems/" + quote(obj["id"], safe=""),
-                    ]
+            # Keep each document version and its visible system anchored to the
+            # same excerpt. No association by title or text similarity.
+            ids = {doc["system_id"] for doc in matches}
+            systems = {
+                row["id"]
+                for row in c.execute(
+                    f"select id from {visible(user, 'systems')} where id=any(%s)",
+                    (sorted(ids),),
                 )
+            }
+            links = [
+                [fact[0], "/systems/" + quote(doc["system_id"], safe="")]
+                for doc, fact in zip(matches, facts, strict=True)
+                if doc["system_id"] in systems
+            ]
+            facts.extend(links)
     elif tool == "describe_flow":
         rows = c.execute(
             f"select data from {visible(user, 'flows')} where (data->>'local_code'=%s or id=%s) and (%s::text is null or data->>'environment'=%s) order by id limit 11",

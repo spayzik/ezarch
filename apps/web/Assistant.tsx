@@ -497,21 +497,44 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             ) : (
               <h3>Нет подтверждённых данных</h3>
             )}
-            {answer.facts.map(([fact, url], i) => (
-              <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
-                {fact} <br />
-                {url.startsWith("/contracts?")
-                  ? "Показать путь"
-                  : url.startsWith("/data/")
-                    ? "Открыть поле"
-                    : url.startsWith("/systems/")
-                      ? "Открыть систему"
-                      : answer.period
-                        ? "Открыть затраты"
-                        : "Открыть источник"}{" "}
-                <ArrowUpRight aria-hidden="true" />
-              </Link>
-            ))}
+            {answer.facts.map(([fact, url], i) => {
+              const related = answer.facts.find(
+                ([text, target]) =>
+                  fact === text && target.startsWith("/systems/"),
+              );
+              if (
+                url.startsWith("/systems/") &&
+                answer.facts.some(
+                  ([text, target]) =>
+                    text === fact && target.startsWith("/documents/"),
+                )
+              )
+                return null;
+              const primary = (
+                <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
+                  {fact} <br />
+                  {url.startsWith("/contracts?")
+                    ? "Показать путь"
+                    : url.startsWith("/data/")
+                      ? "Открыть поле"
+                      : url.startsWith("/systems/")
+                        ? "Открыть систему"
+                        : answer.period
+                          ? "Открыть затраты"
+                          : "Открыть источник"}{" "}
+                  <ArrowUpRight aria-hidden="true" />
+                </Link>
+              );
+              if (!related || !url.startsWith("/documents/")) return primary;
+              return (
+                <div key={i}>
+                  {primary}
+                  <Link to={related[1]}>
+                    Открыть систему <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                </div>
+              );
+            })}
             {!answer.historical &&
               answer.facts.length > 0 &&
               (() => {
