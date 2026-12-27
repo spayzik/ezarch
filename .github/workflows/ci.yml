@@ -108,7 +108,7 @@ jobs:
           packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
           git diff --exit-code -- packages/contracts
   r12-performance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -125,9 +125,9 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Compare R12 and R12.1 on this runner
+      - name: Compare R12.1 and R12.2 on this runner
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r12-base" 5421897df53031957a347603ae72234ff69ebd43
+          git worktree add --detach "$RUNNER_TEMP/r12-base" 3fd0cef59bf14841557ba9e349f4e1689b9b5643
           scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r12-base"
       - name: Record measurements and failed attempts
         if: always()
@@ -159,7 +159,7 @@ jobs:
           path: ${{ runner.temp }}/r12-measurements/
           if-no-files-found: warn
   core-path:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -203,7 +203,7 @@ jobs:
           name: r121-core
           path: ${{ runner.temp }}/core
   clean-delivery:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r121-product-acceptance'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -211,3 +211,18 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
+  windows-launch:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: |
+          foreach ($mode in 'Demo','Empty','Enterprise') {
+            powershell.exe -NoProfile -File scripts/ezarch.ps1 -Mode $mode -Action Check
+            if ($LASTEXITCODE -ne 0) { throw "Check failed for $mode" }
+          }
+          foreach ($action in 'START','STOP','STATUS','BACKUP') {
+            if (!(Test-Path "$action-EZARCH.bat")) { throw "Missing $action" }
+          }
