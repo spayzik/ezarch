@@ -1,3 +1,4 @@
+import {RegistryFields} from "./RegistryFields";
 import MappingEditor from "./MappingEditor";
 import Processes from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
@@ -764,6 +765,7 @@ function App() {
   );
   const entries = (type: string, labels: Row) => (
     <Sheet
+      wide={type==="flows"}
       className="create"
       primary
       title={type === "systems" ? "Создать систему" : "Создать обмен"}
@@ -779,36 +781,7 @@ function App() {
           go("/changes/" + (r.id || ""));
         }}
       >
-        {Object.entries(labels).map(([k, v]) => (
-          <label key={k}>
-            {v}
-            {["sender", "receiver"].includes(k) ? (
-              <select name={k} required>
-                {systems.map((t) => (
-                  <option value={t.external_id} key={t.external_id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={k}
-                required={k !== "reply_to"}
-                defaultValue={
-                  (
-                    {
-                      environment: "PROD",
-                      transport: "HTTP",
-                      role: "event",
-                      format: "JSON",
-                      domain: s.org.domain,
-                    } as Row
-                  )[k]
-                }
-              />
-            )}
-          </label>
-        ))}
+        <RegistryFields kind={type} systems={systems} domain={s.org.domain} labels={labels} />
         <button className="primary">Сохранить проект</button>
       </WorkspaceForm>
     </Sheet>
