@@ -18,7 +18,7 @@ record() {
     return 1
   fi
 }
-record inventory env R122_MANUAL=1 node tests/e2e/core.mjs
+record inventory env R122_CORE_EVIDENCE="$out" R122_MANUAL=1 node tests/e2e/core.mjs
 record processes node scripts/r122-processes.mjs "$TEST_BASE" "$out/processes"
 process_ready=$(date +%s)
 record sources node tests/e2e/r12-journey-sources.mjs

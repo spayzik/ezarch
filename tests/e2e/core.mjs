@@ -6,6 +6,8 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1536, height: 960 } });
 page.setDefaultTimeout(15000);
+const evidence=process.env.R122_CORE_EVIDENCE;
+if(evidence)await page.context().tracing.start({screenshots:true,snapshots:true});
 page.on("pageerror", console.error);
 const open = (route) =>
   page.goto((process.env.TEST_BASE || "http://127.0.0.1:8766/") + route);
@@ -113,6 +115,7 @@ try {
         (m) => m.source_field === "FLD-31" && m.target_field === "FLD-41",
       ),
     );
+    if(evidence)await page.screenshot({path:evidence+"/mapping-published.png"});
     console.log("PASS manual Price → purchasePrice");
   }
   await load(0);
@@ -137,5 +140,6 @@ try {
   console.error((await page.locator("body").innerText()).slice(0, 350));
   throw e;
 } finally {
+  if(evidence)await page.context().tracing.stop({path:evidence+"/inventory.zip"});
   await browser.close();
 }

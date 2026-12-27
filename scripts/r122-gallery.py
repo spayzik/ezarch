@@ -10,7 +10,10 @@ names = {
     'systems':'Карточка ERP','integrations':'Обмен Price','processes':'Процесс и SLA',
     'quality':'Проверка данных','imports':'Импорт','costs':'Регистрация договора',
     'licenses':'Лицензии','monitoring':'Мониторинг','assistant':'AI-архитектор',
-    'settings':'Настройки',
+    'settings':'Настройки','new-system':'Новая система','new-flow':'Новый обмен',
+    'edit-system':'Редактор системы','mapping':'Сопоставление полей',
+    'new-process':'Новый процесс','review-license':'Пересмотр лицензии',
+    'invoice':'Сверка счетов','instance':'Экземпляр системы',
 }
 rows = {}
 for version, folder in [('R12.2',after),('R12.1',before)]:

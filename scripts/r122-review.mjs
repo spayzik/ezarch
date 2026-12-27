@@ -10,6 +10,14 @@ await mkdir(out, { recursive: true });
 try {
   for (const [role, path, action, alias] of [
     ["director", "portfolio", "", "landscape"],
+    ["analyst","systems","Создать систему","new-system"],
+    ["analyst","integrations","Создать обмен","new-flow"],
+    ["analyst","systems/ERP?tab=profile","Изменить или скопировать карточку","edit-system"],
+    ["analyst","integrations/INT-142?flow=F-A4","Сопоставить поля","mapping"],
+    ["architect","processes","Создать процесс","new-process"],
+    ["finance","costs","Сверить условия","review-license"],
+    ["finance","costs","Сверить несколько счетов","invoice"],
+    ["ops","monitoring","Настроить экземпляр","instance"],
     ["finance", "costs", "", "licenses"],
     ["architect", "processes/1"],
     ["analyst", "quality?metric=contracts"],
@@ -29,13 +37,14 @@ try {
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });
-    page.setDefaultTimeout(90000);
+    page.setDefaultTimeout(25000);
     await page.addInitScript((role) => (localStorage.role = role), role);
     try {
       await page.goto(path);
       await page.locator("main").waitFor();
+      if (path === "portfolio") await page.locator(".landscape").waitFor();
       if (action)
-        await page.getByRole("button", { name: action, exact: true }).click();
+        await page.getByRole("button", { name: action, exact: true }).first().click();
       if (alias === "landscape") {
         await page.locator(".landscape").waitFor();
         await page.locator(".landscape").scrollIntoViewIfNeeded();
