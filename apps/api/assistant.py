@@ -276,15 +276,19 @@ def choose(user, text):
         "tool_choice": "required",
     }
     if structured:
-        instruction += (
-            " Верни только JSON с ключами tool и query. Функции: "
-            + json.dumps({k: descriptions[k] for k in allowed}, ensure_ascii=False)
+        # The response schema already enumerates permitted identifiers.
+        # Avoid duplicating the full catalogue when routing is unambiguous.
+        instruction = (
+            "Выбери функцию и скопируй точный идентификатор из вопроса. Верни JSON."
         )
+        if len(allowed) > 1:
+            instruction += json.dumps(
+                {k: descriptions[k] for k in allowed}, ensure_ascii=False
+            )
         schema = Question.model_json_schema()
         schema["properties"]["tool"] = {"type": "string", "enum": allowed}
         if values and "search_documents" not in allowed:
             schema["properties"]["query"] = {"type": "string", "enum": values}
-            instruction += " Допустимые идентификаторы: " + json.dumps(values)
         schema["required"] = ["tool", "query"]
         choice = {
             "response_format": {
