@@ -7,6 +7,7 @@ import {
   Position,
   ReactFlow,
 } from "@xyflow/react";
+import { suggestImportColumns } from "./importReview";
 import { Sheet } from "./Workspace";
 import "./inventory-import.css";
 
@@ -89,9 +90,20 @@ export function Columns({
           Раздел реестра
           <select
             value={kind}
-            onChange={(e) =>
-              assign({ ...sheets, [item.sheet]: e.target.value })
-            }
+            onChange={(e) => {
+              const next = e.target.value;
+              assign({ ...sheets, [item.sheet]: next });
+              if (columns[next]) {
+                map({
+                  ...profile,
+                  [next]: suggestImportColumns(
+                    item.headers,
+                    columns[next].split(" "),
+                    profile[next],
+                  ),
+                });
+              }
+            }}
           >
             <option value="">Не выбрано</option>
             {Object.entries(tables).map(([v, t]) => (

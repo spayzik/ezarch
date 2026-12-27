@@ -10,6 +10,7 @@ import {
   defaultImportSelection,
   duplicateSystemIds,
   importIssuesCsv,
+  suggestImportColumns,
 } from "./importReview";
 import { Columns, ImportMap, type Layout } from "./ImportPreview";
 type Row = Record<string, string>;
@@ -86,8 +87,30 @@ export default function Import() {
     warn("");
     try {
       const files = await readFiles(ref.current!);
-      const layout = await api("imports/layout", { files, delimiter });
-      if (request === generation.current) showLayout(layout);
+      const next: Layout[] = await api("imports/layout", { files, delimiter });
+      if (request === generation.current) {
+        const guessed = { ...profile };
+        for (const item of next) {
+          const kind = sheets[item.sheet] ?? item.kind;
+          if (
+            !columns[kind] ||
+            next.filter((x) => (sheets[x.sheet] ?? x.kind) === kind).length !==
+              1
+          )
+            continue;
+          guessed[kind] = suggestImportColumns(
+            item.headers,
+            columns[kind].split(" "),
+            guessed[kind],
+          );
+        }
+        uploadKey.current = undefined;
+        configure(guessed);
+        mappedFile.current = Object.values(guessed).some(
+          (mapping) => Object.keys(mapping).length > 0,
+        );
+        showLayout(next);
+      }
     } catch (e) {
       if (request === generation.current) warn((e as Error).message);
     } finally {

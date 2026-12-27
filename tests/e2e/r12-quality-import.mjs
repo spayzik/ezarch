@@ -118,6 +118,15 @@ try {
     if (out)
       await page.screenshot({ path: out + "/quality-" + width + ".png" });
   }
+  const firstResult = page.locator(".qualityResults").getByRole("link").first();
+  if (await firstResult.count()) {
+    await firstResult.click();
+    await page.waitForURL(/\/integrations\/.*[?&]flow=/);
+    await page.goBack();
+    await page
+      .getByRole("heading", { name: "Нет состава полей", exact: true })
+      .waitFor();
+  }
   console.log(
     "PASS import retry receipt, safe duplicate selection, paging, CSV, quality routes and six viewports",
   );

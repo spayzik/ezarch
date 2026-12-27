@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultImportSelection,
   importIssuesCsv,
+  suggestImportColumns,
 } from "../apps/web/importReview";
 
 describe("R12 import review", () => {
@@ -17,6 +18,16 @@ describe("R12 import review", () => {
         [{ ids: ["OLD", "NEW"] }],
       ),
     ).toEqual([1, 3]);
+  });
+
+  it("suggests unique aliases and preserves explicit operator decisions", () => {
+    expect(
+      suggestImportColumns(
+        ["Код", "Наименование", "Название", "Домен", "OWNER_GROUP"],
+        ["external_id", "name", "domain", "owner_group"],
+        { domain: "" },
+      ),
+    ).toEqual({ domain: "", external_id: "Код", owner_group: "OWNER_GROUP" });
   });
 
   it("exports locations and messages with escaped spreadsheet cells", () => {
