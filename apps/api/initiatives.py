@@ -93,6 +93,22 @@ def registry(c, period, domain="", user=None):
        where i.period=%s order by i.due,i.id""",
         (period,),
     ).fetchall()
+    references = sorted({row["reference"] for row in rows if row["reference"]})
+    invoice_basis = (
+        {
+            (item["kind"], item["reference"]): item
+            for item in c.execute(
+                """select e.kind,e.reference,e.contract,e.correction_of,
+              array(select a.contract from expense_contract_allocations a
+                    where (a.period,a.kind,a.reference)=(e.period,e.kind,e.reference)
+                    order by a.contract) contracts
+            from expenses e where e.period=%s and e.reference=any(%s)""",
+                (period, references),
+            ).fetchall()
+        }
+        if references
+        else {}
+    )
     active = defaultdict(set)
     visible = []
     keys = {}
@@ -103,6 +119,18 @@ def registry(c, period, domain="", user=None):
             for key in ("source", "contract", "reference")
             if row[key]
         ]
+        basis = invoice_basis.get((row["kind"], row["reference"]))
+        if basis:
+            if basis["correction_of"]:
+                keys[identity].append(("reference", basis["correction_of"].casefold()))
+            # Use explicit financial provenance. Ignore unstructured evidence
+            # labels and keep genuinely separate contract allocations separate.
+            if basis["contract"]:
+                keys[identity].append(("contract", basis["contract"].casefold()))
+            if basis["contracts"] and not row["contract"]:
+                keys[identity].extend(
+                    ("contract", key.casefold()) for key in basis["contracts"]
+                )
         if row["status"] != "rejected":
             for key in keys[identity]:
                 active[key].add(identity)
@@ -149,12 +177,27 @@ def validate_basis(c, data):
             422,
         )
         row = c.execute(
-            """select a.amount,e.contract,e.category,e.included from allocations a join expenses e using(period,kind,reference)
-                       where period=%s and kind=%s and reference=%s and system=%s""",
-            (data["period"], data["kind"], data["reference"], data["system"]),
+            """select coalesce(part.amount,a.amount) amount,e.contract,e.category,e.included,
+                       e.adjustment,part.contract allocated,
+                       exists(select 1 from expense_contract_allocations x
+                           where (x.period,x.kind,x.reference)=(e.period,e.kind,e.reference)) split
+                       from allocations a join expenses e using(period,kind,reference)
+                       left join expense_contract_allocations part on (part.period,part.kind,part.reference,part.system)=
+                           (a.period,a.kind,a.reference,a.system) and part.contract=%s
+                       where a.period=%s and a.kind=%s and a.reference=%s and a.system=%s""",
+            (
+                data["contract"],
+                data["period"],
+                data["kind"],
+                data["reference"],
+                data["system"],
+            ),
         ).fetchone()
         require(
-            row and row["amount"] >= data["amount"],
+            row
+            and row["amount"] >= data["amount"]
+            and row["adjustment"] != "credit"
+            and (not row["split"] or row["allocated"]),
             "Проверьте статью и её распределённую сумму",
             422,
         )
@@ -358,7 +401,7 @@ def register(api, User, DB):
           join expenses f on f.reference=b.reference and f.kind=b.kind and f.period=b.period
           where a.kind='plan' and a.period=%s and a.system=%s and a.reference=%s and b.reference=%s
             and e.category=f.category and e.account=f.account and lower(e.vendor)=lower(f.vendor) and e.category<>'license'
-            and b.share=100 and f.contract is null""",
+            and b.share=100 and f.contract is null and f.adjustment is null""",
             (period, item["system"], item["reference"], body.reference),
         ).fetchone()
         require(

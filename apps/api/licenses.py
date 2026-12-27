@@ -221,6 +221,14 @@ def contracts(c, period, domain="", user=None, apply_registry=True):
             else ("0" if r["net"] is not None and not r["needs_review"] else None)
         )
 
+        month = (r.get("reconciliation") or {}).get("through_month")
+        if month and not r["needs_review"]:
+            potential = r["estimate"]["potential"]
+            r["remaining_potential"] = str(
+                Decimal(0)
+                if t["contract"] in blocked
+                else potential - invoice_reconciliation.prorate(potential, month)
+            )
         r["exact"] = {
             key: str(r[key]) if r[key] is not None else None
             for key in ("net", "baseline", "paid", "transition")
@@ -373,7 +381,11 @@ def register(api, User, DB):
         global_finance(c, user)
         c.execute("lock table costs in share row exclusive mode")
         row = c.execute(
-            f"""select l.terms,l.system,a.amount,a.period,a.share,e.contract,{OTHER_INVOICE} as incomplete
+            f"""select l.terms,l.system,a.amount,a.period,a.share,e.contract,
+            e.billing_start,e.primary_document,
+            exists(select 1 from expense_contract_allocations x
+                   where (x.period,x.kind,x.reference)=(e.period,e.kind,e.reference)) split,
+            {OTHER_INVOICE} as incomplete
           from licenses l join allocations a
           on a.system=l.system and a.kind='actual' and a.period=left(l.terms->>'as_of',4)::int
           join expenses e using(period,kind,reference)
@@ -382,6 +394,11 @@ def register(api, User, DB):
         ).fetchone()
         require(
             row, "Нужна фактическая статья лицензии за тот же период и систему", 422
+        )
+        require(
+            not (row["billing_start"] or row["primary_document"] or row["split"]),
+            "Счёт с периодом, первичным документом или долями учитывается через сверку",
+            422,
         )
         t = stored_terms(row["terms"])
         require(

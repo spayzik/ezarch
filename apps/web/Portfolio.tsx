@@ -177,18 +177,18 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
     failExport("");
     set(undefined);
   };
-  async function download() {
+  async function download(format: "csv" | "xlsx") {
     failExport("");
     try {
       const response = await fetch(
         "/api/v1/portfolio/export?" +
-          new URLSearchParams({ period: year, domain, kind }),
+          new URLSearchParams({ period: year, domain, kind, format }),
         { headers, cache: "no-store" },
       );
       if (!response.ok) throw Error();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await response.blob());
-      a.download = "ezcost-" + year + "-" + kind + ".csv";
+      a.download = "ezcost-" + year + "-" + kind + "." + format;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch {
@@ -391,7 +391,8 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
             </p>
           ))}
         </Sheet>
-        <button onClick={download}>Выгрузить CSV</button>
+        <button onClick={() => void download("csv")}>Выгрузить CSV</button>
+        <button onClick={() => void download("xlsx")}>Скачать XLSX</button>
         {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
