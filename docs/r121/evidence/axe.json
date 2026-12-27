@@ -1,0 +1,27 @@
+[
+  {
+    "path": "quality?metric=contracts",
+    "violations": [],
+    "overflow": false
+  },
+  {
+    "path": "costs",
+    "violations": [],
+    "overflow": false
+  },
+  {
+    "path": "settings",
+    "violations": [],
+    "overflow": false
+  },
+  {
+    "path": "imports",
+    "violations": [],
+    "overflow": false
+  },
+  {
+    "path": "assistant",
+    "violations": [],
+    "overflow": false
+  }
+]

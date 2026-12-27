@@ -39,11 +39,34 @@ try {
       assert.equal(await tool.inputValue(), "");
       await input.fill("Откуда приходит purchasePrice?");
     } else {
-      assert.equal(
-        await page.locator('[name=tool] option[value=""]').count(),
-        0,
-      );
-      await tool.selectOption("trace_field");
+      if (process.env.R121_OUTAGE === "1") {
+        assert.equal(await tool.inputValue(), "");
+        const question = "Откуда приходит purchasePrice?";
+        await input.fill(question);
+        await page.locator("[name=environment]").selectOption("PROD");
+        await submit.click();
+        const recovery = page.locator(".manualRecovery");
+        await recovery.getByText(question, { exact: true }).waitFor();
+        assert.equal(await input.inputValue(), question);
+        assert.equal(
+          await page.locator("[name=environment]").inputValue(),
+          "PROD",
+        );
+        await recovery
+          .getByRole("button", { name: "Путь поля", exact: true })
+          .click();
+        assert.equal(await tool.inputValue(), "trace_field");
+        record(
+          "28",
+          "Unavailable model, retained question and PROD, selected direct tool",
+        );
+      } else {
+        assert.equal(
+          await page.locator('[name=tool] option[value=""]').count(),
+          0,
+        );
+        await tool.selectOption("trace_field");
+      }
       await input.fill("purchasePrice");
     }
     await submit.click();

@@ -93,3 +93,7 @@ EZ_DATASET=publication EZ_PORT=8768 EZ_PG_PORT=55433 docker compose -p ezarch-pu
 `./scripts/r11-stand.sh demo up` запускает синтетический «Север» на loopback. Профиль Enterprise использует собственные секреты и чистую организацию с проверяемым OIDC/TLS. Настройка, команды остановки и инструкция восстановления в [RUNBOOK](docs/r11/RUNBOOK.md).
 
 [Отчёт R11](docs/r11/REPORT.md) · [матрица приёмки](docs/r11/ACCEPTANCE.md) · [демонстрация](docs/r11/DEMO.md) · [условия пилота](docs/r11/PILOT.md)
+
+### R12.1 · приёмка продукта
+
+Для демонстрации на синтетике выполните `./scripts/r12-stand.sh demo up`. Приложение доступно на loopback:56711. Перед запуском Enterprise подготовьте отдельные реквизиты OIDC и TLS по [инструкции](docs/r12/INSTALLATION.md). [Условия допуска](docs/r121/ACCEPTANCE.md) · [Снимки форм](docs/r121/gallery/README.md) · [Эксплуатация и восстановление](docs/r12/RUNBOOK.md)

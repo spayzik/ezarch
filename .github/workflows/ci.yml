@@ -177,10 +177,13 @@ jobs:
           umask 077
           openssl rand -hex 32 | sed 's/^/DB_PASSWORD=/' > .env
           docker build -t ezarch-local .
+          export LLM_URL=http://127.0.0.1:1/v1 LLM_MODEL=unavailable-local R121_OUTAGE=1
           dc=(docker compose --profile local)
           "${dc[@]}" up --no-build -d --wait --wait-timeout 120
           export TEST_BASE=http://127.0.0.1:8766/
           scripts/r121-journey.sh "$RUNNER_TEMP/core" CORE
+          "${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c 'select id from org' > "$RUNNER_TEMP/core/org-id"
+          test "$(cat "$RUNNER_TEMP/core/org-id")" = 1
           "${dc[@]}" stop api worker
           for name in worker api; do
             code=$(docker inspect --format '{{.State.ExitCode}}' "$("${dc[@]}" ps -a -q "$name")")
@@ -191,6 +194,7 @@ jobs:
           "${dc[@]}" exec -T db pg_dump -U postgres -Fc ezarch | "${dc[@]}" exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d restore_r121
           "${dc[@]}" up --no-build -d --wait api worker
           "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$RUNNER_TEMP/core/restored.json"
+          test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c 'select id from org')" = "$(cat "$RUNNER_TEMP/core/org-id")"
           node scripts/r121-core.mjs "$TEST_BASE" CORE "$RUNNER_TEMP/core/after-restart"
           "${dc[@]}" exec -T db psql -U postgres -d restore_r121 -v ON_ERROR_STOP=1 -c "insert into events(actor,action,detail) values ('operator','restore_check','{}') returning id"
       - uses: actions/upload-artifact@v6

@@ -1,0 +1,1 @@
+{"elapsed": 10.517808082000556, "status": 200, "choice": "1", "timings": {"cache_n": 3, "prompt_n": 33, "prompt_ms": 9351.324, "prompt_per_token_ms": 283.37345454545454, "prompt_per_second": 3.5289120556618503, "predicted_n": 2, "predicted_ms": 909.067, "predicted_per_token_ms": 909.067, "predicted_per_second": 1.100028930760879}}

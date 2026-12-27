@@ -45,6 +45,7 @@ try {
   }
   await page.reload();
   const after = await read();
+  assert.equal(after.filter((row) => decisions.includes(row.id)).length, 20);
   assert(
     after
       .filter((row) => decisions.includes(row.id))
