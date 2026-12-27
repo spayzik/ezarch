@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -26,6 +27,7 @@ from . import (
     identity,
     imports,
     jobs,
+    landscape,
     licenses,
     lineage,
     monitoring,
@@ -34,7 +36,9 @@ from . import (
     peer,
     portfolio,
     principal_admin,
+    processes,
     quality,
+    registry_actions,
     scenarios,
     systems,
     topology,
@@ -90,6 +94,9 @@ def seed(c, dataset="north", include_routes=False):
         for key in ("systems", "flows", "fields"):
             file = key + ".csv"
             extension = Path("fixtures/enterprise", file).read_text(encoding="utf-8")
+            if os.getenv("EZ_FACTORY_DEMO") == "1":
+                extra = Path("fixtures/factory", file).read_text(encoding="utf-8")
+                extension = extension.rstrip() + "\n" + extra.partition("\n")[2]
             source_header, _, source_rows = files[file].lstrip("\ufeff").partition("\n")
             header, _, extra_rows = extension.partition("\n")
             # The systems fixture contains separate finance data. Its extra
@@ -181,6 +188,8 @@ def seed(c, dataset="north", include_routes=False):
         portfolio.seed(c)
         monitoring.seed(c)
         operations.seed(c)
+        if dataset == "enterprise":
+            processes.seed(c)
         if include_routes:
             discovery.sync(
                 c, "routes", json.loads(Path("fixtures/routes.json").read_text())
@@ -307,6 +316,8 @@ def job(id: int, user=User, c=DB):
                 )
             )
         )
+        if row["result"]["tool"] == "search_processes":
+            processes.check_reader(c, user)
         if row["result"]["tool"] in assistant.financial_tools:
             current = c.execute("select version from finance_clock").fetchone()[
                 "version"
@@ -387,6 +398,7 @@ lineage.register(api, User, DB)
 graph.register(api, User, DB)
 discovery.register(api, User, DB)
 portfolio.register(api, User, DB)
+landscape.register(api, User, DB)
 monitoring.register(api, User, DB)
 assistant.register(api, User, DB)
 contracts.register(api, User, DB)
@@ -413,6 +425,8 @@ finance_import.register(api, User, DB)
 peer.register(api, User, DB)
 onboarding.register(api, User, DB)
 quality.register(api, User, DB)
+registry_actions.register(api, User, DB)
+processes.register(api, User, DB)
 app.include_router(api)
 
 

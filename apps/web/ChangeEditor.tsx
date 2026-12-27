@@ -1,8 +1,10 @@
+import { Decision, type Action } from "./RegistryActions";
 import { Sheet } from "./Workspace";
 import { useEffect, useState } from "react";
 import { api } from "./main";
 type Row = Record<string, string>;
 type Comparison = {
+  registry_action?: Action;
   base: number;
   revision: number;
   edit: number;
@@ -51,6 +53,8 @@ export default function ChangeEditor({
     return (
       <p role="alert">Проект изменился. Обновите страницу для сравнения.</p>
     );
+  if (report.registry_action)
+    return <Decision action={report.registry_action} />;
   const stale = report.base !== report.revision;
   const current = items[index]?.[1];
   const conflicts = report.diff.filter((d) => d.conflict);

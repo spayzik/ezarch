@@ -1,4 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
+import "./assistant.css";
 import { Feedback } from "./Workspace";
 import { useEffect, useState, useRef } from "react";
 import { session, identity, role } from "./auth";
@@ -7,6 +8,10 @@ import { FinancialSnapshot } from "./FinancialSnapshot";
 import { Link, useLocation } from "react-router-dom";
 const names: Record<string, string> = {
   search_catalog: "Поиск системы",
+  search_processes: "Бизнес-процессы и SLA",
+  system_health: "Статус системы",
+  dependencies: "Зависимости сервисов",
+  system_flows: "Интеграции системы",
   search_documents: "Поиск по документам",
   describe_flow: "Описание потока",
   trace_field: "Путь поля",
@@ -37,6 +42,7 @@ function rememberJob(id?: number, fields?: RequestFields) {
 type Result = {
   jobID?: number;
   revision: number;
+  routing?: "model" | "local" | "explicit" | "fallback";
   snapshot?: string;
   observed_at?: string;
   outcome?: "answer" | "clarify" | "no_data";
@@ -205,7 +211,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
           <p>
             {config.configured
               ? "Локальная модель настроена"
-              : "Модель не настроена · прямой вызов инструментов"}
+              : "Вопросы к реестру работают без модели"}
           </p>
           <form
             ref={form}
@@ -289,29 +295,46 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               }
             }}
           >
-            <select
-              disabled={busy}
-              aria-label="Инструмент"
-              name="tool"
-              defaultValue={
-                restored.tool ??
-                (config.tools.includes(tool) ? tool : undefined)
-              }
-            >
-              {config.configured && <option value="">Выбор моделью</option>}
-              {config.tools.map((k) => (
-                <option key={k} value={k}>
-                  {names[k]}
-                </option>
-              ))}
-            </select>
             <label>
+              Инструмент
+              <select
+                disabled={busy}
+                aria-label="Инструмент"
+                name="tool"
+                defaultValue={
+                  restored.tool ??
+                  (config.tools.includes(tool) ? tool : undefined)
+                }
+              >
+                <option value="">Определить по вопросу</option>
+                {config.tools.map((k) => (
+                  <option key={k} value={k}>
+                    {names[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {config.configured && (
+              <label>
+                Режим вопроса
+                <select
+                  disabled={busy}
+                  name="routing"
+                  defaultValue={restored.routing ?? "hybrid"}
+                >
+                  <option value="hybrid">Автоматически</option>
+                  <option value="local">Без модели</option>
+                  <option value="model">Выбор моделью</option>
+                </select>
+              </label>
+            )}
+            <label className="assistantQuery">
               Система, шаг, поле или вопрос
               <input
                 name="query"
                 disabled={busy}
                 defaultValue={restored.query ?? context}
-                placeholder="ERP, A2, Price, PROD…"
+                placeholder="Откуда приходит поле purchasePrice?"
                 maxLength={160}
                 required
               />
@@ -457,6 +480,10 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
           <section className="answer" aria-live="polite">
             <h2>{names[answer.tool || ""]}</h2>
             <p className="context">
+              {answer.routing === "fallback" &&
+                "Модель не дала проверяемого ответа. Использованы данные реестра. "}
+              {answer.routing === "model" && "Инструмент выбран моделью · "}
+              {answer.routing === "local" && "Без модели · "}
               {answer.historical ? "Снимок контракта" : "Реестр"} · ревизия{" "}
               {answer.revision}
               {answer.environment && " · " + answer.environment}
@@ -480,6 +507,31 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
+            {!answer.historical &&
+              answer.facts.length > 0 &&
+              (() => {
+                const url = new URL(answer.facts[0][1], location.origin);
+                const flow = url.searchParams.get("flow");
+                const system = url.pathname.startsWith("/systems/")
+                  ? url.pathname.slice("/systems/".length)
+                  : "";
+                const target = flow
+                  ? "flow=" + encodeURIComponent(flow)
+                  : system
+                    ? "system=" + system
+                    : "";
+                return target ? (
+                  <Link
+                    to={
+                      "/map?" +
+                      target +
+                      (answer.environment ? "&env=" + answer.environment : "")
+                    }
+                  >
+                    Показать на карте <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                ) : null;
+              })()}
             {answer.snapshot && (
               <Link to={answer.snapshot}>
                 Открыть снимок расчёта <ArrowUpRight aria-hidden="true" />

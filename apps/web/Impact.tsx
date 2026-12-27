@@ -1,3 +1,4 @@
+import { type Process, Targets } from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
 import { PathPages, useMapData } from "./MapContext";
@@ -49,6 +50,16 @@ export type Incident = {
 };
 type Graph = {
   paths: Relation[];
+  processes: (Process & {
+    system: string;
+    proof: string | null;
+    routes: {
+      id: string;
+      interaction: string;
+      sender: string;
+      receiver: string;
+    }[];
+  })[];
   truncated: boolean;
   depth: number;
   more: boolean;
@@ -167,7 +178,7 @@ export function Impact({
     offset: String(offset),
     depth: String(depth),
   });
-  if (incident) q.set("at", incident.occurred);
+  if (incident) q.set("incident_id", String(incident.id));
   const { data: report, feedback } = useMapData<Graph>(
     "operations/impact?" + q,
   );
@@ -182,7 +193,81 @@ export function Impact({
           : "Текущие зависимости без оценки фактического сбоя"}
       </p>
       {feedback}
-      {report?.paths.length === 0 && <p>Зависимости не зарегистрированы</p>}
+      {report?.processes.map((p) => (
+        <section key={p.id}>
+          <strong className={p.proof ? "verifiedImpact" : "possibleImpact"}>
+            {p.proof
+              ? "Нарушение процесса подтверждено"
+              : "Возможное влияние на процесс"}
+          </strong>
+          <h3>
+            <Link to={"/processes/" + p.id + "?revision=" + p.revision}>
+              {p.name}
+            </Link>
+          </h3>
+          <p>
+            {p.system} · {p.criticality} критичность · {p.owner}
+          </p>
+          <p>{p.description}</p>
+          <Targets item={p} />
+          <p>
+            Основание · {p.documentation} · версия {p.revision}
+          </p>
+          {!!p.routes?.length && (
+            <>
+              <h4>Маршруты под риском по версии процесса</h4>
+              <div className="toolbar">
+                {p.routes.map((f) => (
+                  <Link
+                    key={f.id}
+                    to={
+                      "/integrations/" +
+                      encodeURIComponent(f.interaction) +
+                      "?flow=" +
+                      encodeURIComponent(f.id)
+                    }
+                  >
+                    {f.sender} → {f.receiver} · {f.id}
+                  </Link>
+                ))}
+              </div>
+            </>
+          )}
+          {p.proof && <p>{p.proof}</p>}
+          {role === "ops" &&
+            incident?.classification === "Факт" &&
+            !p.proof && (
+              <Sheet title="Подтвердить нарушение процесса">
+                <WorkspaceForm
+                  closeOnSuccess
+                  draft={
+                    "disruption-" + incident.id + "-" + p.id + "-" + p.revision
+                  }
+                  onSubmit={async (e) => {
+                    await api("processes/" + p.id + "/disruptions", {
+                      incident_id: incident.id,
+                      revision: p.revision,
+                      proof: new FormData(e.currentTarget).get("proof"),
+                    });
+                    refresh();
+                  }}
+                >
+                  <p>
+                    {p.name} · {incident.fact}
+                  </p>
+                  <label>
+                    Доказательство нарушения процесса
+                    <input name="proof" maxLength={180} required />
+                  </label>
+                  <button>Зафиксировать нарушение</button>
+                </WorkspaceForm>
+              </Sheet>
+            )}
+        </section>
+      ))}
+      {report?.paths.length === 0 && (
+        <p>Зависимости сервисов не зарегистрированы</p>
+      )}
       {report?.paths.map((r) => {
         const proof = effects.find(
           (e) => e.incident_id === incident?.id && e.service_id === r.id,

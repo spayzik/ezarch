@@ -61,6 +61,7 @@ $env:EZ_PORT="$port"
 $env:EZ_PG_PORT="$dbPort"
 $env:EZ_FEEDS='[]'
 $env:EZ_DATASET='enterprise'
+$env:EZ_FACTORY_DEMO='1'
 $env:LLM_URL=$null
 $env:PROMETHEUS_URL=$null
 $env:GRAFANA_URL=$null

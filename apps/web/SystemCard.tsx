@@ -1,3 +1,4 @@
+import RegistryActions from "./RegistryActions";
 import SystemProfile, { type ProfileData } from "./SystemProfile";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet, EntityIcon, Tabs, Empty, Feedback } from "./Workspace";
@@ -168,6 +169,11 @@ export default function SystemCard({
         <code>{code}</code>
         <span>{card.data.domain}</span>
         <span>Команда · {card.data.owner_group || "Не назначена"}</span>
+        {["analyst", "architect", "ops", "director"].includes(role) && (
+          <Link to={"/processes?system=" + encodeURIComponent(code)}>
+            Бизнес-процессы
+          </Link>
+        )}
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs
@@ -312,6 +318,19 @@ export default function SystemCard({
             key: "talk",
             label: "Обсуждение",
             body: <Discussion kind="systems" target={code} />,
+          },
+          author && {
+            key: "registry",
+            label: "Сверка",
+            body: (
+              <RegistryActions
+                key={code}
+                code={code}
+                base={card.base}
+                domain={card.data.domain}
+                archived={archived}
+              />
+            ),
           },
           {
             key: "profile",

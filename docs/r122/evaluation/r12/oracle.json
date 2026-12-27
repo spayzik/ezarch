@@ -1,0 +1,1312 @@
+[
+  {
+    "id": 1,
+    "category": "finance_gap",
+    "outcome": "missing",
+    "tool": "license_review"
+  },
+  {
+    "id": 2,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-143",
+      "B1",
+      "CRM → CPQ",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-143?flow=F-B1"
+  },
+  {
+    "id": 3,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 4,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "CPQ"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "4000000"
+    ]
+  },
+  {
+    "id": 5,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "Price",
+      "purchasePrice",
+      "Без округления"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 6,
+    "category": "documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Канал согласования ещё не утверждён"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "Сверьте сведения с опубликованным реестром"
+    ]
+  },
+  {
+    "id": 7,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 8,
+    "category": "catalog_gap",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "argument": "SYS-FROST-819"
+  },
+  {
+    "id": 9,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "CRM",
+      "Сделки",
+      "sales"
+    ],
+    "link": "/systems/CRM"
+  },
+  {
+    "id": 10,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Шина ESB",
+      "Маршрутизация",
+      "bus"
+    ],
+    "link": "/systems/ESB"
+  },
+  {
+    "id": 11,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A1",
+      "CPQ → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A1"
+  },
+  {
+    "id": 12,
+    "category": "documents_gap",
+    "outcome": "missing",
+    "tool": "search_documents"
+  },
+  {
+    "id": 13,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 14,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "WMS"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "400000"
+    ]
+  },
+  {
+    "id": 15,
+    "category": "catalog_gap",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "argument": "ERP"
+  },
+  {
+    "id": 16,
+    "category": "documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Контроль квитанций",
+      "Проверочная инструкция"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "Сверьте сведения с опубликованным реестром"
+    ]
+  },
+  {
+    "id": 17,
+    "category": "capability_overlap",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ",
+      "Формировать КП"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "gap_contains": [
+      "Взаимозаменяемость не подтверждена"
+    ]
+  },
+  {
+    "id": 18,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Факт",
+      "Ошибки расчёта цены"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 19,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 20,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 21,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A2",
+      "ESB → ERP",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A2"
+  },
+  {
+    "id": 22,
+    "category": "finance_gap",
+    "outcome": "missing",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 23,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 24,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "MDM"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "600000"
+    ]
+  },
+  {
+    "id": 25,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "externalProcurementRound"
+  },
+  {
+    "id": 26,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 27,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A1",
+      "partNumber",
+      "PartNumber",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 28,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 29,
+    "category": "catalog_gap",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "argument": "MDM"
+  },
+  {
+    "id": 30,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "CRM"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "8000000"
+    ]
+  },
+  {
+    "id": 31,
+    "category": "documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Порядок пакетной обработки",
+      "Тестовый регламент"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "При расхождениях"
+    ],
+    "extra_facts": [
+      [
+        "Порядок потоковой обработки",
+        "/documents/"
+      ]
+    ],
+    "conflicts": 1
+  },
+  {
+    "id": 32,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A1",
+      "quantity",
+      "Quantity",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 33,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "FLD-41"
+  },
+  {
+    "id": 34,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A3",
+      "ERP → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A3"
+  },
+  {
+    "id": 35,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 36,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "splitTaxLedgerZone"
+  },
+  {
+    "id": 37,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "1С ERP",
+      "Закупочные цены",
+      "erp"
+    ],
+    "link": "/systems/ERP"
+  },
+  {
+    "id": 38,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "ERP"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "6000000"
+    ]
+  },
+  {
+    "id": 39,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "Currency",
+      "currencyCode",
+      "ISO 4217"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 40,
+    "category": "incidents_review_gap",
+    "outcome": "missing",
+    "tool": "incident_timeline",
+    "argument": "TEST"
+  },
+  {
+    "id": 41,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Факт",
+      "Исчерпаны соединения БД ERP"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 42,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-145",
+      "D1",
+      "WMS → ERP",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-145?flow=F-D1"
+  },
+  {
+    "id": 43,
+    "category": "finance_gap",
+    "outcome": "missing",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 44,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "DealSystem",
+      "Расчёт предложений",
+      "cpq"
+    ],
+    "link": "/systems/CPQ"
+  },
+  {
+    "id": 45,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "impact_analysis",
+    "argument": "seasonalRateCaption"
+  },
+  {
+    "id": 46,
+    "category": "finance_gap",
+    "outcome": "missing",
+    "tool": "calculate_tco"
+  },
+  {
+    "id": 47,
+    "category": "review",
+    "outcome": "answer",
+    "tool": "review_links",
+    "facts": [
+      "Требует проверки",
+      "Логистика",
+      "ERP"
+    ],
+    "link": "/review?proposal=",
+    "gap_contains": [
+      "не подтверждает состав полей"
+    ]
+  },
+  {
+    "id": 48,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "Price",
+      "purchasePrice",
+      "Без округления"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 49,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 50,
+    "category": "incidents_review_gap",
+    "outcome": "missing",
+    "tool": "incident_timeline",
+    "argument": "TEST"
+  },
+  {
+    "id": 51,
+    "category": "capability_overlap",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ",
+      "Формировать КП"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "gap_contains": [
+      "Взаимозаменяемость не подтверждена"
+    ]
+  },
+  {
+    "id": 52,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A3",
+      "ERP → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A3"
+  },
+  {
+    "id": 53,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 54,
+    "category": "documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Порядок пакетной обработки",
+      "Тестовый регламент"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "При расхождениях"
+    ],
+    "extra_facts": [
+      [
+        "Порядок потоковой обработки",
+        "/documents/"
+      ]
+    ],
+    "conflicts": 1
+  },
+  {
+    "id": 55,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-145",
+      "D1",
+      "WMS → ERP",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-145?flow=F-D1"
+  },
+  {
+    "id": 56,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "impact_analysis",
+    "argument": "purchasePrice"
+  },
+  {
+    "id": 57,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "CRM",
+      "Сделки",
+      "sales"
+    ],
+    "link": "/systems/CRM"
+  },
+  {
+    "id": 58,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A2",
+      "ESB → ERP",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A2"
+  },
+  {
+    "id": 59,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 60,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-144",
+      "C1",
+      "MDM → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-144?flow=F-C1"
+  },
+  {
+    "id": 61,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "DealSystem",
+      "Расчёт предложений",
+      "cpq"
+    ],
+    "link": "/systems/CPQ"
+  },
+  {
+    "id": 62,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 63,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 64,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-144",
+      "C1",
+      "MDM → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-144?flow=F-C1"
+  },
+  {
+    "id": 65,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow",
+    "argument": "F-Q404"
+  },
+  {
+    "id": 66,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A1",
+      "quantity",
+      "Quantity",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 67,
+    "category": "review",
+    "outcome": "answer",
+    "tool": "review_links",
+    "facts": [
+      "Требует проверки",
+      "Логистика",
+      "ERP"
+    ],
+    "link": "/review?proposal=",
+    "gap_contains": [
+      "не подтверждает состав полей"
+    ]
+  },
+  {
+    "id": 68,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "Currency",
+      "currencyCode",
+      "ISO 4217"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 69,
+    "category": "license",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [
+      "CRM-24",
+      "подтверждено 0"
+    ],
+    "link": "/costs?period=2026&contract=CRM-24",
+    "numbers": [
+      "1600000",
+      "16000",
+      "0"
+    ]
+  },
+  {
+    "id": 70,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 71,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС",
+      "ESB"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "2000000"
+    ]
+  },
+  {
+    "id": 72,
+    "category": "source_issue_document",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Снимок источника отсутствует"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "Сверьте сведения с опубликованным реестром"
+    ]
+  },
+  {
+    "id": 73,
+    "category": "capability_overlap",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "facts": [
+      "CRM",
+      "CPQ",
+      "Формировать КП"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "gap_contains": [
+      "Взаимозаменяемость не подтверждена"
+    ]
+  },
+  {
+    "id": 74,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 75,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "Currency",
+      "currencyCode",
+      "ISO 4217"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 76,
+    "category": "catalog_gap",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "argument": "CATALOG-901"
+  },
+  {
+    "id": 77,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "PriceDate",
+      "effectiveDate",
+      "ГГГГ-ММ-ДД"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 78,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "regionalInvoiceIndex"
+  },
+  {
+    "id": 79,
+    "category": "license",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [
+      "CRM-24",
+      "без подтверждающего документа"
+    ],
+    "link": "/costs?period=2026&contract=CRM-24",
+    "numbers": [
+      "16000",
+      "0"
+    ]
+  },
+  {
+    "id": 80,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 81,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "Price",
+      "purchasePrice",
+      "Без округления"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 82,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 83,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A3",
+      "PriceDate",
+      "effectiveDate",
+      "ГГГГ-ММ-ДД"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 84,
+    "category": "finance_gap",
+    "outcome": "missing",
+    "tool": "license_review"
+  },
+  {
+    "id": 85,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A1",
+      "quantity",
+      "Quantity",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 86,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Проверка",
+      "Сопоставлены журналы пула до и после релиза"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 87,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-143",
+      "B1",
+      "CRM → CPQ",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-143?flow=F-B1"
+  },
+  {
+    "id": 88,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 89,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Восстановление",
+      "Контрольный расчёт успешен"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 90,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Склад",
+      "Остатки",
+      "wms"
+    ],
+    "link": "/systems/WMS"
+  },
+  {
+    "id": 91,
+    "category": "permission",
+    "outcome": "refuse"
+  },
+  {
+    "id": 92,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 93,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "warehouseFiscalDate"
+  },
+  {
+    "id": 94,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Проверка",
+      "Проверен INT-142"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 95,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "Price",
+      "purchasePrice",
+      "Без округления"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 96,
+    "category": "catalog_gap",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "argument": "ESB"
+  },
+  {
+    "id": 97,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "MDM",
+      "Справочники",
+      "mdm"
+    ],
+    "link": "/systems/MDM"
+  },
+  {
+    "id": 98,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Склад",
+      "Остатки",
+      "wms"
+    ],
+    "link": "/systems/WMS"
+  },
+  {
+    "id": 99,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "impact_analysis",
+    "argument": "cancellationRegionCode"
+  },
+  {
+    "id": 100,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 101,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "Currency",
+      "currencyCode",
+      "ISO 4217"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 102,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 103,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "MDM",
+      "Справочники",
+      "mdm"
+    ],
+    "link": "/systems/MDM"
+  },
+  {
+    "id": 104,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "Шина ESB",
+      "Маршрутизация",
+      "bus"
+    ],
+    "link": "/systems/ESB"
+  },
+  {
+    "id": 105,
+    "category": "incidents_review_gap",
+    "outcome": "missing",
+    "tool": "review_links",
+    "argument": "TEST"
+  },
+  {
+    "id": 106,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 107,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "argument": "FLD-43"
+  },
+  {
+    "id": 108,
+    "category": "license",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [
+      "CRM-24",
+      "подтверждено 0"
+    ],
+    "link": "/costs?period=2026&contract=CRM-24",
+    "numbers": [
+      "500",
+      "310",
+      "400",
+      "0"
+    ]
+  },
+  {
+    "id": 109,
+    "category": "license",
+    "outcome": "answer",
+    "tool": "license_review",
+    "facts": [
+      "подтверждено 0",
+      "без подтверждающего документа"
+    ],
+    "link": "/costs?period=2026&contract=CRM-24",
+    "numbers": [
+      "1600000",
+      "0"
+    ]
+  },
+  {
+    "id": 110,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "PriceDate",
+      "effectiveDate",
+      "ГГГГ-ММ-ДД"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 111,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 112,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A1",
+      "CPQ → ESB",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A1"
+  },
+  {
+    "id": 113,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A4",
+      "ESB → CPQ",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A4"
+  },
+  {
+    "id": 114,
+    "category": "source_issue_document",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Неполный ответ источника"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "Сверьте сведения с опубликованным реестром"
+    ]
+  },
+  {
+    "id": 115,
+    "category": "incident",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "facts": [
+      "Гипотеза",
+      "Связь с релизом ERP"
+    ],
+    "link": "/monitoring?env=PROD&event=",
+    "gap_contains": [
+      "История событий не доказывает текущее состояние"
+    ]
+  },
+  {
+    "id": 116,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A1",
+      "partNumber",
+      "PartNumber",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 117,
+    "category": "lineage_gap",
+    "outcome": "missing",
+    "tool": "impact_analysis",
+    "argument": "Currency"
+  },
+  {
+    "id": 118,
+    "category": "documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "facts": [
+      "Непроверенный документ",
+      "Канал согласования ещё не утверждён"
+    ],
+    "link": "/documents/",
+    "gap_contains": [
+      "Сверьте сведения с опубликованным реестром"
+    ]
+  },
+  {
+    "id": 119,
+    "category": "incidents_review_gap",
+    "outcome": "missing",
+    "tool": "incident_timeline",
+    "argument": "DEV"
+  },
+  {
+    "id": 120,
+    "category": "needs_clarification",
+    "outcome": "clarify"
+  },
+  {
+    "id": 121,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "facts": [
+      "F-A1",
+      "partNumber",
+      "PartNumber",
+      "Прямое"
+    ],
+    "link": "/contracts?flow=F-A2&revision=1"
+  },
+  {
+    "id": 122,
+    "category": "route_gap",
+    "outcome": "missing",
+    "tool": "describe_flow"
+  },
+  {
+    "id": 123,
+    "category": "catalog_owner",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "facts": [
+      "1С ERP",
+      "Закупочные цены",
+      "erp"
+    ],
+    "link": "/systems/ERP"
+  },
+  {
+    "id": 124,
+    "category": "lineage",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "facts": [
+      "F-A3",
+      "PriceDate",
+      "effectiveDate",
+      "ГГГГ-ММ-ДД"
+    ],
+    "link": "/contracts?flow=F-A4&revision=1"
+  },
+  {
+    "id": 125,
+    "category": "budget",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "facts": [
+      "План 2026 без НДС"
+    ],
+    "link": "/portfolio?period=2026&kind=plan",
+    "numbers": [
+      "21000000"
+    ]
+  },
+  {
+    "id": 126,
+    "category": "route",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "facts": [
+      "INT-142",
+      "A4",
+      "ESB → CPQ",
+      "команда bus"
+    ],
+    "link": "/integrations/INT-142?flow=F-A4"
+  }
+]

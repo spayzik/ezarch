@@ -1,3 +1,5 @@
+import MappingEditor from "./MappingEditor";
+import Processes from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
 import { useAccessRevision } from "./useAccessRevision";
 import Quality from "./Quality";
@@ -508,6 +510,10 @@ function App() {
     ["systems", "Системы", Server],
     ["integrations", "Интеграции", ArrowRightLeft],
   ];
+  const processAccess = ["architect", "analyst", "director", "ops"].includes(
+    role,
+  );
+  if (processAccess) links.push(["processes", "Бизнес-процессы", GitBranch]);
   if (technical) links.push(["data", "Данные", Database]);
   if (technical && role !== "auditor")
     links.push(["changes", "Изменения", GitBranch]);
@@ -833,6 +839,7 @@ function App() {
       </>
     ),
     settings: role === "security" && <Access />,
+    processes: processAccess && <Processes />,
     assistant: <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     costs: ["finance", "director"].includes(role) && <Licenses />,
@@ -1029,7 +1036,26 @@ function App() {
                   body: (
                     <>
                       <h2>{focus.label}</h2>
+                      {processAccess && (
+                        <Link
+                          to={
+                            "/processes?flow=" +
+                            encodeURIComponent(focus.external_id)
+                          }
+                        >
+                          Связанные процессы
+                        </Link>
+                      )}
                       <h3>Соответствие полей</h3>
+                      {author && (
+                        <MappingEditor
+                          key={focus.external_id}
+                          focus={focus.external_id}
+                          fields={fields}
+                          flows={flows}
+                          revision={s.org.rev}
+                        />
+                      )}
                       {requestRoute && route?.more_fields && (
                         <Link to="/data">
                           Показана часть полей. Открыть реестр →

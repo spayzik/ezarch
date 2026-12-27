@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -29,14 +30,23 @@ const change = async (role, text) => {
   await transition(text);
 };
 async function load(count) {
+  const manual = process.env.R122_MANUAL === "1";
   await open("imports");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles(
-      ["systems", "flows", "fields", "mapping"].map(
-        (k) => "fixtures/" + k + ".csv",
-      ),
-    );
+  await page.locator("input[type=file]").setInputFiles(
+    ["systems", "flows", "fields", "mapping"].map((kind) => {
+      const name = kind + ".csv";
+      const text = readFileSync("fixtures/" + name, "utf8");
+      return {
+        name,
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          manual && kind === "mapping"
+            ? text.replace(/^M3,.*[\r\n]+/m, "")
+            : text,
+        ),
+      };
+    }),
+  );
   await click("Проверить");
   await page.waitForURL(/imports\?job=\d+$/);
   const jobId = new URL(page.url()).searchParams.get("job");
@@ -68,7 +78,7 @@ try {
       )
     ).json();
   if (!(await state()).org.rev) {
-    await load(28);
+    await load(process.env.R122_MANUAL === "1" ? 27 : 28);
     await click("Создать проект");
     await transition("Отправить");
     await change("sender", "Согласовать");
@@ -77,6 +87,33 @@ try {
     await page.getByText(/Опубликован/).waitFor();
     await switchRole("analyst");
     await page.waitForLoadState();
+  }
+  if (
+    process.env.R122_MANUAL === "1" &&
+    !(await state()).mapping.some((m) => m.external_id === "M3")
+  ) {
+    await open("integrations/INT-142?flow=F-A4");
+    await click("Сопоставить поля");
+    const sheet = page.locator("dialog[open]");
+    await sheet.locator("[name=source_field]").selectOption("FLD-31");
+    await sheet.locator("[name=target_field]").selectOption("FLD-41");
+    await sheet.locator("[name=external_id]").fill("M3");
+    await sheet.locator("[name=rule]").fill("Без округления");
+    await click("Создать проект правила");
+    await page.waitForURL(/\/changes\/\d+$/);
+    assert.equal((await state()).mapping.length, 4);
+    await transition("Отправить");
+    await change("sender", "Согласовать");
+    await change("receiver", "Согласовать");
+    await change("architect", "Опубликовать");
+    await page.getByText(/Опубликован/).waitFor();
+    await switchRole("analyst");
+    assert(
+      (await state()).mapping.some(
+        (m) => m.source_field === "FLD-31" && m.target_field === "FLD-41",
+      ),
+    );
+    console.log("PASS manual Price → purchasePrice");
   }
   await load(0);
   const s = await state();

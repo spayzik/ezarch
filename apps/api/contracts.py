@@ -6,6 +6,8 @@ from .core import draft, event, require, roles, who
 
 def signature(row):
     material = [row["base"], row["author"], row["body"], row["removed_fields"]]
+    if row.get("registry_action"):
+        material.append(row["registry_action"])
     return sha256(
         json.dumps(material, sort_keys=True, ensure_ascii=False).encode()
     ).hexdigest()
@@ -14,6 +16,17 @@ def signature(row):
 def validate_versions(c, items):
     versions = {}
     paths = set()
+    fields = [d for kind, d in items if kind == "fields"]
+    if not fields:
+        return versions
+    existing = c.execute(
+        """
+        select id,flow,data->>'path' path from fields
+        where id=any(%s) or flow=any(%s)""",
+        ([d["external_id"] for d in fields], list({d["flow_id"] for d in fields})),
+    ).fetchall()
+    by_id = {r["id"]: r["flow"] for r in existing}
+    by_path = {(r["flow"], r["path"]): r["id"] for r in existing}
     for kind, d in items:
         if kind != "fields":
             continue
@@ -28,18 +41,12 @@ def validate_versions(c, items):
         require(key not in paths, "Повтор пути поля", 422)
         paths.add(key)
         require(
-            not c.execute(
-                "select 1 from fields where flow=%s and data->>'path'=%s and id<>%s",
-                (*key, d["external_id"]),
-            ).fetchone(),
+            by_path.get(key, d["external_id"]) == d["external_id"],
             "Путь уже занят другим полем",
             409,
         )
         require(
-            not c.execute(
-                "select 1 from fields where id=%s and flow<>%s",
-                (d["external_id"], flow),
-            ).fetchone(),
+            by_id.get(d["external_id"], flow) == flow,
             "Нельзя переносить ID поля между потоками",
             409,
         )

@@ -1,0 +1,17 @@
+external_id,flow_id,contract_version,path,type,required,nullable,master_id
+FAC-P1,FAC-1,1.0,orderNumber,String,true,false,ERP
+FAC-P2,FAC-2,1.0,requestId,String,true,false,PORTAL
+FAC-P3,FAC-3,1.0,incidentCode,String,true,false,SD
+FAC-P4,FAC-4,1.0,batchCode,String,true,false,MES
+FAC-P5,FAC-5,1.0,productId,String,true,false,MDM
+FAC-P6,FAC-6,1.0,shiftId,String,true,false,MES
+FAC-P7,FAC-7,1.0,assetNumber,String,true,false,OBS
+FAC-P8,FAC-8,1.0,shipmentId,String,true,false,WMS
+FAC-P9,FAC-9,1.0,protocolId,String,true,false,QMS
+FAC-P10,FAC-10,1.0,supplierCode,String,true,false,PROC
+FAC-P11,FAC-11,1.0,periodCode,String,true,false,ERP
+FAC-P12,FAC-12,1.0,costCenter,String,true,false,DWH
+FAC-P13,FAC-13,1.0,courseId,String,true,false,HR
+FAC-P14,FAC-14,1.0,drawingRev,String,true,false,PLM
+FAC-P15,FAC-15,1.0,quoteId,String,true,false,CRM
+FAC-P16,FAC-16,1.0,projectId,String,true,false,BUD

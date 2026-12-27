@@ -1,0 +1,48 @@
+.registryPanel {
+  max-width: 720px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.registryPanel > fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.registryPanel label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #43526b;
+  font-size: 13px;
+}
+.registryPanel select,
+.registryPanel input {
+  min-height: 38px;
+  width: 100%;
+  min-width: 0;
+}
+.registryPanel button {
+  justify-self: start;
+  white-space: normal;
+}
+.registryItems ul {
+  padding: 0;
+  margin: 8px 0;
+}
+.registryItems li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #e1e6ef;
+  padding: 8px 0;
+}
+.registryItems li span {
+  min-width: 0;
+}

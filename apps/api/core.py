@@ -116,6 +116,37 @@ def parse(files, delimiter=",", profile=None):
 def validate(c, items):
     ids = {k: set() for k in tables}
     diff = []
+    references = {
+        "system_id": "systems",
+        "sender": "systems",
+        "receiver": "systems",
+        "master_id": "systems",
+        "flow_id": "flows",
+        "reply_to": "flows",
+        "source_field": "fields",
+        "target_field": "fields",
+    }
+    needed = {k: set() for k in tables}
+    for kind, record in items:
+        require(kind in tables, "Неизвестный вид записи", 422)
+        needed[kind].add(record.get("external_id"))
+        for attr, parent in references.items():
+            if record.get(attr):
+                needed[parent].add(record[attr])
+    # Bulk snapshots are under the same org lock as draft()/advance().
+    current = {
+        k: (
+            {
+                r["id"]: r
+                for r in c.execute(
+                    f"select id,data from {k} where id=any(%s)", (list(keys),)
+                )
+            }
+            if keys
+            else {}
+        )
+        for k, keys in needed.items()
+    }
     for k, d in items:
         require(
             k in tables and all(d.get(a) for a in tables[k].split() if a != "reply_to"),
@@ -125,7 +156,7 @@ def validate(c, items):
         i = d["external_id"]
         require(i not in ids[k], "Повтор кода " + i, 422)
         ids[k].add(i)
-        old = c.execute(f"select data from {k} where id=%s", (i,)).fetchone()
+        old = current[k].get(i)
         if k == "aliases" and d.get("restore_from"):
             from .alias_ledger import check
 
@@ -156,31 +187,22 @@ def validate(c, items):
                 d.setdefault(key, value)
         if k == "flows" and not old:
             require(
-                not c.execute(
-                    "select 1 from systems where id=any(%s) and data->>'lifecycle'='archived'",
-                    ([d["sender"], d["receiver"]],),
-                ).fetchone(),
+                not any(
+                    current["systems"].get(d[key], {}).get("data", {}).get("lifecycle")
+                    == "archived"
+                    for key in ("sender", "receiver")
+                ),
                 "Нельзя создавать потоки с архивной системой",
                 409,
             )
         if not old or old["data"] != d:
             diff.append([k, d])
     for k, d in items:
-        for key, table in {
-            "system_id": "systems",
-            "sender": "systems",
-            "receiver": "systems",
-            "master_id": "systems",
-            "flow_id": "flows",
-            "reply_to": "flows",
-            "source_field": "fields",
-            "target_field": "fields",
-        }.items():
+        for key, table in references.items():
             i = d.get(key)
             if i:
                 require(
-                    i in ids[table]
-                    or c.execute(f"select 1 from {table} where id=%s", (i,)).fetchone(),
+                    i in ids[table] or i in current[table],
                     f"Нет зависимости {i}",
                     422,
                 )
@@ -286,8 +308,11 @@ def advance(c, user, id, action, match=None):
                 check_owner_assignment(
                     c, data, baseline[index] if baseline else None, 409
                 )
+        from .registry_actions import prepare_publication
+
+        withdrawn = prepare_publication(c, row)
         versions = validate_versions(c, row["body"])
-        affected = touched(c, row["body"])
+        affected = touched(c, row["body"]) | withdrawn
         if row["removed_fields"]:
             affected.update(
                 r["flow"]
@@ -297,6 +322,7 @@ def advance(c, user, id, action, match=None):
                 ).fetchall()
             )
         for k in tables:
+            records = []
             for t, d in row["body"]:
                 if k == t:
                     if k == "aliases":
@@ -310,10 +336,14 @@ def advance(c, user, id, action, match=None):
                             for key, value in d.items()
                             if key != "attestation_request"
                         }
-                    c.execute(
-                        f"insert into {k}(id,data) values(%s,%s) on conflict(id) do update set data=excluded.data",
-                        (d["external_id"], Jsonb(d)),
-                    )
+                    records.append(d)
+            if records:
+                c.execute(
+                    f"""insert into {k}(id,data)
+                    select x->>'external_id',x from jsonb_array_elements(%s::jsonb) x
+                    on conflict(id) do update set data=excluded.data""",
+                    (Jsonb(records),),
+                )
         c.execute(
             "update changes set rev=%s,published_at=now() where id=%s", (rev["rev"], id)
         )

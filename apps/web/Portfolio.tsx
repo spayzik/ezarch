@@ -1,3 +1,4 @@
+import Landscape from "./Landscape";
 import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
@@ -323,6 +324,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           showSources={() => open("*")}
         />
       )}
+      {role === "director" && <Landscape key={domain} domain={domain} />}
       <div className="toolbar" id="portfolio-decisions">
         <Initiatives
           items={data.initiatives}

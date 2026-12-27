@@ -66,6 +66,7 @@ def register(api, User, DB):
         require(row, "Проект не найден", 404)
         live = snapshot(c, row["body"])
         return {
+            "registry_action": row.get("registry_action"),
             "edit": row["edit_no"],
             "base": row["base"],
             "revision": org["rev"],
@@ -91,6 +92,11 @@ def register(api, User, DB):
             "select * from changes where id=%s for update", (id,)
         ).fetchone()
         require(row and row["author"] == who(user))
+        require(
+            not row.get("registry_action"),
+            "Для операции реестра нужен новый предпросмотр",
+            409,
+        )
         require(
             row["status"] in ("draft", "in_review", "approved"),
             "Проект уже завершён",

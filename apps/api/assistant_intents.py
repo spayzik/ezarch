@@ -15,6 +15,10 @@ class Arguments(BaseModel):
 
 Intent = Literal[
     "search_catalog",
+    "system_flows",
+    "search_processes",
+    "system_health",
+    "dependencies",
     "search_documents",
     "describe_flow",
     "trace_field",
@@ -39,6 +43,7 @@ class RequestContext(Arguments):
     period: int = Field(default=2026, ge=2000, le=2100)
     environment: Literal["PROD", "TEST", "DEV"] | None = None
     revision: int | None = Field(default=None, ge=1)
+    routing: Literal["hybrid", "local", "model"] = "hybrid"
     confirmed: bool = Field(default=False, strict=True)
 
 
@@ -47,6 +52,10 @@ CONTEXT_TOOLS = {
     "flow": {"describe_flow"},
     "system": {
         "search_catalog",
+        "system_flows",
+        "search_processes",
+        "system_health",
+        "dependencies",
         "compare_capabilities",
         "service_impact",
         "license_review",
@@ -120,7 +129,12 @@ def context_problem(data, values, subjects):
         if subjects.intersection({"review_links", "incident_timeline"}):
             return "Для какого окружения нужны сведения?"
         if not subjects.intersection(
-            {"calculate_tco", "compare_capabilities", "search_documents"}
+            {
+                "calculate_tco",
+                "compare_capabilities",
+                "search_documents",
+                "search_processes",
+            }
         ):
             return "Укажите систему, шаг, договор или поле."
     return None

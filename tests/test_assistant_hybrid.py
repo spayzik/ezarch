@@ -1,0 +1,92 @@
+"""Hybrid questions via the public queue, independent identifiers and unchanged grants."""
+
+import httpx
+import pytest
+from test_core import client, post
+
+from apps.api import processes
+from apps.api.core import tx
+from apps.api.main import seed
+from apps.api.worker import work
+
+
+def ask(role, text, **extra):
+    queued = post("assistant", role, {"query": text, **extra})
+    assert queued.is_success and work()
+    response = client.get(
+        "/api/v1/jobs/" + str(queued.json()["id"]), headers={"X-Demo": role}
+    )
+    assert response.is_success
+    return response.json()["result"]
+
+
+def test_local_grounded_paths_and_evidence(monkeypatch):
+    with tx() as c:
+        seed(c, include_routes=True)
+        c.execute(
+            """update fields set data=data || '{"path":"rebateNet"}' where id='FLD-31'"""
+        )
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unwanted model"))
+    for query, expected in [
+        ("Куда передаётся поле rebateNet?", "impact_analysis"),
+        ("Откуда rebateNet?", "trace_field"),
+        ("Какой владелец у erp?", "search_catalog"),
+        ("Who owns ERP?", "search_catalog"),
+        ("Какие интеграции у системы ERP?", "system_flows"),
+    ]:
+        result = ask("analyst", query)
+        assert (
+            result["tool"] == expected
+            and result["routing"] == "local"
+            and result["facts"]
+        )
+        assert all(link.startswith("/") for _, link in result["facts"])
+    mixed = ask("analyst", "Откуда приходит и куда уходит поле rebateNet?")
+    assert mixed["outcome"] == "clarify" and not mixed["facts"]
+    masked = ask("sales_reader", "Интеграции системы ERP")
+    assert masked["tool"] == "system_flows" and not masked["facts"]
+
+
+def test_process_and_service_rights(monkeypatch):
+    monkeypatch.delenv("LLM_URL", raising=False)
+    with tx() as c:
+        seed(c, include_routes=True)
+        processes.seed(c)
+    business = ask("director", "Какие процессы связаны с ERP?")
+    assert business["tool"] == "search_processes" and any(
+        "RTO 60 мин" in fact and link.startswith("/processes/")
+        for fact, link in business["facts"]
+    )
+    assert "error" in ask("reader", "Какие процессы связаны с ERP?")
+    status = ask("ops", "Статус системы ERP в TEST")
+    assert status["tool"] == "system_health" and any(
+        "Нет актуальных данных" in f for f, _ in status["facts"]
+    )
+    assert "error" in ask("reader", "Статус системы ERP в PROD")
+    paths = ask("ops", "Кто зависит от ERP в PROD?")
+    assert paths["tool"] == "dependencies" and paths["environment"] == "PROD"
+    assert "error" in ask("analyst", "Кто зависит от ERP в PROD?")
+
+
+def test_model_timeout_falls_back_to_verified_route(monkeypatch):
+    with tx() as c:
+        seed(c, include_routes=True)
+    monkeypatch.setenv("LLM_URL", "http://127.0.0.1:6789/v1")
+    monkeypatch.setenv("LLM_MODEL", "controlled")
+    calls = []
+
+    def timeout(*args, **kwargs):
+        calls.append(kwargs["json"])
+        raise httpx.ReadTimeout("secret")
+
+    monkeypatch.setattr(httpx, "post", timeout)
+    result = ask("analyst", "Объясни, откуда purchasePrice?")
+    assert len(calls) == 1 and result["routing"] == "fallback"
+    assert (
+        result["tool"] == "trace_field"
+        and result["facts"]
+        and "secret" not in str(result)
+    )
+    again = ask("analyst", "Объясни, откуда purchasePrice?", routing="local")
+    assert len(calls) == 1 and again["routing"] == "local"
+    assert result["facts"] == again["facts"]

@@ -18,7 +18,7 @@ record() {
     return 1
   fi
 }
-record inventory node tests/e2e/core.mjs
+record inventory env R122_MANUAL=1 node tests/e2e/core.mjs
 record sources node tests/e2e/r12-journey-sources.mjs
 record duplicate-review node tests/e2e/r12-quality-import.mjs
 record economy node tests/e2e/r12-finance.mjs

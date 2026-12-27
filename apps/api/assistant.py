@@ -6,7 +6,7 @@ from urllib.parse import quote, urlencode
 import httpx
 from fastapi import Header
 
-from . import assignments, assistant_evidence, documents
+from . import assignments, assistant_evidence, assistant_local, documents, processes
 from .assistant_intents import (
     CONTEXT_TOOLS,
     ENVIRONMENTS,
@@ -31,6 +31,10 @@ finance = ["finance", "director"]
 financial_tools = {"license_review", "calculate_tco", "compare_capabilities"}
 permissions = {
     "search_catalog": roles,
+    "search_processes": processes.READERS,
+    "system_health": ["ops", "architect"],
+    "dependencies": ["ops", "architect"],
+    "system_flows": roles,
     "search_documents": documents.READERS,
     "describe_flow": roles,
     "trace_field": technical,
@@ -80,23 +84,22 @@ def identifiers(text):
 # Restrict routing by explicit subject, never by a demo question or entity.
 # Ambiguous requests remain a model choice among the visible subject types.
 SUBJECTS = {
+    "search_processes": r"\bпроцесс(?:а|ов|ы|у|е|ом|ами)?\b|\bprocess(?:es)?\b",
     "search_documents": r"документ|регламент|цитат|инструкци|\bdocuments?\b",
     "describe_flow": r"поток|шаг|интеграц|маршрут|обмен|\bflows?\b",
     "review_links": r"неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
-    "incident_timeline": r"инцидент|сбо[йяеи]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
-    "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|мест[ао]?\b|\b(license|renewal)s?\b",
+    "incident_timeline": r"инцидент|сбо[йяеию]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
+    "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|\bмест[ао]?\b|\b(license|renewal)s?\b",
     "compare_capabilities": r"функци|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
-    "calculate_tco": r"фактическ\w* (расход|затрат)|расход|бюджет|затрат|тратим|потрачен|стоимост|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
+    "calculate_tco": r"фактическ\w* (расход|затрат)|расход(?!ят|ил)|бюджет|затрат|тратим|потрачен|стоимост|смет[аеыу]|запланир|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
-SOURCE_DIRECTION = (
-    r"откуда|источник|исходн\w*|происхожден|поступа|приш[её]|приход|upstream|origin"
-)
+SOURCE_DIRECTION = r"откуда|источник|исходн\w*|происхожден|происходит|первоначальн|из какого|от какого|родословн|поступа|приш[её]|приход|upstream|origin"
 MASTER = r"\bмастер"
-DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
+DOWNSTREAM = r"получател|потребител|потребля|следующ|получающ|правке|меня[ею]|сменит|замен|задет|влияет|после\b|дальше|дальнейш|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 TRANSFORMATION = r"правил|преобразован|маппинг|мэппинг|transform"
 CATALOG_REFERENCE = r"каталог|реестр|карточк|catalog|registry"
 OWNERSHIP = r"владел|ответствен|закрепл|\bowner\b"
-REVIEW_ACTIVITY = r"свер[яки]|верификац"
+REVIEW_ACTIVITY = r"свер[яки]|верификац|верифицир"
 
 EXISTENCE = (
     r"\b(есть ли|существует ли|присутствует ли|добавлен[ао]? ли|exists?|existence)\b"
@@ -112,6 +115,13 @@ def field_directions(text):
     master = bool(re.search(MASTER, text, re.IGNORECASE))
     # A request for the next transform can include its master. The mapping
     # result already carries the published master alongside that rule.
+    if (
+        downstream
+        and re.search(r"следующ|дальнейш", text, re.IGNORECASE)
+        and not re.search(r"откуда|происхожден|из какого|upstream", text, re.IGNORECASE)
+    ):
+        # A description of an input is not a request for its origin.
+        return False, True
     upstream = source or (
         master and not (downstream and re.search(TRANSFORMATION, text, re.IGNORECASE))
     )
@@ -164,6 +174,12 @@ def subjects_for(user, text):
         FIELD_REFERENCE, text, re.IGNORECASE
     ):
         subjects.add("review_links")
+    if "search_processes" in subjects and subjects <= {
+        "search_processes",
+        "describe_flow",
+        "incident_timeline",
+    }:
+        subjects = {"search_processes"}
     if "search_documents" in subjects and not subjects.intersection(
         {"license_review", "calculate_tco"}
     ):
@@ -178,7 +194,14 @@ def subjects_for(user, text):
     ):
         subjects = {"search_catalog"}
     elif "review_links" in subjects and "describe_flow" in subjects:
-        subjects.discard("describe_flow")
+        # A named flow in a verification report is not a request for the
+        # review queue. Never grant that queue without its own permission.
+        if object_tokens(identifiers(text)) and not re.search(
+            SUBJECTS["review_links"], text, re.IGNORECASE
+        ):
+            subjects.discard("review_links")
+        else:
+            subjects.discard("describe_flow")
     authorize_subject(text, tools(user), subjects)
     return subjects
 
@@ -461,6 +484,42 @@ def execute(
         gap = (
             "Первые 20. " if len(rows) > 20 else ""
         ) + "Свидетельство не подтверждает состав полей или публикацию связи."
+    elif tool == "search_processes":
+        rows = processes.search(c, user, q)
+
+        def minutes(value):
+            return "не указано" if value is None else str(value) + " мин"
+
+        facts = [
+            [
+                f"{r['name']} · {r['status']} · {r['criticality']} · {r['owner']} · {r['department']} · SLA {r.get('sla') or 'не задан'} · RTO {minutes(r.get('rto'))} · RPO {minutes(r.get('rpo'))}",
+                f"/processes/{r['id']}?revision={r['revision']}",
+            ]
+            for r in rows[:10]
+        ]
+        if facts:
+            gap = (
+                "Первые 10 совпадений. " if len(rows) > 10 else ""
+            ) + "Связь с системой не доказывает нарушение процесса."
+    elif tool in {"system_health", "dependencies"}:
+        facts, gap = assistant_local.operations(c, tool, q, environment)
+    elif tool == "system_flows":
+        rows = c.execute(
+            f"""select id,data from {visible(user, "flows")} where (sender=%s or receiver=%s)
+            and (%s::text is null or data->>'environment'=%s) order by id limit 21""",
+            (q, q, environment, environment),
+        ).fetchall()
+        facts = [
+            [
+                f"{f['environment']} · {f['local_code']} · {f['sender']} → {f['receiver']}",
+                "/map?" + urlencode({"flow": r["id"], "env": f["environment"]}),
+            ]
+            for r in rows[:20]
+            if (f := r["data"])
+        ]
+        gap = (
+            "Первые 20 потоков. " if len(rows) > 20 else ""
+        ) + "Направление обмена не доказывает зависимость сервисов."
     elif tool == "search_catalog":
         incomplete = False
         for r in c.execute(
@@ -690,6 +749,9 @@ def execute(
             "incident_timeline",
             "review_links",
             "service_impact",
+            "dependencies",
+            "system_health",
+            "system_flows",
         )
         else None,
         "period": period
@@ -714,10 +776,17 @@ def run(user, data):
     entity = data.get("entity")
     entity_kind = data.get("entity_kind")
     terms = object_tokens(identifiers(q))
+    if not tool and data.get("routing", "model") != "model":
+        terms = assistant_local.arguments(terms)
     automatic = not tool
+    routing = data.get("routing", "model")
+    local = None
+    fallback = False
     called_model = False
     if automatic:
         subjects = subjects_for(user, q)
+        if routing != "model":
+            subjects = subjects_for(user, assistant_local.normalize(q))
         specified = set(re.findall(r"\b(PROD|TEST|DEV)\b", q.upper()))
         if len(specified) > 1 and not environment:
             return unknown(user, "Какое одно окружение проверить?")
@@ -728,9 +797,7 @@ def run(user, data):
     else:
         subjects = {tool}
         require(tool in tools(user))
-    problem = context_problem(
-        {**data, "environment": environment}, identifiers(q), subjects
-    )
+    problem = context_problem({**data, "environment": environment}, terms, subjects)
     if problem:
         return unknown(user, problem)
     if automatic:
@@ -741,11 +808,49 @@ def run(user, data):
                 return unknown(
                     user, "Проверить происхождение поля или последствия изменения?"
                 )
+        if routing != "model":
+            local_terms = [entity] if entity else terms
+            with tx() as c:
+                local = assistant_local.resolve(
+                    c,
+                    user,
+                    q,
+                    local_terms,
+                    subjects,
+                    environment,
+                    period,
+                    entity_kind,
+                    field_directions(assistant_local.normalize(q)),
+                )
+            if local:
+                require(local[0] in tools(user), "Запрос недоступен для этой роли")
+            if not local and (
+                routing == "local"
+                or not os.getenv("LLM_URL")
+                or not os.getenv("LLM_MODEL")
+            ):
+                return unknown(
+                    user,
+                    "Уточните действие, объект и окружение. Можно выбрать инструмент вручную.",
+                )
         if entity and entity not in terms:
             q += f" · {entity}"
         if environment and environment not in identifiers(q):
             q += f" · {environment}"
-        if subjects == {"compare_capabilities"} and not terms and not entity:
+        if local and not (
+            routing == "hybrid"
+            and os.getenv("LLM_URL")
+            and os.getenv("LLM_MODEL")
+            and local[0] in descriptions
+            and local[0] != "search_documents"
+            and re.search(
+                r"сравни|объясни|гипотез|проанализиру|почему|обосну|explain|compare",
+                q,
+                re.IGNORECASE,
+            )
+        ):
+            tool, q = local
+        elif subjects == {"compare_capabilities"} and not terms and not entity:
             # The entire visible portfolio is the comparison scope when the
             # question requests overlapping functions without naming any system.
             tool, q = "compare_capabilities", str(period)
@@ -754,12 +859,25 @@ def run(user, data):
                 tool, q = choose(user, q)
                 require(tool in descriptions and tool in tools(user))
                 called_model = True
-            except ClarifySelection:
-                return unknown(user, "Уточните объект и какое действие выполнить.")
-            except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
-                return {
-                    "error": "Модель не ответила или не настроена. Выберите инструмент вручную."
-                }
+                if local and (tool, q) != local:
+                    tool, q = local
+                    fallback = True
+            except (
+                ValueError,
+                KeyError,
+                IndexError,
+                httpx.HTTPError,
+                TypeError,
+            ) as error:
+                if local:
+                    tool, q = local
+                    fallback = True
+                elif isinstance(error, ClarifySelection) or routing != "model":
+                    return unknown(user, "Уточните объект и какое действие выполнить.")
+                else:
+                    return {
+                        "error": "Модель не ответила или не настроена. Выберите инструмент вручную."
+                    }
     if (
         entity_kind
         and tool not in CONTEXT_TOOLS[entity_kind]
@@ -807,9 +925,18 @@ def run(user, data):
         if tool == "calculate_tco" and re.search(
             r"\bфакт(?!ор)|фактическ", data["query"], re.IGNORECASE
         ):
-            if re.search(r"\bплан", data["query"], re.IGNORECASE):
+            if re.search(
+                r"(?:покажи|нужен|выбери) план", data["query"], re.IGNORECASE
+            ) and not re.search(
+                r"не (?:покажи|нужен|выбери) план", data["query"], re.IGNORECASE
+            ):
+                kind = "plan"
+            elif re.search(r"\bплан", data["query"], re.IGNORECASE) and not re.search(
+                r"не (?:нужен )?план", data["query"], re.IGNORECASE
+            ):
                 return unknown(user, "Показать план или факт?")
-            kind = "actual"
+            else:
+                kind = "actual"
     with tx() as c:
         if hasattr(user, "actor"):
             # Recheck after the model round trip and hold the grant until the
@@ -857,7 +984,16 @@ def run(user, data):
             system=system,
             kind=kind,
         )
-        if called_model:
+        answer["routing"] = (
+            "fallback"
+            if fallback
+            else "model"
+            if called_model
+            else "local"
+            if automatic
+            else "explicit"
+        )
+        if called_model and not fallback:
             answer["model_tool"] = proposed_tool
             if tool != proposed_tool:
                 answer["gap"] = (
