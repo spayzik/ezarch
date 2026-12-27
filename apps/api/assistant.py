@@ -10,6 +10,7 @@ from . import assignments, assistant_evidence, documents
 from .assistant_intents import (
     CONTEXT_TOOLS,
     ENVIRONMENTS,
+    FIELD_REFERENCE,
     Arguments,
     Question,
     RequestContext,
@@ -81,14 +82,21 @@ def identifiers(text):
 SUBJECTS = {
     "search_documents": r"документ|регламент|цитат|инструкци|\bdocuments?\b",
     "describe_flow": r"поток|шаг|интеграц|маршрут|обмен|\bflows?\b",
-    "review_links": r"свер[яки]|неподтвержд\w* связ|подтвердить связ|верификац|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
+    "review_links": r"неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
     "incident_timeline": r"инцидент|сбо[йяеи]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
     "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|мест[ао]?\b|\b(license|renewal)s?\b",
     "compare_capabilities": r"функци|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
     "calculate_tco": r"фактическ\w* (расход|затрат)|расход|бюджет|затрат|тратим|потрачен|стоимост|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
-UPSTREAM = r"откуда|источник|происхожден|поступа|приш[её]|приход|мастер|upstream|origin"
+SOURCE_DIRECTION = (
+    r"откуда|источник|исходн\w*|происхожден|поступа|приш[её]|приход|upstream|origin"
+)
+MASTER = r"\bмастер"
 DOWNSTREAM = r"получател|потребител|после\b|дальше|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
+TRANSFORMATION = r"правил|преобразован|маппинг|мэппинг|transform"
+CATALOG_REFERENCE = r"каталог|реестр|карточк|catalog|registry"
+OWNERSHIP = r"владел|ответствен|закрепл|\bowner\b"
+REVIEW_ACTIVITY = r"свер[яки]|верификац"
 
 EXISTENCE = (
     r"\b(есть ли|существует ли|присутствует ли|добавлен[ао]? ли|exists?|existence)\b"
@@ -96,6 +104,18 @@ EXISTENCE = (
 
 INCIDENT_EVIDENCE = r"доказ|причин|гипотез|объясняет ли|cause|evidence"
 SERVICE_EFFECT = r"затрон|последств|влияни|завис|impact|affect|depend"
+
+
+def field_directions(text):
+    source = bool(re.search(SOURCE_DIRECTION, text, re.IGNORECASE))
+    downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
+    master = bool(re.search(MASTER, text, re.IGNORECASE))
+    # A request for the next transform can include its master. The mapping
+    # result already carries the published master alongside that rule.
+    upstream = source or (
+        master and not (downstream and re.search(TRANSFORMATION, text, re.IGNORECASE))
+    )
+    return upstream, downstream
 
 
 def field_tools(c, user, values, text):
@@ -109,12 +129,11 @@ def field_tools(c, user, values, text):
         (values, values),
     ).fetchall()
     if not rows and not (
-        re.search(r"\b(пол[еяю]|атрибут|реквизит|field)\b", text, re.IGNORECASE)
+        re.search(FIELD_REFERENCE, text, re.IGNORECASE)
         or any(re.search(r"[a-z][A-Z]", v) for v in values)
     ):
         return set()
-    upstream = bool(re.search(UPSTREAM, text, re.IGNORECASE))
-    downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
+    upstream, downstream = field_directions(text)
     if upstream != downstream:
         return {"trace_field" if upstream else "impact_analysis"}
     if not upstream and not downstream and re.search(EXISTENCE, text, re.IGNORECASE):
@@ -141,12 +160,23 @@ def subjects_for(user, text):
         for name, pattern in SUBJECTS.items()
         if re.search(pattern, text, re.IGNORECASE)
     }
+    if re.search(REVIEW_ACTIVITY, text, re.IGNORECASE) and not re.search(
+        FIELD_REFERENCE, text, re.IGNORECASE
+    ):
+        subjects.add("review_links")
     if "search_documents" in subjects and not subjects.intersection(
         {"license_review", "calculate_tco"}
     ):
         subjects = {"search_documents"}
     elif "license_review" in subjects:
         subjects = {"license_review"}
+    elif (
+        subjects <= {"describe_flow", "review_links"}
+        and re.search(CATALOG_REFERENCE, text, re.IGNORECASE)
+        and re.search(OWNERSHIP, text, re.IGNORECASE)
+        and not re.search(SUBJECTS["review_links"], text, re.IGNORECASE)
+    ):
+        subjects = {"search_catalog"}
     elif "review_links" in subjects and "describe_flow" in subjects:
         subjects.discard("describe_flow")
     authorize_subject(text, tools(user), subjects)
@@ -612,6 +642,7 @@ def run(user, data):
     entity_kind = data.get("entity_kind")
     terms = object_tokens(identifiers(q))
     automatic = not tool
+    called_model = False
     if automatic:
         subjects = subjects_for(user, q)
         specified = set(re.findall(r"\b(PROD|TEST|DEV)\b", q.upper()))
@@ -630,13 +661,7 @@ def run(user, data):
     if problem:
         return unknown(user, problem)
     if automatic:
-        if (
-            not subjects
-            and user in technical
-            and terms
-            and re.search(UPSTREAM, q, re.IGNORECASE)
-            and re.search(DOWNSTREAM, q, re.IGNORECASE)
-        ):
+        if not subjects and user in technical and terms and all(field_directions(q)):
             with tx() as c:
                 directions = field_tools(c, user, terms, q)
             if directions == {"trace_field", "impact_analysis"}:
@@ -647,13 +672,19 @@ def run(user, data):
             q += f" · {entity}"
         if environment and environment not in identifiers(q):
             q += f" · {environment}"
-        try:
-            tool, q = choose(user, q)
-            require(tool in descriptions and tool in tools(user))
-        except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
-            return {
-                "error": "Модель не ответила или не настроена. Выберите инструмент вручную."
-            }
+        if subjects == {"compare_capabilities"} and not terms and not entity:
+            # The entire visible portfolio is the comparison scope when the
+            # question requests overlapping functions without naming any system.
+            tool, q = "compare_capabilities", str(period)
+        else:
+            try:
+                tool, q = choose(user, q)
+                require(tool in descriptions and tool in tools(user))
+                called_model = True
+            except (ValueError, KeyError, IndexError, httpx.HTTPError, TypeError):
+                return {
+                    "error": "Модель не ответила или не настроена. Выберите инструмент вручную."
+                }
     if (
         entity_kind
         and tool not in CONTEXT_TOOLS[entity_kind]
@@ -751,7 +782,7 @@ def run(user, data):
             system=system,
             kind=kind,
         )
-        if automatic:
+        if called_model:
             answer["model_tool"] = proposed_tool
             if tool != proposed_tool:
                 answer["gap"] = (
