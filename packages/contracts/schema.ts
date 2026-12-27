@@ -2293,6 +2293,8 @@ export interface components {
             adjustment?: ("credit" | "debit") | null;
             /** Amount */
             amount: number | string;
+            /** Attribution */
+            attribution?: ("direct" | "indirect") | null;
             /** Billing End */
             billing_end?: string | null;
             /** Billing Start */
@@ -2312,6 +2314,8 @@ export interface components {
             correction_of?: string | null;
             /** Currency */
             currency: string;
+            /** Frequency */
+            frequency?: ("one_time" | "recurring" | "subscription") | null;
             /**
              * Included
              * @default false
@@ -2324,6 +2328,8 @@ export interface components {
             kind: "plan" | "actual";
             /** Period */
             period: number;
+            /** Posted On */
+            posted_on?: string | null;
             /** Primary Document */
             primary_document?: string | null;
             /** Rate */
@@ -2694,6 +2700,11 @@ export interface components {
         Profile: {
             /** Analyst Id */
             analyst_id?: string | null;
+            /**
+             * Architect
+             * @default
+             */
+            architect: string;
             /** Business Owner Id */
             business_owner_id?: string | null;
             /**
@@ -2702,11 +2713,26 @@ export interface components {
              */
             business_processes: string;
             /**
+             * Capabilities
+             * @default
+             */
+            capabilities: string;
+            /**
+             * Contractor
+             * @default
+             */
+            contractor: string;
+            /**
              * Data Classification
              * @default
              * @enum {string}
              */
             data_classification: "" | "public" | "internal" | "confidential" | "restricted";
+            /**
+             * Decision Basis
+             * @default
+             */
+            decision_basis: string;
             /**
              * Department
              * @default
@@ -2720,6 +2746,11 @@ export interface components {
              */
             description: string;
             /**
+             * Dev Environment
+             * @default
+             */
+            dev_environment: string;
+            /**
              * Full Name
              * @default
              */
@@ -2731,16 +2762,31 @@ export interface components {
              */
             hosting: "" | "on_premises" | "private_cloud" | "public_cloud" | "saas" | "hybrid";
             /**
+             * Infrastructure
+             * @default
+             */
+            infrastructure: string;
+            /**
              * Operation Status
              * @default
              * @enum {string}
              */
             operation_status: "" | "planned" | "pilot" | "live" | "maintenance" | "retiring";
             /**
+             * Preprod Environment
+             * @default
+             */
+            preprod_environment: string;
+            /**
              * Prod Environment
              * @default
              */
             prod_environment: string;
+            /**
+             * Product Version
+             * @default
+             */
+            product_version: string;
             /**
              * Rpo Minutes
              * @default
@@ -2751,6 +2797,8 @@ export interface components {
              * @default
              */
             rto_minutes: string;
+            /** Support Until */
+            support_until?: string | null;
             /** Technical Owner Id */
             technical_owner_id?: string | null;
             /**
@@ -2758,6 +2806,12 @@ export interface components {
              * @default
              */
             technologies: string;
+            /**
+             * Technology Status
+             * @default
+             * @enum {string}
+             */
+            technology_status: "" | "current" | "legacy" | "obsolete";
             /**
              * Test Environment
              * @default

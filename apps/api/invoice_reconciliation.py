@@ -43,7 +43,7 @@ def invoices(c, system, contract, period):
         e.rate_source,e.vat_percent::text,e.account,a.share::text,
         (case when e.adjustment='credit' then -1 else 1 end*coalesce(part.amount,a.amount))::text amount,
         e.billing_start::text,e.billing_end::text,e.primary_document,
-        e.correction_of,e.adjustment,part.contract is not null allocated
+        e.correction_of,e.adjustment,e.posted_on::text,part.contract is not null allocated
         from expenses e join allocations a using(period,kind,reference)
         left join expense_contract_allocations part
           on (part.period,part.kind,part.reference,part.system)=(a.period,a.kind,a.reference,a.system)
@@ -64,6 +64,7 @@ def invoices(c, system, contract, period):
         "billing_end",
         "primary_document",
         "correction_of",
+        "posted_on",
         "adjustment",
         "allocated",
     )

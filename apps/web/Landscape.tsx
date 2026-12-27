@@ -10,6 +10,12 @@ type System = {
   domain: string;
   department?: string;
   criticality?: string;
+  technology_status?: string;
+  support_until?: string;
+  support_due: boolean;
+  support_ended: boolean;
+  unverified: boolean;
+  overdue: boolean;
   owner?: string;
 };
 type Flow = {
@@ -37,6 +43,11 @@ const labels = {
   owners: "Без владельца",
   contracts: "Без состава полей",
   outages: "Отказы PROD",
+  criticalOutages: "Отказы критичных ИС",
+  criticalFlows: "Обмен критичных ИС",
+  review: "Требуют подтверждения",
+  obsolete: "Устаревшие технологии",
+  support: "Риск окончания поддержки",
 };
 type Selection = keyof typeof labels;
 
@@ -74,12 +85,18 @@ export default function Landscape({ domain }: { domain: string }) {
     );
   if (!state) return <Feedback kind="loading" text="Загрузка обзора…" />;
   const failed = new Set(state.outages.map((o) => o.system));
+  const critical = new Set(state.systems.filter(s=>s.criticality==="high").map(s=>s.id));
   const groups = {
     systems: state.systems,
     critical: state.systems.filter((s) => s.criticality === "high"),
     missing: state.systems.filter((s) => !s.criticality),
     owners: state.systems.filter((s) => !s.owner),
     outages: state.systems.filter((s) => failed.has(s.id)),
+    criticalOutages: state.systems.filter((s)=>failed.has(s.id) && critical.has(s.id)),
+    criticalFlows: state.flows.filter(f=>f.environment==="PROD" && (critical.has(f.sender)||critical.has(f.receiver))),
+    review: state.systems.filter(s=>s.unverified || s.overdue),
+    obsolete: state.systems.filter(s=>["legacy","obsolete"].includes(s.technology_status||"")),
+    support: state.systems.filter(s=>s.support_due).sort((a,b)=>(a.support_until||"").localeCompare(b.support_until||"")),
     flows: state.flows,
     contracts: state.flows.filter((f) => f.incomplete),
   };
@@ -136,7 +153,11 @@ export default function Landscape({ domain }: { domain: string }) {
         </div>
         <div className="landscapeList">
           <h3>{picked || labels[selection]}</h3>
-          {selection === "outages" && (
+          {selection==="criticalFlows" && <p>Потоки PROD, у которых хотя бы одна сторона имеет высокую критичность. Направление сообщения не доказывает зависимость доступности.</p>}
+          {selection==="review" && <p>Владелец ещё не подтвердил карточку или наступил срок её проверки.</p>}
+          {selection==="support" && <p>Поддержка завершена или заканчивается в ближайшие 90 дней. Карточки без даты в расчёт не входят.</p>}
+          {selection==="obsolete" && <p>Статус указан в профиле. Дату и основание оценки проверьте у владельца.</p>}
+          {["outages","criticalOutages"].includes(selection) && (
             <p>
               Только свежие наблюдения отказа. Отсутствие записей не
               подтверждает доступность.
@@ -167,6 +188,9 @@ export default function Landscape({ domain }: { domain: string }) {
                 </Link>
                 <span>
                   {item.domain} · {item.owner || "Назначить владельца"}
+                  {selection==="support" && (item.support_ended?" · завершена ":" · до ")+item.support_until}
+                  {selection==="obsolete" && (item.technology_status==="obsolete"?" · устарели":" · требуют обновления")}
+                  {selection==="review" && (item.unverified?" · нет подтверждения":" · проверка просрочена")}
                   {failed.has(item.id) && " · отказ PROD"}
                 </span>
               </div>

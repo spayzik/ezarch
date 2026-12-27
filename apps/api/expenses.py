@@ -20,6 +20,9 @@ class Expense(BaseModel):
     rate_source: str | None = Field(default=None, min_length=1, max_length=150)
     contract: str | None = Field(default=None, min_length=1, max_length=96)
     included: bool = False
+    frequency: Literal["one_time", "recurring", "subscription"] | None = None
+    attribution: Literal["direct", "indirect"] | None = None
+    posted_on: date | None = None
     billing_start: date | None = None
     billing_end: date | None = None
     primary_document: (
@@ -143,6 +146,15 @@ def validate_correction(c, entry, allocations, remainder):
         "Корректировка должна относиться к тому же поставщику, курсу, учёту и периоду",
         422,
     )
+    require(
+        not entry.posted_on or entry.posted_on >= (origin["posted_on"] or origin["billing_start"]),
+        "Дата корректировки раньше исходного счёта",
+        422,
+    )
+    for field in ("frequency","attribution"):
+        value = getattr(entry,field)
+        require(not value or value==origin[field],"Вид расходов должен совпадать с исходным счётом",422)
+        setattr(entry,field,origin[field])
     key = (entry.period, origin["reference"])
     rows = c.execute(
         """select a.system,sum(case when e.adjustment='credit' then -a.amount else a.amount end) available
@@ -237,6 +249,7 @@ def register(api, User, DB):
         )
         metadata = bool(
             expense.primary_document
+            or expense.posted_on
             or expense.billing_start
             or expense.billing_end
             or expense.adjustment
@@ -264,10 +277,20 @@ def register(api, User, DB):
                 "Укажите полный период счёта внутри года учёта",
                 422,
             )
+            posting = expense.posted_on.year if expense.posted_on else expense.period
+            require(
+                posting == expense.period or (expense.adjustment and expense.period < posting <= 2100),
+                "В другом году можно провести только корректировку прошлых лет",
+                422,
+            )
+            if expense.posted_on:
+                require(expense.posted_on <= c.execute("select current_date today").fetchone()["today"],
+                        "Дата фактической проводки не может быть в будущем",422)
             require(
                 not c.execute(
-                    "select 1 from expenses where period=%s and lower(primary_document)=lower(%s)",
-                    (expense.period, expense.primary_document),
+                    """select 1 from expenses where lower(primary_document)=lower(%s)
+                    and (period=any(%s) or extract(year from posted_on)::int=any(%s))""",
+                    (expense.primary_document,[expense.period,posting],[expense.period,posting]),
                 ).fetchone(),
                 "Первичный документ уже связан со статьёй",
                 409,
@@ -345,8 +368,8 @@ def register(api, User, DB):
         saved = c.execute(
             """insert into expenses(period,kind,reference,amount,currency,rate,rated,category,
              vendor,account,vat_percent,rub_net,rate_source,contract,included,billing_start,billing_end,
-             primary_document,correction_of,adjustment)
-             values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+             primary_document,correction_of,adjustment,posted_on,frequency,attribution)
+             values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
           on conflict do nothing returning reference""",
             (
                 *key,
@@ -368,6 +391,9 @@ def register(api, User, DB):
                 expense.primary_document,
                 expense.correction_of,
                 expense.adjustment,
+                expense.posted_on,
+                expense.frequency,
+                expense.attribution,
             ),
         ).fetchone()
         require(saved, "Строка уже зарегистрирована", 409)
@@ -391,7 +417,9 @@ def register(api, User, DB):
         if remainder:
             remainder *= sign
         event(
-            c, user, "cost_recorded", {"period": expense.period, "kind": expense.kind}
+            c, user, "cost_recorded", {"period": expense.period, "kind": expense.kind,
+              "posted_on":expense.posted_on.isoformat() if expense.posted_on else None,
+              "adjustment":expense.adjustment}
         )
         return {
             "net": net,
@@ -416,10 +444,11 @@ def breakdown(c, period, kind, domain, user=None):
        jsonb_build_object('amount',(case when e.adjustment='credit' then -a.amount else a.amount end)::text,'source',reference,'share',a.share,
        'contract',e.contract,'vendor',e.vendor,'currency',e.currency,'rate',e.rate::text,
        'rated',e.rated,'rate_source',e.rate_source,'vat_percent',e.vat_percent,'category',e.category,
-       'adjustment',e.adjustment)
+       'adjustment',e.adjustment,'correction_of',e.correction_of,
+       'posted_on',e.posted_on,'frequency',e.frequency,'attribution',e.attribution,'account',e.account)
      from allocations a join expenses e using(period,kind,reference) where period=%s and kind=%s
     )
-    select s.id,s.data->>'name' as name,s.data->>'domain' as domain,nullif(trim(s.data->>'owner_group'),'') as owner,
+    select s.id,s.data->>'name' as name,s.data->>'domain' as domain,s.data->>'department' as department,s.data->>'lifecycle'='archived' as archived,nullif(trim(s.data->>'owner_group'),'') as owner,
            sum(l.amount) filter(where not l.included) as amount,
            coalesce(bool_or((l.detail->>'baseline')::boolean),false) has_baseline,
            jsonb_agg(l.detail order by l.source) filter(where not l.included) as lines,
