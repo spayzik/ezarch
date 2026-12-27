@@ -92,7 +92,14 @@ def register(api, User, DB):
             )
         if q.strip():
             terms = {
-                "systems": ["name", "purpose", "domain", "owner_group"],
+                "systems": [
+                    "name",
+                    "full_name",
+                    "purpose",
+                    "description",
+                    "domain",
+                    "owner_group",
+                ],
                 "flows": [
                     "interaction_id",
                     "interaction_name",

@@ -1,3 +1,4 @@
+import SystemProfile, { type ProfileData } from "./SystemProfile";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet, EntityIcon, Tabs, Empty, Feedback } from "./Workspace";
 import Discussion from "./Discussion";
@@ -7,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "./main";
 type Row = Record<string, string>;
-type Card = {
+type Card = ProfileData & {
   aliases: { alias: string; environment: string }[];
   uid: string;
   data: Row;
@@ -33,16 +34,24 @@ export default function SystemCard({
   code: string;
   author: boolean;
 }) {
-  const [card, set] = useState<Card>(),
+  const [loaded, set] = useState<{ path: string; data: Card }>(),
     [message, notify] = useState(""),
     [copy, mode] = useState(false);
   const back = useLocation().state?.back;
   const path = "systems/" + encodeURIComponent(code);
   useEffect(() => {
-    api(path)
-      .then(set)
-      .catch((e) => notify(e.message));
+    const request = new AbortController();
+    notify("");
+    api(path, undefined, "", undefined, undefined, request.signal)
+      .then((data) => {
+        if (!request.signal.aborted) set({ path, data });
+      })
+      .catch((error) => {
+        if (!request.signal.aborted) notify(error.message);
+      });
+    return () => request.abort();
   }, [path]);
+  const card = loaded?.path === path ? loaded.data : undefined;
   if (!card)
     return (
       <Feedback
@@ -159,6 +168,7 @@ export default function SystemCard({
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs
+        label="Разделы карточки системы"
         items={[
           {
             key: "properties",
@@ -218,6 +228,16 @@ export default function SystemCard({
                   )}
                 </section>
               </div>
+            ),
+          },
+          {
+            key: "profile",
+            label: "Профиль",
+            body: (
+              <SystemProfile
+                ctx={{ code, path, base: card.base, data: card.data, author }}
+                profile={card}
+              />
             ),
           },
           {

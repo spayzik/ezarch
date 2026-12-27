@@ -257,6 +257,14 @@ def advance(c, user, id, action, match=None):
         from .peer import verify_publication
 
         verify_publication(c, row)
+        from .systems import check_owner_assignment
+
+        for index, (kind, data) in enumerate(row["body"]):
+            if kind == "systems":
+                baseline = row["baseline"]
+                check_owner_assignment(
+                    c, data, baseline[index] if baseline else None, 409
+                )
         versions = validate_versions(c, row["body"])
         affected = touched(c, row["body"])
         if row["removed_fields"]:
