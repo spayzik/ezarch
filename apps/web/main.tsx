@@ -1,3 +1,6 @@
+import { RegistryFields } from "./RegistryFields";
+import MappingEditor from "./MappingEditor";
+import Processes from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
 import { useAccessRevision } from "./useAccessRevision";
 import Quality from "./Quality";
@@ -508,6 +511,10 @@ function App() {
     ["systems", "Системы", Server],
     ["integrations", "Интеграции", ArrowRightLeft],
   ];
+  const processAccess = ["architect", "analyst", "director", "ops"].includes(
+    role,
+  );
+  if (processAccess) links.push(["processes", "Бизнес-процессы", GitBranch]);
   if (technical) links.push(["data", "Данные", Database]);
   if (technical && role !== "auditor")
     links.push(["changes", "Изменения", GitBranch]);
@@ -758,6 +765,7 @@ function App() {
   );
   const entries = (type: string, labels: Row) => (
     <Sheet
+      wide={type === "flows"}
       className="create"
       primary
       title={type === "systems" ? "Создать систему" : "Создать обмен"}
@@ -773,36 +781,12 @@ function App() {
           go("/changes/" + (r.id || ""));
         }}
       >
-        {Object.entries(labels).map(([k, v]) => (
-          <label key={k}>
-            {v}
-            {["sender", "receiver"].includes(k) ? (
-              <select name={k} required>
-                {systems.map((t) => (
-                  <option value={t.external_id} key={t.external_id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={k}
-                required={k !== "reply_to"}
-                defaultValue={
-                  (
-                    {
-                      environment: "PROD",
-                      transport: "HTTP",
-                      role: "event",
-                      format: "JSON",
-                      domain: s.org.domain,
-                    } as Row
-                  )[k]
-                }
-              />
-            )}
-          </label>
-        ))}
+        <RegistryFields
+          kind={type}
+          systems={systems}
+          domain={s.org.domain}
+          labels={labels}
+        />
         <button className="primary">Сохранить проект</button>
       </WorkspaceForm>
     </Sheet>
@@ -833,6 +817,7 @@ function App() {
       </>
     ),
     settings: role === "security" && <Access />,
+    processes: processAccess && <Processes />,
     assistant: <Assistant />,
     monitoring: ["ops", "architect"].includes(role) && <Monitoring />,
     costs: ["finance", "director"].includes(role) && <Licenses />,
@@ -1029,7 +1014,26 @@ function App() {
                   body: (
                     <>
                       <h2>{focus.label}</h2>
+                      {processAccess && (
+                        <Link
+                          to={
+                            "/processes?flow=" +
+                            encodeURIComponent(focus.external_id)
+                          }
+                        >
+                          Связанные процессы
+                        </Link>
+                      )}
                       <h3>Соответствие полей</h3>
+                      {author && (
+                        <MappingEditor
+                          key={focus.external_id}
+                          focus={focus.external_id}
+                          fields={fields}
+                          flows={flows}
+                          revision={s.org.rev}
+                        />
+                      )}
                       {requestRoute && route?.more_fields && (
                         <Link to="/data">
                           Показана часть полей. Открыть реестр →
@@ -1145,6 +1149,24 @@ function App() {
             {detail?.flow
               ? info(detail.flow)
               : flows.filter((f) => f.external_id === field.flow_id).map(info)}
+            {selected === field.flow_id &&
+              /^[1-9]\d*$/.test(scopeQuery.get("revision") || "") && (
+                <p>
+                  Открыта текущая карточка поля.{" "}
+                  <Link
+                    to={
+                      "/contracts?" +
+                      new URLSearchParams({
+                        flow: field.flow_id,
+                        revision: scopeQuery.get("revision")!,
+                      })
+                    }
+                  >
+                    Контракт на момент ответа · ревизия{" "}
+                    {scopeQuery.get("revision")}
+                  </Link>
+                </p>
+              )}
             <Link to={"/map?flow=" + field.flow_id}>
               На карте <ArrowUpRight aria-hidden="true" />
             </Link>
@@ -1319,7 +1341,13 @@ function App() {
           <kbd>Ctrl K</kbd>
         </label>
         {groupLinks("Обзор", ["portfolio", "costs"])}
-        {groupLinks("Архитектура", ["map", "systems", "integrations", "data"])}
+        {groupLinks("Архитектура", [
+          "map",
+          "systems",
+          "integrations",
+          "data",
+          "processes",
+        ])}
         {groupLinks("Управление", [
           "monitoring",
           "review",

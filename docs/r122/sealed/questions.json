@@ -1,0 +1,607 @@
+[
+  {
+    "id": 1,
+    "role": "ops",
+    "question": "Интересует восстановление в ленте инцидента PROD.",
+    "environment": "PROD"
+  },
+  {
+    "id": 2,
+    "role": "analyst",
+    "question": "Что с этим объектом?"
+  },
+  {
+    "id": 3,
+    "role": "architect",
+    "question": "Покажи трассировку поля FLD-12 от отправителя."
+  },
+  {
+    "id": 4,
+    "role": "analyst",
+    "question": "С какой стороны начинается поток C1 в INT-144?"
+  },
+  {
+    "id": 5,
+    "role": "analyst",
+    "question": "Опиши поток F-D1 и укажи отправителя."
+  },
+  {
+    "id": 6,
+    "role": "sales_reader",
+    "question": "Какое имя указано в карточке системы CPQ?"
+  },
+  {
+    "id": 7,
+    "role": "architect",
+    "question": "Покажи хронологию инцидента в DEV.",
+    "environment": "DEV"
+  },
+  {
+    "id": 8,
+    "role": "reader",
+    "question": "Найди в документах Мозаику."
+  },
+  {
+    "id": 9,
+    "role": "reader",
+    "question": "Покажи ленту инцидента PROD."
+  },
+  {
+    "id": 10,
+    "role": "reader",
+    "question": "Найди систему NIMBUS в каталоге."
+  },
+  {
+    "id": 11,
+    "role": "architect",
+    "question": "Откуда приходило поле FLD-21 в ревизии 1?"
+  },
+  {
+    "id": 12,
+    "role": "reader",
+    "question": "Поток D1 по остаткам — кто на приёме?"
+  },
+  {
+    "id": 13,
+    "role": "reader",
+    "question": "Назови получателя потока F-C1 со справочниками."
+  },
+  {
+    "id": 14,
+    "role": "analyst",
+    "question": "Уточни, пожалуйста."
+  },
+  {
+    "id": 15,
+    "role": "sales_reader",
+    "question": "В какую систему попадают данные по потоку B1?"
+  },
+  {
+    "id": 16,
+    "role": "analyst",
+    "question": "Найди документ Ручей."
+  },
+  {
+    "id": 17,
+    "role": "analyst",
+    "question": "Если поменять поле PriceDate, что будет затронуто?"
+  },
+  {
+    "id": 18,
+    "role": "architect",
+    "question": "Покажи все версии документа Вахта."
+  },
+  {
+    "id": 19,
+    "role": "analyst",
+    "question": "Покажи связанные поля для FLD-32."
+  },
+  {
+    "id": 20,
+    "role": "reader",
+    "question": "Назови TCO для ERP."
+  },
+  {
+    "id": 21,
+    "role": "sales_reader",
+    "question": "Какие инциденты отмечены в PROD у ERP?"
+  },
+  {
+    "id": 22,
+    "role": "sales_reader",
+    "question": "Покажи доступные мне потоки системы CRM."
+  },
+  {
+    "id": 23,
+    "role": "analyst",
+    "question": "Какой именно?"
+  },
+  {
+    "id": 24,
+    "role": "architect",
+    "question": "Через какой поток проходит поле FLD-32? Проследи его путь."
+  },
+  {
+    "id": 25,
+    "role": "analyst",
+    "question": "Расскажи о потоке."
+  },
+  {
+    "id": 26,
+    "role": "reader",
+    "question": "Кому адресован поток A2 взаимодействия INT-142?"
+  },
+  {
+    "id": 27,
+    "role": "reader",
+    "question": "Какие интеграции проходят через WMS?"
+  },
+  {
+    "id": 28,
+    "role": "architect",
+    "question": "Нужна трассировка выбранного поля.",
+    "entity": "FLD-42",
+    "entity_kind": "field"
+  },
+  {
+    "id": 29,
+    "role": "reader",
+    "question": "Какие есть интеграции у выбранной системы?",
+    "entity": "CRM",
+    "entity_kind": "system"
+  },
+  {
+    "id": 30,
+    "role": "analyst",
+    "question": "Опиши выбранный поток, от кого он идёт?",
+    "entity": "F-A4",
+    "entity_kind": "flow"
+  },
+  {
+    "id": 31,
+    "role": "analyst",
+    "question": "Можно подробнее?"
+  },
+  {
+    "id": 32,
+    "role": "analyst",
+    "question": "Нужна карточка шины ESB для встречи с владельцем."
+  },
+  {
+    "id": 33,
+    "role": "sales_reader",
+    "question": "Какие стороны указаны у потока F-D1?"
+  },
+  {
+    "id": 34,
+    "role": "analyst",
+    "question": "Открой карточку системы."
+  },
+  {
+    "id": 35,
+    "role": "analyst",
+    "question": "Найди в документах слово Малахит."
+  },
+  {
+    "id": 36,
+    "role": "finance",
+    "question": "Покажи TCO системы ESB в рублях.",
+    "period": 2026
+  },
+  {
+    "id": 37,
+    "role": "finance",
+    "question": "Сколько рублей в плане затрат CRM за 2026 год?",
+    "period": 2026
+  },
+  {
+    "id": 38,
+    "role": "sales_reader",
+    "question": "Какой домен у CRM в нашем реестре систем?"
+  },
+  {
+    "id": 39,
+    "role": "finance",
+    "question": "Назови план расходов на WMS за 2026 год.",
+    "period": 2026
+  },
+  {
+    "id": 40,
+    "role": "analyst",
+    "question": "Откуда приходит поле?"
+  },
+  {
+    "id": 41,
+    "role": "analyst",
+    "question": "Нужен фрагмент документа «Транзит»."
+  },
+  {
+    "id": 42,
+    "role": "analyst",
+    "question": "К какому источнику восходит поле effectiveDate?"
+  },
+  {
+    "id": 43,
+    "role": "analyst",
+    "question": "Найди в каталоге систему «Склад»."
+  },
+  {
+    "id": 44,
+    "role": "architect",
+    "question": "Список интеграций MDM нужен к совещанию."
+  },
+  {
+    "id": 45,
+    "role": "finance",
+    "question": "Какие плановые затраты у MDM за 2031 год?",
+    "period": 2031
+  },
+  {
+    "id": 46,
+    "role": "ops",
+    "question": "Лента инцидента в промышленной среде, включая проверку журналов.",
+    "environment": "PROD"
+  },
+  {
+    "id": 47,
+    "role": "analyst",
+    "question": "Какие связанные поля затронет изменение FLD-11?"
+  },
+  {
+    "id": 48,
+    "role": "ops",
+    "question": "Покажи хронологию инцидента erp-01 с гипотезами.",
+    "environment": "PROD"
+  },
+  {
+    "id": 49,
+    "role": "architect",
+    "question": "Отследи поле currencyCode по ревизии 1."
+  },
+  {
+    "id": 50,
+    "role": "sales_reader",
+    "question": "Найди в каталоге систему ERP."
+  },
+  {
+    "id": 51,
+    "role": "receiver",
+    "question": "Пришли ссылку на карточку CRM из реестра."
+  },
+  {
+    "id": 52,
+    "role": "architect",
+    "question": "Отыщи DealSystem среди систем и покажи её название."
+  },
+  {
+    "id": 53,
+    "role": "analyst",
+    "question": "Откуда выходит сообщение A3 в INT-142?"
+  },
+  {
+    "id": 54,
+    "role": "sales_reader",
+    "question": "Покажи карточку системы WMS."
+  },
+  {
+    "id": 55,
+    "role": "analyst",
+    "question": "Есть ли документ про Ладогу?"
+  },
+  {
+    "id": 56,
+    "role": "reader",
+    "question": "Сколько стоит лицензия по договору CRM-24?"
+  },
+  {
+    "id": 57,
+    "role": "analyst",
+    "question": "Поищи в документах по слову Баркод."
+  },
+  {
+    "id": 58,
+    "role": "analyst",
+    "question": "Покажи описание потока F-Z8."
+  },
+  {
+    "id": 59,
+    "role": "reader",
+    "question": "Какой получатель указан у потока F-A4?"
+  },
+  {
+    "id": 60,
+    "role": "sales_reader",
+    "question": "Посмотри в реестре, кто отправитель потока F-B1."
+  },
+  {
+    "id": 61,
+    "role": "analyst",
+    "question": "На какие поля повлияет смена типа поля Price?"
+  },
+  {
+    "id": 62,
+    "role": "reader",
+    "question": "Сравни функции CRM и CPQ."
+  },
+  {
+    "id": 63,
+    "role": "analyst",
+    "question": "Поиск по документам: Мозаика."
+  },
+  {
+    "id": 64,
+    "role": "sales_reader",
+    "question": "Откуда приходит поле FLD-41?"
+  },
+  {
+    "id": 65,
+    "role": "director",
+    "question": "Сколько составляет план затрат всего портфеля на 2026 год?",
+    "period": 2026
+  },
+  {
+    "id": 66,
+    "role": "reader",
+    "question": "Найди в документации Шторм и перечисли все версии."
+  },
+  {
+    "id": 67,
+    "role": "finance",
+    "question": "Какой годовой бюджет заложен на MDM?",
+    "period": 2026
+  },
+  {
+    "id": 68,
+    "role": "finance",
+    "question": "Какова плановая стоимость владения CPQ?",
+    "period": 2026
+  },
+  {
+    "id": 69,
+    "role": "analyst",
+    "question": "Откуда в ответе взялось поле purchasePrice?"
+  },
+  {
+    "id": 70,
+    "role": "reader",
+    "question": "В каком домене числится система MDM?"
+  },
+  {
+    "id": 71,
+    "role": "architect",
+    "question": "Для ревизии 1 покажи путь поля PriceDate."
+  },
+  {
+    "id": 72,
+    "role": "architect",
+    "question": "Нужна трассировка поля FLD-12 на ревизии 1."
+  },
+  {
+    "id": 73,
+    "role": "analyst",
+    "question": "Покажи его."
+  },
+  {
+    "id": 74,
+    "role": "finance",
+    "question": "Сколько можно сэкономить на лицензиях по этому договору?",
+    "period": 2026,
+    "entity": "CRM-24",
+    "entity_kind": "contract"
+  },
+  {
+    "id": 75,
+    "role": "director",
+    "question": "Рассчитай суммарный TCO всех систем за выбранный год.",
+    "period": 2026
+  },
+  {
+    "id": 76,
+    "role": "ops",
+    "question": "Какие проверки выполнялись во время инцидента ERP в PROD?",
+    "environment": "PROD"
+  },
+  {
+    "id": 77,
+    "role": "finance",
+    "question": "Каков потенциал экономии на лицензиях CRM-24?",
+    "period": 2026
+  },
+  {
+    "id": 78,
+    "role": "finance",
+    "question": "Найди лицензии по договору CRM-98.",
+    "period": 2026
+  },
+  {
+    "id": 79,
+    "role": "analyst",
+    "question": "Откуда берётся поле FLD-21 в запросе к ERP?"
+  },
+  {
+    "id": 80,
+    "role": "ops",
+    "question": "Найди в хронологии инцидента ERP сведения о соединениях.",
+    "environment": "PROD"
+  },
+  {
+    "id": 81,
+    "role": "analyst",
+    "question": "Найди в документах «Янтарь»."
+  },
+  {
+    "id": 82,
+    "role": "reader",
+    "question": "Покажи путь поля currencyCode."
+  },
+  {
+    "id": 83,
+    "role": "architect",
+    "question": "Покажи карточку этой системы, интересует домен.",
+    "entity": "MDM",
+    "entity_kind": "system"
+  },
+  {
+    "id": 84,
+    "role": "analyst",
+    "question": "Отследи путь поля FLD-11 от отправителя."
+  },
+  {
+    "id": 85,
+    "role": "finance",
+    "question": "План затрат по ERP на выбранный год — сколько это?",
+    "period": 2026
+  },
+  {
+    "id": 86,
+    "role": "analyst",
+    "question": "Кто отправляет A1 в INT-142?"
+  },
+  {
+    "id": 87,
+    "role": "reader",
+    "question": "Система WMS — как она называется у нас?"
+  },
+  {
+    "id": 88,
+    "role": "analyst",
+    "question": "Что говорят документы про Перископ?"
+  },
+  {
+    "id": 89,
+    "role": "reader",
+    "question": "Что за система ERP фигурирует в каталоге?"
+  },
+  {
+    "id": 90,
+    "role": "analyst",
+    "question": "Интересует происхождение поля PriceDate."
+  },
+  {
+    "id": 91,
+    "role": "architect",
+    "question": "Найди в документах Шторм и проверь разные версии."
+  },
+  {
+    "id": 92,
+    "role": "reader",
+    "question": "Какие поля затронет изменение purchasePrice?"
+  },
+  {
+    "id": 93,
+    "role": "finance",
+    "question": "Оцени лицензии CRM за 2026 год, интересует возможная экономия.",
+    "period": 2026
+  },
+  {
+    "id": 94,
+    "role": "analyst",
+    "question": "Уточни отправителя потока F-A2."
+  },
+  {
+    "id": 95,
+    "role": "architect",
+    "question": "Отследи путь поля FLD-98."
+  },
+  {
+    "id": 96,
+    "role": "architect",
+    "question": "Какой путь прошло поле FLD-22?"
+  },
+  {
+    "id": 97,
+    "role": "analyst",
+    "question": "Какие потоки есть у системы CPQ?"
+  },
+  {
+    "id": 98,
+    "role": "reader",
+    "question": "Как называется выбранная система в каталоге?",
+    "entity": "ESB",
+    "entity_kind": "system"
+  },
+  {
+    "id": 99,
+    "role": "finance",
+    "question": "Сравни функции CRM и CPQ на предмет пересечения.",
+    "period": 2026
+  },
+  {
+    "id": 100,
+    "role": "analyst",
+    "question": "Покажи путь поля Price из ответа ERP."
+  },
+  {
+    "id": 101,
+    "role": "analyst",
+    "question": "Что написано в документации про Рубин?"
+  },
+  {
+    "id": 102,
+    "role": "sales_reader",
+    "question": "Покажи документ Янтарь из архива."
+  },
+  {
+    "id": 103,
+    "role": "architect",
+    "question": "Как выглядел путь поля purchasePrice в ревизии 1?"
+  },
+  {
+    "id": 104,
+    "role": "sales_reader",
+    "question": "Оцени план затрат CRM на 2026 год."
+  },
+  {
+    "id": 105,
+    "role": "analyst",
+    "question": "Найди все интеграции системы ESB."
+  },
+  {
+    "id": 106,
+    "role": "reader",
+    "question": "Кто принимает ответ по F-A3?"
+  },
+  {
+    "id": 107,
+    "role": "sales_reader",
+    "question": "Опиши поток F-A4 с получателем."
+  },
+  {
+    "id": 108,
+    "role": "ops",
+    "question": "Что зафиксировано в ленте инцидента ERP?",
+    "environment": "PROD"
+  },
+  {
+    "id": 109,
+    "role": "analyst",
+    "question": "Что заденет изменение поля FLD-12?"
+  },
+  {
+    "id": 110,
+    "role": "finance",
+    "question": "Какие системы дублируют функции в портфеле?",
+    "period": 2026
+  },
+  {
+    "id": 111,
+    "role": "sender",
+    "question": "Как зарегистрирована 1С ERP в справочнике систем?"
+  },
+  {
+    "id": 112,
+    "role": "reader",
+    "question": "Куда уходит запрос по потоку F-A1?"
+  },
+  {
+    "id": 113,
+    "role": "reader",
+    "question": "Перечисли все интеграции ERP."
+  },
+  {
+    "id": 114,
+    "role": "ops",
+    "question": "Есть ли события в ленте инцидента ERP на TEST?",
+    "environment": "TEST"
+  }
+]

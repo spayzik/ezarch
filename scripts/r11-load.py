@@ -151,6 +151,25 @@ async def run_phase(url, sessions, run):
                     failures = 0
                 await asyncio.sleep(rng.uniform(0.55, 1.25))
 
+    resources = []
+
+    def linux_usage():
+        if not Path("/proc/stat").exists():
+            return None
+        values = list(
+            map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9])
+        )
+        info = {
+            line.split(":")[0]: int(line.split()[1])
+            for line in Path("/proc/meminfo").read_text().splitlines()
+            if line.startswith(("MemTotal:", "MemAvailable:"))
+        }
+        return (
+            sum(values),
+            values[3] + values[4],
+            (info["MemTotal"] - info["MemAvailable"]) // 1024,
+        )
+
     async def counters():
         from os import environ
 
@@ -165,13 +184,30 @@ async def run_phase(url, sessions, run):
             autocommit=True,
         )
         async with conn:
+            previous = linux_usage()
             while time.monotonic() < end and not abort.is_set():
                 cursor = await conn.execute("""
                     select (select count(*) from pg_stat_activity where datname=current_database() and state='active') active,
                            (select count(*) from pg_locks where database=(select oid from pg_database where datname=current_database()) and not granted) waiting_locks,
-                           (select count(*) from jobs where status in ('queued','retry')) queue
+                           (select count(*) from jobs where status in ('queued','retry')) queue,
+                           (select count(*) from pg_stat_activity where datname=current_database()) connections
                 """)
-                utilization.append(list(await cursor.fetchone()))
+                active, locks, queue, connections = await cursor.fetchone()
+                utilization.append([active, locks, queue])
+                now = linux_usage()
+                if previous and now and now[0] > previous[0]:
+                    busy = 100 * (1 - (now[1] - previous[1]) / (now[0] - previous[0]))
+                    resources.append(
+                        dict(
+                            cpu_percent=round(busy, 1),
+                            used_mib=now[2],
+                            pg_connections=connections,
+                            active=active,
+                            waiting_locks=locks,
+                            queue=queue,
+                        )
+                    )
+                previous = now
                 await asyncio.sleep(1)
 
     await asyncio.gather(counters(), *(session(i) for i in range(sessions)))
@@ -221,6 +257,10 @@ async def run_phase(url, sessions, run):
         "imports_incomplete": len(pending),
         "drain_seconds": round(time.monotonic() - drain, 3),
         "db_samples_active_locks_queue": utilization,
+        "host_samples": resources,
+        "host_peaks": {key: max(t[key] for t in resources) for key in resources[0]}
+        if resources
+        else {},
         "records": records,
     }
 
@@ -250,7 +290,7 @@ async def main():
             {
                 k: v
                 for k, v in record.items()
-                if k not in ("records", "db_samples_active_locks_queue")
+                if k not in ("records", "db_samples_active_locks_queue", "host_samples")
             },
             flush=True,
         )

@@ -1,3 +1,5 @@
+import { FieldGroup } from "./RegistryFields";
+import RegistryActions from "./RegistryActions";
 import SystemProfile, { type ProfileData } from "./SystemProfile";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet, EntityIcon, Tabs, Empty, Feedback } from "./Workspace";
@@ -81,7 +83,7 @@ export default function SystemCard({
         <div className="spacer" />{" "}
         {author && (
           <>
-            <Sheet title={<> Изменить или скопировать карточку </>}>
+            <Sheet wide title={<> Изменить или скопировать карточку </>}>
               <WorkspaceForm
                 draft={JSON.stringify(["system-edit", code, card.base])}
                 onRestore={(values) => mode(values.get("copy") === true)}
@@ -109,37 +111,51 @@ export default function SystemCard({
                     <input name="new_code" required />
                   </label>
                 )}
-                {Object.entries(labels).map(([k, v], i) => (
-                  <label key={k}>
-                    {v}
-                    <input
-                      name={k}
-                      defaultValue={card.data[k]}
-                      required={i < 4}
-                    />
+                <FieldGroup title="Основные сведения">
+                  {Object.entries(labels)
+                    .slice(0, 4)
+                    .map(([k, v], i) => (
+                      <label key={k}>
+                        {v}
+                        <input
+                          name={k}
+                          defaultValue={card.data[k]}
+                          required={i < 4}
+                        />
+                      </label>
+                    ))}
+                </FieldGroup>
+                <FieldGroup title="Поддержка и доступность">
+                  {Object.entries(labels)
+                    .slice(4)
+                    .map(([k, v]) => (
+                      <label key={k}>
+                        {v}
+                        <input name={k} defaultValue={card.data[k]} />
+                      </label>
+                    ))}
+                  <label>
+                    Зона
+                    <select name="zone" defaultValue={card.data.zone}>
+                      <option value="">Не указана</option>
+                      <option>Внутренняя</option>
+                      <option>Внешняя</option>
+                      <option>DMZ</option>
+                    </select>
                   </label>
-                ))}
-                <label>
-                  Зона
-                  <select name="zone" defaultValue={card.data.zone}>
-                    <option value="">Не указана</option>
-                    <option>Внутренняя</option>
-                    <option>Внешняя</option>
-                    <option>DMZ</option>
-                  </select>
-                </label>
-                <label>
-                  Критичность
-                  <select
-                    name="criticality"
-                    defaultValue={card.data.criticality}
-                  >
-                    <option value="">Не указана</option>
-                    <option value="low">Низкая</option>
-                    <option value="medium">Средняя</option>
-                    <option value="high">Высокая</option>
-                  </select>
-                </label>
+                  <label>
+                    Критичность
+                    <select
+                      name="criticality"
+                      defaultValue={card.data.criticality}
+                    >
+                      <option value="">Не указана</option>
+                      <option value="low">Низкая</option>
+                      <option value="medium">Средняя</option>
+                      <option value="high">Высокая</option>
+                    </select>
+                  </label>
+                </FieldGroup>
                 <button className="primary">Создать проект</button>
               </WorkspaceForm>
             </Sheet>
@@ -168,6 +184,11 @@ export default function SystemCard({
         <code>{code}</code>
         <span>{card.data.domain}</span>
         <span>Команда · {card.data.owner_group || "Не назначена"}</span>
+        {["analyst", "architect", "ops", "director"].includes(role) && (
+          <Link to={"/processes?system=" + encodeURIComponent(code)}>
+            Бизнес-процессы
+          </Link>
+        )}
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs
@@ -312,6 +333,19 @@ export default function SystemCard({
             key: "talk",
             label: "Обсуждение",
             body: <Discussion kind="systems" target={code} />,
+          },
+          author && {
+            key: "registry",
+            label: "Сверка",
+            body: (
+              <RegistryActions
+                key={code}
+                code={code}
+                base={card.base}
+                domain={card.data.domain}
+                archived={archived}
+              />
+            ),
           },
           {
             key: "profile",

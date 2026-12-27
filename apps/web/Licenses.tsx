@@ -29,6 +29,7 @@ type Row = {
     reserved_seats: number;
     min_seats: number | null;
     annual_unit_price_rub: string;
+    monthly_unit_prices?: string[];
     review_by: string;
     renewal?: string;
     coverage: string;
@@ -50,7 +51,12 @@ type Row = {
   };
   needs_review: boolean;
   owner: string;
-  reconciliation?: { id: number; complete: boolean; through_month?: number };
+  reconciliation?: {
+    id: number;
+    complete: boolean;
+    through_month?: number;
+    through_day?: number;
+  };
   document?: string;
   reference?: string;
   baseline: number;
@@ -116,7 +122,16 @@ function LicenseView() {
     const input = Object.fromEntries(
       [...new FormData(form)].filter(([, v]) => v),
     );
-    await api(endpoint, contract ? { ...input, contract } : input);
+    const schedule = input.monthly_unit_prices;
+    const payload = schedule
+      ? {
+          ...input,
+          monthly_unit_prices: String(schedule)
+            .split(";")
+            .map((x) => x.trim().replace(",", ".")),
+        }
+      : input;
+    await api(endpoint, contract ? { ...payload, contract } : payload);
     form.reset();
     form.closest("dialog")?.close();
     warn("");
@@ -254,6 +269,17 @@ function LicenseView() {
                   required
                 />
               </label>
+              <label className="fullLine">
+                Тарифы по месяцам, ₽ за единицу
+                <input
+                  name="monthly_unit_prices"
+                  placeholder="12 сумм через ;"
+                  aria-describedby="rate-hint"
+                />
+                <small id="rate-hint">
+                  С января по декабрь. Оставьте пустым для равномерного тарифа.
+                </small>
+              </label>
             </fieldset>
             <fieldset className="linkedFields">
               <legend>Продление и сроки</legend>{" "}
@@ -381,6 +407,12 @@ function LicenseView() {
               {t.notice_days != null &&
                 " · уведомление за " + t.notice_days + " дн."}
             </p>
+            {t.monthly_unit_prices && (
+              <p>
+                Тарифы за единицу по месяцам с января ·{" "}
+                {t.monthly_unit_prices.map((v) => rub(v)).join(" / ")}
+              </p>
+            )}
             {r.reason && <p role="status">{r.reason}</p>}
             {writable && (
               <Sheet title="Сверить условия">
@@ -531,10 +563,16 @@ function LicenseView() {
                 )}
                 <b>
                   Документ {r.document}
-                  {r.reconciliation?.through_month
-                    ? " · закрыто месяцев с января: " +
-                      r.reconciliation.through_month
-                    : ""}
+                  {r.reconciliation?.through_day
+                    ? " · по " +
+                      r.reconciliation.through_day +
+                      "." +
+                      r.reconciliation.through_month +
+                      " включительно"
+                    : r.reconciliation?.through_month
+                      ? " · закрыто месяцев с января: " +
+                        r.reconciliation.through_month
+                      : ""}
                   {r.reference && " · статья " + r.reference}
                 </b>
                 <p>

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Clean build, synthetic load, normal termination, restore in a new DB.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error title=Delivery::Failed at script line $LINENO"' ERR
 out=${1:?evidence directory}
 mkdir -p "$out"
 umask 077
@@ -8,7 +9,8 @@ export R12_PROJECT=ezarch-r12-acceptance-demo
 ./scripts/r12-stand.sh demo up
 dc=(docker compose --env-file ".cache/r12/$R12_PROJECT/secrets.env" -p "$R12_PROJECT" --profile demo)
 "${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select version_num,(select count(*) from systems) from alembic_version" > "$out/demo.txt"
-test "$(cat "$out/demo.txt")" = '037|14'
+test "$(cat "$out/demo.txt")" = '039|30'
+test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select count(*) from systems where data->>'criticality'='high'")" = 9
 for phase in idle reading; do
   pid=
   if [[ "$phase" == reading ]]; then
@@ -44,6 +46,8 @@ PY
   done
   ./scripts/r12-stand.sh demo up
 done
+# Keep the source of the comparison quiescent between snapshot and verification.
+"${dc[@]}" stop worker
 ./scripts/r12-stand.sh demo backup "$out/demo.dump"
 ./scripts/r12-stand.sh demo restore "$out/demo.dump" restore_r121
 "${dc[@]}" exec -T api python - ezarch restore_r121 < scripts/r11-compare-db.py > "$out/compare.json"
@@ -63,7 +67,10 @@ chmod 440 "$out/tls/key.pem"
   echo "TLS_DIR=$out/tls"
   openssl rand -hex 32 | sed 's/^/OIDC_CLIENT_SECRET=/'
 } > "$R12_ENTERPRISE_ENV"
-./scripts/r12-stand.sh enterprise up
+# Verify the exact Docker image from Demo under fresh Enterprise settings.
+# No source mounts and no repeated registry fetch in the secure profile.
+echo 'services: {}' > "$out/reuse.yaml"
+R12_ARTIFACT_OVERRIDE="$out/reuse.yaml" R12_BASE_IMAGE=ezarch-r12-acceptance-demo:local ./scripts/r12-stand.sh enterprise up
 dc=(docker compose --env-file "$R12_ENTERPRISE_ENV" --env-file ".cache/r12/$R12_PROJECT/secrets.env" -p "$R12_PROJECT" -f compose.oidc.yaml)
 test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c 'select count(*) from org')" = 0
 test "$(curl --noproxy '*' --cacert "$R12_TLS_CA" -s -o /dev/null -w '%{http_code}' https://localhost:56712/api/v1/state)" = 401

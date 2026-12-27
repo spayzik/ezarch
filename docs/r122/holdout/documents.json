@@ -1,0 +1,38 @@
+[
+  {
+    "system_id": "CRM",
+    "title": "Проект Крокус",
+    "source": "https://docs.example.invalid/CRM",
+    "body": "Проект Крокус. Код проекта — Янтарь."
+  },
+  {
+    "system_id": "ERP",
+    "title": "Проект Кедр",
+    "source": "https://docs.example.invalid/ERP",
+    "body": "Проект Кедр. Код проекта — Рябина."
+  },
+  {
+    "system_id": "WMS",
+    "title": "Проект Риф",
+    "source": "https://docs.example.invalid/WMS",
+    "body": "Проект Риф. Код проекта — Бакен."
+  },
+  {
+    "system_id": "MDM",
+    "title": "Проект Маяк",
+    "source": "https://docs.example.invalid/MDM",
+    "body": "Проект Маяк. Код проекта — Створ."
+  },
+  {
+    "system_id": "CPQ",
+    "title": "Проект Орион",
+    "source": "https://docs.example.invalid/CPQ",
+    "body": "Проект Орион. Код проекта — Лира."
+  },
+  {
+    "system_id": "ESB",
+    "title": "Проект Вектор",
+    "source": "https://docs.example.invalid/ESB",
+    "body": "Проект Вектор. Код проекта — Луч."
+  }
+]

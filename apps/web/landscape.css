@@ -1,0 +1,98 @@
+.landscape {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.landscapeHead,
+.landscapeList > div,
+.landscapeBody > div:first-child button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.landscapeHead {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.landscapeHead h2,
+.landscapeList h3 {
+  margin: 0;
+}
+.landscapeHead label {
+  margin: 0;
+  max-width: 100%;
+}
+.landscapeHead select {
+  max-width: 100%;
+}
+.landscapeBody {
+  display: grid;
+  grid-template-columns: minmax(210px, 28%) minmax(0, 1fr);
+  gap: 24px;
+}
+.landscapeBody > div:first-child button {
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+}
+.landscapeBody > div:first-child button[aria-pressed="true"] {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--blue);
+  color: var(--blue);
+}
+.landscapeBody > div:first-child button:hover {
+  background: var(--wash);
+}
+.landscapeList > div {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.landscapeList span,
+.landscape p {
+  color: var(--muted);
+}
+.domainBars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px 24px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.domainBars button[aria-pressed="true"] {
+  background: var(--tint);
+}
+.domainBars button {
+  border: none;
+  box-shadow: none;
+  text-align: left;
+  color: var(--blue);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 26% 3ch;
+  gap: 8px;
+}
+.domainBars progress {
+  width: 100%;
+  height: 8px;
+  margin: 0;
+}
+@media (max-width: 820px) {
+  .landscape {
+    padding: 12px;
+  }
+  .landscapeBody {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .landscapeList > div {
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
+  }
+}

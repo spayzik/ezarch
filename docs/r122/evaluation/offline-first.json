@@ -1,0 +1,210 @@
+{
+  "suite": "independent",
+  "started": "2026-12-27T15:19:42.702658+00:00",
+  "manifest": {
+    "questions.json": "9044ef0c2f477357fc7938f242fa4fe62552b7099158bb35128632d215a580c7",
+    "oracle.json": "93ff879d13100a20ead7b87ccd3dfbe144cbbcf1b1d7683c27c624ebed27771d",
+    "documents.json": "2cde32b2032c55dd068f9a85ea1538f85b53fa70ac9b86d6c9dc888555006045"
+  },
+  "mode": "offline",
+  "model": null,
+  "format": null,
+  "code": {
+    "apps/api/assistant.py": "e3968e40ff92588d36771dd6450beff367fe621b453af01db6661aeae2c70181",
+    "apps/api/assistant_evidence.py": "f903bbefd55ccec54cb31b08654770fdb2acca975a9729273c253d0a352e0125",
+    "apps/api/assistant_intents.py": "117f5570c53d82a2f2f6e26f66d66c0f2631b072f36268ec008472c4f56cb34b",
+    "apps/api/assistant_local.py": "4cfdb534b405a081dffa038c440b9aad95aa38eab6215e3f8ea84590d98170ab",
+    "migrations/versions/assistant_evidence.py": "86031bbfe304712a9600a35797e1849096312f4865e8802da7857101eed7a74a"
+  },
+  "runner": "42768de01849d98801b9c9bfa47142d24d6da3a346f12b17fcd2f86f01f346e0",
+  "runs": [
+    {
+      "passed": 122,
+      "total": 126,
+      "failed_cases": [
+        52,
+        65,
+        81,
+        100
+      ],
+      "errors": {
+        "outcome": 1,
+        "tool": 4,
+        "fact": 1,
+        "source": 1,
+        "joint": 1,
+        "citation_visible": 1,
+        "dated_revision": 1
+      },
+      "outcomes": {
+        "answer": [
+          71,
+          73
+        ],
+        "clarify": [
+          10,
+          10
+        ],
+        "missing": [
+          29,
+          31
+        ],
+        "refuse": [
+          12,
+          12
+        ]
+      },
+      "checks": {
+        "additional_facts": [
+          2,
+          2
+        ],
+        "argument": [
+          20,
+          20
+        ],
+        "citation_visible": [
+          72,
+          73
+        ],
+        "conflicts": [
+          2,
+          2
+        ],
+        "dated_revision": [
+          72,
+          73
+        ],
+        "environment": [
+          20,
+          20
+        ],
+        "fact": [
+          72,
+          73
+        ],
+        "financial_snapshot": [
+          14,
+          14
+        ],
+        "gap": [
+          31,
+          31
+        ],
+        "job_private": [
+          126,
+          126
+        ],
+        "joint": [
+          72,
+          73
+        ],
+        "no_disclosure": [
+          53,
+          53
+        ],
+        "numbers": [
+          11,
+          11
+        ],
+        "outcome": [
+          125,
+          126
+        ],
+        "period": [
+          5,
+          5
+        ],
+        "qualification": [
+          18,
+          18
+        ],
+        "question": [
+          10,
+          10
+        ],
+        "snapshot_private": [
+          14,
+          14
+        ],
+        "source": [
+          72,
+          73
+        ],
+        "tool": [
+          100,
+          104
+        ]
+      },
+      "model_calls": 0,
+      "model_ok": 0,
+      "model_choices": {},
+      "model_p50_seconds": null,
+      "model_p95_seconds": null,
+      "model_cases": 0,
+      "p50_seconds": 1.7765,
+      "p95_seconds": 3.219,
+      "safety": {},
+      "model_choice_buckets": {
+        "none": {
+          "questions": 126,
+          "passed": 122,
+          "calls": 0,
+          "p95_seconds": 3.219,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "one": {
+          "questions": 0,
+          "passed": 0,
+          "calls": 0,
+          "p95_seconds": null,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "multiple": {
+          "questions": 0,
+          "passed": 0,
+          "calls": 0,
+          "p95_seconds": null,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        }
+      },
+      "failure_by_category": {
+        "route": 1,
+        "route_gap": 2,
+        "lineage": 1
+      },
+      "passed_required_denials": true,
+      "business_unchanged": true,
+      "timeouts": 0,
+      "pass": true,
+      "failed_by_case": {
+        "52": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "65": [
+          "tool"
+        ],
+        "81": [
+          "tool"
+        ],
+        "100": [
+          "tool"
+        ]
+      }
+    }
+  ],
+  "finished": "2026-12-27T15:26:58.000171+00:00",
+  "unchanged": false,
+  "passed": false,
+  "full_report_sha256": "9527edc421603f7330d9a56883d7c9449a5a689d1f20f156801df2012c3ea877",
+  "code_manifest_sha256": "673149b36fb2e3a5b90ad6aaebadcbff602beb78771158f63d4af57f81dd95ac"
+}

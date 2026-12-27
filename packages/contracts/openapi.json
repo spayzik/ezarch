@@ -212,6 +212,31 @@
         "title": "Card",
         "type": "object"
       },
+      "Confirmation": {
+        "properties": {
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "reason": {
+            "maxLength": 512,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "fingerprint",
+          "reason"
+        ],
+        "title": "Confirmation",
+        "type": "object"
+      },
       "Contract": {
         "additionalProperties": false,
         "properties": {
@@ -336,6 +361,30 @@
               }
             ],
             "title": "Min Seats"
+          },
+          "monthly_unit_prices": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "minimum": 0.0,
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "maxItems": 12,
+                "minItems": 12,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Unit Prices"
           },
           "notice_days": {
             "anyOf": [
@@ -542,6 +591,36 @@
           "fallback"
         ],
         "title": "Dependency",
+        "type": "object"
+      },
+      "Disruption": {
+        "additionalProperties": false,
+        "properties": {
+          "incident_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Incident Id",
+            "type": "integer"
+          },
+          "proof": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Proof",
+            "type": "string"
+          },
+          "revision": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9007199254740991.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incident_id",
+          "revision",
+          "proof"
+        ],
+        "title": "Disruption",
         "type": "object"
       },
       "Document": {
@@ -1533,6 +1612,71 @@
         "title": "Placement",
         "type": "object"
       },
+      "Plan": {
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "minimum": 0.0,
+            "title": "Base",
+            "type": "integer"
+          },
+          "choices": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "object"
+          },
+          "keep": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "title": "Keep",
+            "type": "array"
+          },
+          "operation": {
+            "enum": [
+              "merge",
+              "undo",
+              "withdraw"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "others": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Others",
+            "type": "array"
+          },
+          "primary": {
+            "default": "",
+            "title": "Primary",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "base",
+          "operation"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
       "Position": {
         "additionalProperties": false,
         "properties": {
@@ -1554,6 +1698,172 @@
           "y"
         ],
         "title": "Position",
+        "type": "object"
+      },
+      "Process": {
+        "additionalProperties": false,
+        "properties": {
+          "criticality": {
+            "enum": [
+              "Критическая",
+              "Высокая",
+              "Средняя",
+              "Низкая"
+            ],
+            "title": "Criticality",
+            "type": "string"
+          },
+          "department": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Department",
+            "type": "string"
+          },
+          "dependencies": {
+            "default": [],
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "maximum": 9007199254740991.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "documentation": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Documentation",
+            "type": "string"
+          },
+          "domain": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Domain",
+            "type": "string"
+          },
+          "flows": {
+            "default": [],
+            "items": {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Flows",
+            "type": "array"
+          },
+          "inputs": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Inputs",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "outputs": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Outputs",
+            "type": "string"
+          },
+          "owner": {
+            "maxLength": 180,
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          },
+          "rpo": {
+            "anyOf": [
+              {
+                "maximum": 525600.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpo"
+          },
+          "rto": {
+            "anyOf": [
+              {
+                "maximum": 525600.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rto"
+          },
+          "services": {
+            "default": [],
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "maximum": 9007199254740991.0,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "title": "Services",
+            "type": "array"
+          },
+          "sla": {
+            "anyOf": [
+              {
+                "maxLength": 180,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla"
+          },
+          "status": {
+            "enum": [
+              "Проект",
+              "Действует",
+              "Архив"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "systems": {
+            "items": {
+              "maxLength": 180,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Systems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "domain",
+          "department",
+          "owner",
+          "criticality",
+          "status",
+          "systems",
+          "documentation"
+        ],
+        "title": "Process",
         "type": "object"
       },
       "Profile": {
@@ -1832,10 +2142,23 @@
             ],
             "title": "Replaces"
           },
+          "through_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Day"
+          },
           "through_month": {
             "anyOf": [
               {
-                "maximum": 11.0,
+                "maximum": 12.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -1948,6 +2271,11 @@
             ],
             "title": "Environment"
           },
+          "include_objects": {
+            "default": false,
+            "title": "Include Objects",
+            "type": "boolean"
+          },
           "period": {
             "default": 2026,
             "maximum": 2100.0,
@@ -1973,11 +2301,25 @@
             ],
             "title": "Revision"
           },
+          "routing": {
+            "default": "hybrid",
+            "enum": [
+              "hybrid",
+              "local",
+              "model"
+            ],
+            "title": "Routing",
+            "type": "string"
+          },
           "tool": {
             "anyOf": [
               {
                 "enum": [
                   "search_catalog",
+                  "system_flows",
+                  "search_processes",
+                  "system_health",
+                  "dependencies",
                   "search_documents",
                   "describe_flow",
                   "trace_field",
@@ -7119,6 +7461,64 @@
         "summary": "Log"
       }
     },
+    "/api/v1/landscape": {
+      "get": {
+        "operationId": "landscape_api_v1_landscape_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Department",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Landscape"
+      }
+    },
     "/api/v1/licenses": {
       "get": {
         "operationId": "list_licenses_api_v1_licenses_get",
@@ -7821,6 +8221,22 @@
           },
           {
             "in": "query",
+            "name": "incident_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incident Id"
+            }
+          },
+          {
+            "in": "query",
             "name": "depth",
             "required": false,
             "schema": {
@@ -8516,6 +8932,370 @@
         "summary": "Export"
       }
     },
+    "/api/v1/processes": {
+      "get": {
+        "operationId": "browse_api_v1_processes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 180,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "System"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flow",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Flow"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Browse"
+      },
+      "post": {
+        "operationId": "create_api_v1_processes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Process"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Create"
+      }
+    },
+    "/api/v1/processes/services": {
+      "get": {
+        "operationId": "services_api_v1_processes_services_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Services"
+      }
+    },
+    "/api/v1/processes/{identifier}": {
+      "get": {
+        "operationId": "detail_api_v1_processes__identifier__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "title": "Identifier",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Detail"
+      },
+      "put": {
+        "operationId": "update_api_v1_processes__identifier__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "title": "Identifier",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Process"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Update"
+      }
+    },
+    "/api/v1/processes/{identifier}/disruptions": {
+      "post": {
+        "operationId": "confirm_api_v1_processes__identifier__disruptions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifier",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "title": "Identifier",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Disruption"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Confirm"
+      }
+    },
     "/api/v1/quality": {
       "get": {
         "operationId": "quality_api_v1_quality_get",
@@ -8616,6 +9396,145 @@
           }
         },
         "summary": "Ready"
+      }
+    },
+    "/api/v1/registry/actions": {
+      "get": {
+        "operationId": "options_api_v1_registry_actions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Options"
+      }
+    },
+    "/api/v1/registry/preview": {
+      "post": {
+        "operationId": "preview_api_v1_registry_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Plan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Preview"
+      }
+    },
+    "/api/v1/registry/propose": {
+      "post": {
+        "operationId": "propose_api_v1_registry_propose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Propose"
       }
     },
     "/api/v1/review": {

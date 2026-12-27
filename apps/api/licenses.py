@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import invoice_reconciliation
 from .core import Jsonb, event, require, who
@@ -31,6 +31,21 @@ class Contract(BaseModel):
     min_seats: Units | None = None
     reserved_seats: Units | None = None
     annual_unit_price_rub: Money
+    monthly_unit_prices: list[Money] | None = Field(
+        default=None, min_length=12, max_length=12
+    )
+
+    @model_validator(mode="after")
+    def check_schedule(self):
+        if (
+            self.monthly_unit_prices
+            and sum(self.monthly_unit_prices) != self.annual_unit_price_rub
+        ):
+            raise ValueError(
+                "Сумма ежемесячных тарифов должна совпадать с годовой ставкой"
+            )
+        return self
+
     as_of: date
     review_by: date
     renewal: date
@@ -233,7 +248,13 @@ def contracts(c, period, domain="", user=None, apply_registry=True):
             r["remaining_potential"] = str(
                 Decimal(0)
                 if t["contract"] in blocked
-                else potential - invoice_reconciliation.prorate(potential, month)
+                else potential
+                - invoice_reconciliation.elapsed_amount(
+                    t,
+                    r["estimate"]["seats"],
+                    month,
+                    r["reconciliation"].get("through_day"),
+                )
             )
         r["exact"] = {
             key: str(r[key]) if r[key] is not None else None
@@ -245,6 +266,8 @@ def contracts(c, period, domain="", user=None, apply_registry=True):
 
 def serialize(data):
     terms = data.model_dump(mode="json")
+    if not terms.get("monthly_unit_prices"):
+        terms.pop("monthly_unit_prices", None)
     terms["permission_explicit"] = data.can_reduce is not None
     return terms
 

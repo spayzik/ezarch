@@ -5,6 +5,7 @@ from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import event, require, who
+from .processes import affected
 
 Label = Annotated[str, Field(min_length=1, max_length=180)]
 Env = Literal["PROD", "TEST", "DEV"]
@@ -113,6 +114,7 @@ def register(api, User, DB):
         instance: str,
         environment: Env,
         at: datetime | None = None,
+        incident_id: int | None = None,
         depth: int = Query(default=6, ge=1, le=16),
         offset: int = Query(0, ge=0),
         user=User,
@@ -128,7 +130,19 @@ def register(api, User, DB):
             "Экземпляр не найден",
             404,
         )
-        return impact(c, instance, environment, at, depth, offset)
+        if incident_id is not None:
+            row = c.execute(
+                "select occurred from incident where id=%s and instance=%s and environment=%s",
+                (incident_id, instance, environment),
+            ).fetchone()
+            require(
+                row and (at is None or row["occurred"] == at), "Событие не найдено", 404
+            )
+            at = row["occurred"]
+        return {
+            **impact(c, instance, environment, at, depth, offset),
+            "processes": affected(c, instance, environment, at, incident_id),
+        }
 
     @api.post("/operations/dependencies")
     def add(data: Dependency, user=User, c=DB):

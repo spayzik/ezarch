@@ -1,0 +1,47 @@
+.processPage,
+.processEditor {
+  max-width: 70rem;
+  overflow-wrap: anywhere;
+}
+.processPage .toolbar,
+.processEditor label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.processRow,
+.processEditor > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.processRow p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.sheet .processEditor {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  grid-column: 1/-1;
+}
+.sheet .processEditor h3 {
+  margin: 8px 0 0;
+}
+.sheet .processEditor .processOption {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.sheet .processOption input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+@media (max-width: 660px) {
+  .processRow,
+  .processEditor > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

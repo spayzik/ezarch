@@ -1,0 +1,17 @@
+external_id,interaction_id,interaction_name,local_code,sender,receiver,role,reply_to,format,label,environment,transport,owner_group
+FAC-1,INT-FAC-1,Производственный заказ,P1,ERP,MES,event,,JSON,Производственный заказ,PROD,HTTP,mes
+FAC-2,INT-FAC-2,Заявление на отпуск,P2,PORTAL,HR,event,,JSON,Заявление на отпуск,PROD,HTTP,hr
+FAC-3,INT-FAC-3,Инцидент,P3,SD,OBS,event,,JSON,Инцидент,PROD,HTTP,obs
+FAC-4,INT-FAC-4,Паспорт партии,P4,MES,QMS,event,,JSON,Паспорт партии,PROD,HTTP,qms
+FAC-5,INT-FAC-5,Номенклатура,P5,MDM,PLM,event,,JSON,Номенклатура,PROD,HTTP,plm
+FAC-6,INT-FAC-6,График смен,P6,MES,APS,event,,JSON,График смен,PROD,HTTP,aps
+FAC-7,INT-FAC-7,Заявка на ремонт,P7,OBS,EAM,event,,JSON,Заявка на ремонт,PROD,HTTP,eam
+FAC-8,INT-FAC-8,Поручение на отгрузку,P8,WMS,TMS,event,,JSON,Поручение на отгрузку,PROD,HTTP,tms
+FAC-9,INT-FAC-9,Протокол измерения,P9,QMS,LIMS,event,,JSON,Протокол измерения,PROD,HTTP,lims
+FAC-10,INT-FAC-10,Заявка поставщику,P10,PROC,EDI,event,,JSON,Заявка поставщику,PROD,HTTP,edi
+FAC-11,INT-FAC-11,Обороты периода,P11,ERP,DWH,event,,JSON,Обороты периода,PROD,HTTP,dwh
+FAC-12,INT-FAC-12,Факт затрат,P12,DWH,BUD,event,,JSON,Факт затрат,PROD,HTTP,bud
+FAC-13,INT-FAC-13,Назначение курса,P13,HR,LMS,event,,JSON,Назначение курса,PROD,HTTP,lms
+FAC-14,INT-FAC-14,Версия чертежа,P14,PLM,CAD,event,,JSON,Версия чертежа,PROD,HTTP,cad
+FAC-15,INT-FAC-15,Запрос комплектации,P15,CRM,CPQ2,event,,JSON,Запрос комплектации,PROD,HTTP,cpq2
+FAC-16,INT-FAC-16,Лимиты проектов,P16,BUD,PMO,event,,JSON,Лимиты проектов,PROD,HTTP,pmo

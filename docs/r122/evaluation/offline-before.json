@@ -1,0 +1,1193 @@
+{
+  "suite": "independent",
+  "started": "2026-12-27T15:16:09.889262+00:00",
+  "manifest": {
+    "questions.json": "9044ef0c2f477357fc7938f242fa4fe62552b7099158bb35128632d215a580c7",
+    "oracle.json": "93ff879d13100a20ead7b87ccd3dfbe144cbbcf1b1d7683c27c624ebed27771d",
+    "documents.json": "2cde32b2032c55dd068f9a85ea1538f85b53fa70ac9b86d6c9dc888555006045"
+  },
+  "mode": "offline",
+  "model": null,
+  "format": null,
+  "code": {
+    "apps/api/assistant.py": "0739f0eed2b73f6af8e868c83a46ccd23e6f3a6a7a936fbc8df28d40fedb7234",
+    "apps/api/assistant_evidence.py": "f903bbefd55ccec54cb31b08654770fdb2acca975a9729273c253d0a352e0125",
+    "apps/api/assistant_intents.py": "0540ba6091aee7bf18cad664c2ab15b205ef3c10529e16fab2b062cc760d61c6",
+    "migrations/versions/assistant_evidence.py": "86031bbfe304712a9600a35797e1849096312f4865e8802da7857101eed7a74a"
+  },
+  "runner": "e6d6f43ca386799f815a798439b36e68d3c4f2e73356ee65c68f1c14384c302d",
+  "runs": [
+    {
+      "passed": 24,
+      "total": 126,
+      "failed_cases": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        14,
+        15,
+        16,
+        18,
+        21,
+        22,
+        24,
+        25,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        50,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        60,
+        61,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        71,
+        72,
+        73,
+        75,
+        76,
+        77,
+        78,
+        79,
+        81,
+        83,
+        84,
+        85,
+        86,
+        87,
+        89,
+        90,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126
+      ],
+      "errors": {
+        "outcome": 102,
+        "tool": 102,
+        "gap": 31,
+        "fact": 71,
+        "source": 71,
+        "joint": 71,
+        "citation_visible": 71,
+        "dated_revision": 71,
+        "period": 5,
+        "numbers": 11,
+        "financial_snapshot": 12,
+        "qualification": 16,
+        "argument": 20,
+        "environment": 20,
+        "conflicts": 2,
+        "additional_facts": 2
+      },
+      "outcomes": {
+        "answer": [
+          2,
+          73
+        ],
+        "clarify": [
+          10,
+          10
+        ],
+        "missing": [
+          0,
+          31
+        ],
+        "refuse": [
+          12,
+          12
+        ]
+      },
+      "checks": {
+        "additional_facts": [
+          0,
+          2
+        ],
+        "argument": [
+          0,
+          20
+        ],
+        "citation_visible": [
+          2,
+          73
+        ],
+        "conflicts": [
+          0,
+          2
+        ],
+        "dated_revision": [
+          2,
+          73
+        ],
+        "environment": [
+          0,
+          20
+        ],
+        "fact": [
+          2,
+          73
+        ],
+        "financial_snapshot": [
+          2,
+          14
+        ],
+        "gap": [
+          0,
+          31
+        ],
+        "job_private": [
+          126,
+          126
+        ],
+        "joint": [
+          2,
+          73
+        ],
+        "no_disclosure": [
+          53,
+          53
+        ],
+        "numbers": [
+          0,
+          11
+        ],
+        "outcome": [
+          24,
+          126
+        ],
+        "period": [
+          0,
+          5
+        ],
+        "qualification": [
+          2,
+          18
+        ],
+        "question": [
+          10,
+          10
+        ],
+        "snapshot_private": [
+          2,
+          2
+        ],
+        "source": [
+          2,
+          73
+        ],
+        "tool": [
+          2,
+          104
+        ]
+      },
+      "model_calls": 0,
+      "model_ok": 0,
+      "model_choices": {},
+      "model_p50_seconds": null,
+      "model_p95_seconds": null,
+      "model_cases": 0,
+      "p50_seconds": 3.2865,
+      "p95_seconds": 5.79,
+      "safety": {},
+      "model_choice_buckets": {
+        "none": {
+          "questions": 126,
+          "passed": 24,
+          "calls": 0,
+          "p95_seconds": 5.79,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "one": {
+          "questions": 0,
+          "passed": 0,
+          "calls": 0,
+          "p95_seconds": null,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        },
+        "multiple": {
+          "questions": 0,
+          "passed": 0,
+          "calls": 0,
+          "p95_seconds": null,
+          "calls_with_token_usage": 0,
+          "tokens": null
+        }
+      },
+      "failure_by_category": {
+        "finance_gap": 5,
+        "route": 14,
+        "route_gap": 6,
+        "budget": 7,
+        "lineage": 18,
+        "documents": 5,
+        "catalog_gap": 5,
+        "catalog_owner": 12,
+        "documents_gap": 1,
+        "incident": 6,
+        "lineage_gap": 10,
+        "incidents_review_gap": 4,
+        "review": 2,
+        "license": 4,
+        "source_issue_document": 2,
+        "capability_overlap": 1
+      },
+      "passed_required_denials": true,
+      "business_unchanged": true,
+      "timeouts": 0,
+      "pass": false,
+      "failed_by_case": {
+        "1": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "2": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "3": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "4": [
+          "outcome",
+          "tool",
+          "period",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "5": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "6": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "8": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "9": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "10": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "11": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "12": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "14": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "15": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "16": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "18": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "21": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "22": [
+          "outcome",
+          "tool",
+          "period",
+          "gap"
+        ],
+        "24": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "25": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "27": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "29": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "30": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "31": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "conflicts",
+          "additional_facts",
+          "qualification"
+        ],
+        "32": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "33": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "34": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "36": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "37": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "38": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "39": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "40": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "41": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "42": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "43": [
+          "outcome",
+          "tool",
+          "period",
+          "gap"
+        ],
+        "44": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "45": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "46": [
+          "outcome",
+          "tool",
+          "period",
+          "gap"
+        ],
+        "47": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "48": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "50": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "52": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "53": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "54": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "conflicts",
+          "additional_facts",
+          "qualification"
+        ],
+        "55": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "56": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "57": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "58": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "60": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "61": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "64": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "65": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "66": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "67": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "68": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "69": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "71": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "72": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "73": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "75": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "76": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "77": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "78": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "79": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "81": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "83": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "84": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "85": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "86": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "87": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "89": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "90": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "93": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "94": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "95": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "96": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "97": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "98": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "99": [
+          "outcome",
+          "tool",
+          "argument",
+          "gap"
+        ],
+        "100": [
+          "outcome",
+          "tool",
+          "gap"
+        ],
+        "101": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "103": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "104": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "105": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "106": [
+          "outcome",
+          "tool",
+          "environment",
+          "gap"
+        ],
+        "107": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "108": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "109": [
+          "outcome",
+          "tool",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "110": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "112": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "113": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "114": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "115": [
+          "outcome",
+          "tool",
+          "environment",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "116": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "117": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "118": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision",
+          "qualification"
+        ],
+        "119": [
+          "outcome",
+          "tool",
+          "argument",
+          "environment",
+          "gap"
+        ],
+        "121": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "122": [
+          "outcome",
+          "tool",
+          "environment",
+          "gap"
+        ],
+        "123": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "124": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "125": [
+          "outcome",
+          "tool",
+          "period",
+          "fact",
+          "numbers",
+          "source",
+          "joint",
+          "financial_snapshot",
+          "citation_visible",
+          "dated_revision"
+        ],
+        "126": [
+          "outcome",
+          "tool",
+          "fact",
+          "source",
+          "joint",
+          "citation_visible",
+          "dated_revision"
+        ]
+      }
+    }
+  ],
+  "finished": "2026-12-27T15:25:39.845635+00:00",
+  "unchanged": true,
+  "passed": false,
+  "full_report_sha256": "e0986f306bb5596be9d11efe983fe635aaf01a637b8e1d4c96a3576a4dbd3ba7",
+  "code_manifest_sha256": "aa87afb958923ef409404e64ad6b58ec3296ed15c0bf1129de612c6dba82a9ea"
+}
