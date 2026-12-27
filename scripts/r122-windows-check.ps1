@@ -33,7 +33,7 @@ function Assert-Call([string]$Pattern) {
 try {
     foreach ($name in 'Demo','Empty') {
         $calls.Clear()
-        $profileName='ezarch-r122-'+$name.ToLowerInvariant()
+        $profileName='ezarch-r13-'+$name.ToLowerInvariant()
         $expected=if ($name -eq 'Demo') { 'demo' } else { 'local' }
         $web=if ($name -eq 'Demo') { 56721 } else { 56722 }
         $folder=Join-Path $root "EzArch\$profileName"
@@ -43,6 +43,10 @@ try {
         & $driver -Mode $name -Action Start -NoBrowser
         & $driver -Mode $name -Action Status
         & $driver -Mode $name -Action Backup
+        $dump=Get-ChildItem -LiteralPath $folder -Filter '*.dump' | Select-Object -First 1
+        & $driver -Mode $name -Action Restore -BackupFile $dump.FullName
+        Assert-Call ' pg_restore -U postgres --single-transaction --exit-on-error -d restore_'
+        if ($name -eq 'Empty') { Assert-Call ' -f compose.standalone.yaml ' }
         & $driver -Mode $name -Action Stop
         if ((Get-FileHash -LiteralPath $local).Hash -ne $digest) { throw 'Profile overwritten' }
         if (@(Get-ChildItem -LiteralPath $folder -Filter '*.dump').Count -ne 1) { throw 'Missing backup' }

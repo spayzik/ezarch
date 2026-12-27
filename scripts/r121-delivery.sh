@@ -9,7 +9,7 @@ export R12_PROJECT=ezarch-r12-acceptance-demo
 ./scripts/r12-stand.sh demo up
 dc=(docker compose --env-file ".cache/r12/$R12_PROJECT/secrets.env" -p "$R12_PROJECT" --profile demo)
 "${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select version_num,(select count(*) from systems) from alembic_version" > "$out/demo.txt"
-test "$(cat "$out/demo.txt")" = '039|30'
+test "$(cat "$out/demo.txt")" = '041|30'
 test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select count(*) from systems where data->>'criticality'='high'")" = 9
 for phase in idle reading; do
   pid=

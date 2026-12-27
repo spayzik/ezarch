@@ -1,0 +1,17 @@
+# Overlay for the local profile only. The demo seed is never selected.
+x-standalone: &standalone
+  EZ_DEMO: "0"
+  EZ_LOCAL: "1"
+  EZ_ORIGIN: http://127.0.0.1:${EZ_PORT:?Specify the loopback port}
+  EZ_FEEDS: "[]"
+services:
+  db:
+    ports: !reset []
+  migrate:
+    environment: *standalone
+  api:
+    environment:
+      <<: *standalone
+      EZ_SETUP_TOKEN: ${EZ_SETUP_TOKEN:?Generate the first-run activation secret}
+  worker:
+    environment: *standalone

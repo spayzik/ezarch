@@ -176,7 +176,7 @@ test("Flow, contract revision and actor isolate unsent drafts", async (t) => {
     stage = "revision " + index;
     await tab(page, "Версии");
     await page.getByRole("tab", { name: "Версии", selected: true }).waitFor();
-    const discussion = page.getByRole("button", { name: "Обсуждение ревизии" });
+    const discussion = page.getByRole("button", { name: "Обсуждение версии" });
     await discussion.click();
     await dialogInput.waitFor();
     assert.equal(await dialogInput.inputValue(), expected);
