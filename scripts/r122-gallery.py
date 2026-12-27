@@ -34,7 +34,7 @@ for version, folder in [("R12.2", after), ("R12.1", before)]:
     for row in json.loads((folder / "checks.json").read_text()):
         if "error" in row:
             raise RuntimeError(row)
-        name, width = row["file"].removesuffix(".jpg").split("-")
+        name, width = row["file"].removesuffix(".jpg").rsplit("-", 1)
         data = (folder / row["file"]).read_bytes()
         assert name in names and data[:2] == b"\xff\xd8"
         rows.setdefault(name, {}).setdefault(width, {})[version] = base64.b64encode(
