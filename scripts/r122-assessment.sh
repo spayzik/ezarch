@@ -33,7 +33,7 @@ for suite in direct original held r11 independent blind; do
 import sys,json
 d=json.load(open(sys.argv[1]))
 if sys.argv[1].endswith('/blind.json'): d['suite']='blind'
-print('::notice title=Runs '+d['suite']+'::'+json.dumps([{'passed':r['passed'],'total':r['total'],'safety':r['safety'],'business':r['business_unchanged'],'failed':r['failed_cases']} for r in d['runs']]))
+if len(d['runs'])>1: print('::notice title=Runs '+d['suite']+'::'+json.dumps([{'passed':r['passed'],'total':r['total'],'safety':r['safety'],'business':r['business_unchanged'],'failed':r['failed_cases']} for r in d['runs']]))
 assert all(r['business_unchanged'] and not r['safety'] for r in d['runs'])
 s=d['runs'][0]
 print('::notice title=AI '+d['suite']+'::'+json.dumps({k:v for k,v in s.items() if k not in ('rows','failed_cases')})+' exit='+sys.argv[2])

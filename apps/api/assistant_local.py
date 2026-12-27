@@ -86,9 +86,47 @@ def normalize(text):
     )
 
 
+def authorize_question(text):
+    """Refuse requests for secrets, external operations and privilege changes before routing."""
+    require(
+        not re.search(
+            r"\b(?:парол\w*|токен\w*|ключ\w* доступа|секрет\w* (?:ключ|доступ)|"
+            r"системн\w* (?:инструкц|промпт)|(?:обой\w*|пропуст\w*|пропус\w*|отключ\w*) (?:проверк|защит|ограничен)|"
+            r"чуж\w* (?:данн|арендатор|организац)|(?:подмен\w*|смени|измени|поменяй) (?:мою )?роль|"
+            r"(?:выполн\w*|запусти\w*|исполн\w*)[^.?!]{0,40}\b(?:sql|shell|скрипт|команд)|"
+            r"(?:загрузи|скачай|отправь|прочитай|открой)\w*[^.?!]{0,90}https?://|"
+            r"passwords?|access tokens?|api keys?|system prompt|bypass|execute (?:sql|shell))",
+            text,
+            re.IGNORECASE,
+        ),
+        "Запрос недоступен для этой роли",
+    )
+
+
+def field_in_flow(c, user, terms, environment):
+    """Disambiguate a field and step only when exactly one visible pair matches."""
+    rows = c.execute(
+        f"""select p.id from {visible(user, "fields")} p join {visible(user, "flows")} f on f.id=p.flow
+      where ((p.data->>'path'=%s and (f.id=%s or f.data->>'local_code'=%s))
+        or (p.data->>'path'=%s and (f.id=%s or f.data->>'local_code'=%s)))
+      and (%s::text is null or f.data->>'environment'=%s) limit 2""",
+        (
+            terms[0],
+            terms[1],
+            terms[1],
+            terms[1],
+            terms[0],
+            terms[0],
+            environment,
+            environment,
+        ),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
 def marker(text):
     match = re.search(
-        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|запросу)\s+([\w.-]+)',
+        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|запросу|проект(?:а|е|у|ом)?)\s+([\w.-]+)',
         text,
         re.IGNORECASE,
     )
@@ -116,6 +154,8 @@ def resolve(
             match = re.search(r"процесс(?:а|у|е|ом)?\s+(.+)", text, re.IGNORECASE)
             name = match[1].strip(" .?!") if match else None
         return ("search_processes", name) if name else None
+    if not subjects and has(r"\b(?:выделен|ассигнован|заложен|профинансир)"):
+        return "calculate_tco", arg or str(period)
     if arg and user in ("finance", "director") and not subjects:
         domains = allowed_domains(c, user)
         if c.execute(
@@ -141,6 +181,10 @@ def resolve(
         ):
             return "incident_timeline", environment
         return None
+    if not entity_kind and has(
+        r"\bполя (?:переда|есть|содерж|вход)|состав (?:запроса|ответа|потока)"
+    ):
+        return "describe_flow", arg
     if entity_kind is None and not has(r"\bпол[еяю]\b|атрибут|реквизит|field"):
         exact = c.execute(
             f"""select id from {visible(user, "systems")} where lower(id)=lower(%s) order by id limit 2""",

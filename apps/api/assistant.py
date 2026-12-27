@@ -436,6 +436,7 @@ def execute(
     revision=None,
     kind="plan",
     system=None,
+    comparison=None,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -603,7 +604,7 @@ def execute(
             )
             facts.append(
                 [
-                    f"{f['environment']} · {f['interaction_id']} · {f['local_code']} · {f['sender']} → {f['receiver']} · команда {f.get('owner_group') or 'не назначена'}{lead}",
+                    f"{f['environment']} · {f['interaction_id']} · {f['local_code']} · {f['sender']} → {f['receiver']} · команда {f.get('owner_group') or 'не назначена'}{lead} · формат {f.get('format') or 'не указан'}",
                     "/integrations/"
                     + quote(f["interaction_id"], safe="")
                     + "?"
@@ -680,7 +681,16 @@ def execute(
         facts = facts[:20]
     elif tool in financial_tools:
         facts, gap, snapshot = assistant_evidence.financial_answer(
-            c, user, tool, q, period, rev, finance_version, kind=kind, system=system
+            c,
+            user,
+            tool,
+            q,
+            period,
+            rev,
+            finance_version,
+            kind=kind,
+            system=system,
+            comparison=comparison,
         )
     elif tool == "service_impact":
         facts = [
@@ -784,6 +794,7 @@ def run(user, data):
     fallback = False
     called_model = False
     if automatic:
+        assistant_local.authorize_question(q)
         subjects = subjects_for(user, q)
         if routing != "model":
             subjects = subjects_for(user, assistant_local.normalize(q))
@@ -797,6 +808,21 @@ def run(user, data):
     else:
         subjects = {tool}
         require(tool in tools(user))
+    if (
+        automatic
+        and routing != "model"
+        and user in field_roles
+        and not entity
+        and len(terms) == 2
+        and not data.get("revision")
+        and subjects <= {"describe_flow"}
+        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+    ):
+        with tx() as c:
+            field = assistant_local.field_in_flow(c, user, terms, environment)
+        if field:
+            terms = [field]
+            entity_kind = "field"
     problem = context_problem({**data, "environment": environment}, terms, subjects)
     if problem:
         return unknown(user, problem)
@@ -906,6 +932,15 @@ def run(user, data):
         if q not in ENVIRONMENTS:
             return unknown(user, "Укажите окружение.")
     system = entity if entity_kind == "system" else None
+    if (
+        automatic
+        and tool == "search_documents"
+        and not entity
+        and len(terms) == 1
+        and terms[0] != q
+    ):
+        system = terms[0]
+    comparison = None
     kind = "plan"
     if tool in financial_tools:
         years = set(re.findall(r"(?<![\w.-])20[0-9]{2}\b", data["query"]))
@@ -919,7 +954,10 @@ def run(user, data):
             period = int(next(iter(years)))
         if tool in ("calculate_tco", "compare_capabilities"):
             if len(terms) > 1:
-                return unknown(user, "Какую одну систему проверить?")
+                if tool == "compare_capabilities" and not entity:
+                    comparison = terms
+                else:
+                    return unknown(user, "Какую одну систему проверить?")
             system = system or (terms[0] if terms else None)
             q = system or str(period)
         if tool == "calculate_tco" and re.search(
@@ -983,6 +1021,7 @@ def run(user, data):
             revision=data.get("revision"),
             system=system,
             kind=kind,
+            comparison=comparison,
         )
         answer["routing"] = (
             "fallback"

@@ -96,6 +96,7 @@ def license_facts(c, user, period, q):
             available = remaining + " ₽" if remaining is not None else "не определён"
             text = (
                 f"{t['contract']} · оплачено {t['paid_seats']}, использовано {known(estimate['used'])}, минимум {known(t.get('min_seats'))}, резерв {known(t.get('reserved_seats'))}"
+                f" · неактивно {known(estimate['inactive'])} · можно сократить {known(estimate['seats'])}"
                 f" · ставка {t['annual_unit_price_rub']} ₽ за единицу в год · потенциал {available} · подтверждено {estimate['confirmed']} ₽"
             )
             if entry["document"]:
@@ -125,7 +126,10 @@ def license_facts(c, user, period, q):
                 "paid": entry.get("paid"),
                 "transition": entry.get("transition"),
                 **(
-                    {"through_month": through_month, **({"through_day": day} if day else {})}
+                    {
+                        "through_month": through_month,
+                        **({"through_day": day} if day else {}),
+                    }
                     if through_month is not None
                     else {}
                 ),
@@ -135,7 +139,17 @@ def license_facts(c, user, period, q):
 
 
 def financial_answer(
-    c, user, tool, argument, period, revision, version, *, kind="plan", system=None
+    c,
+    user,
+    tool,
+    argument,
+    period,
+    revision,
+    version,
+    *,
+    kind="plan",
+    system=None,
+    comparison=None,
 ):
     if tool == "license_review":
         facts, gap, refs, details = license_facts(c, user, period, argument)
@@ -146,7 +160,10 @@ def financial_answer(
         refs = {r["id"] for r in rows}
         if tool == "compare_capabilities":
             overlaps = [
-                x for x in d["overlaps"] if system is None or system in x["systems"]
+                x
+                for x in d["overlaps"]
+                if (system is None or system in x["systems"])
+                and (not comparison or set(comparison).issubset(x["systems"]))
             ]
             facts = [
                 [x["capability"] + " · " + ", ".join(x["systems"]), link]
