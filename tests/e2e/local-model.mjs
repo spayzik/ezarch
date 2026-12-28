@@ -9,11 +9,13 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.setDefaultTimeout(65000);
 try {
   await page.goto(base + "assistant");
-  await page.getByText("Локальная модель настроена").waitFor();
+  await page.getByText("Можно задать вопрос по данным реестра.").waitFor();
   await page.selectOption("[name=tool]", "");
+  await page.selectOption("[name=routing]", "model");
   await page.fill("[name=query]", "Что сломается при смене формата Price?");
   await page.getByText("Выполнить").click();
-  const link = page.getByRole("link", { name: /purchasePrice/ });
+  await page.locator(".answer .context").filter({hasText:"Действие выбрал ИИ"}).waitFor();
+  const link=page.locator('a[href^="/contracts?"]').filter({hasText:/purchasePrice/}).first();
   await link.waitFor();
   assert.match(
     await link.getAttribute("href"),

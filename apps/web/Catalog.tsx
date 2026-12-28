@@ -291,7 +291,7 @@ export default function Catalog({
         </button>
       )}
       {data?.cursor_reset && (
-        <p role="status">Список изменился. Вы на первой странице.</p>
+        <p role="status">Список изменился. Открыта первая страница.</p>
       )}
       {error && (
         <Feedback text={error} kind="error" retry={() => location.reload()} />

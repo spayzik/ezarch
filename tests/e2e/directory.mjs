@@ -56,7 +56,7 @@ try {
       await apply.click();
       await dialog
         .getByRole("status")
-        .filter({ hasText: "Загрузка завершена" })
+        .filter({ hasText: "Данные загружены" })
         .waitFor();
       await dialog.getByText(/demo-deputy/).waitFor();
       await dialog.getByText(/integration · активны 2 из 3/).waitFor();

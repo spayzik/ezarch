@@ -44,7 +44,7 @@ try {
   await sender.getByText("Передать на сверку", { exact: true }).click();
   await task(sender).getByText("На сверке").waitFor();
   await analyst.reload();
-  await task(analyst).getByText("К свидетельству").click();
+  await task(analyst).getByText("Посмотреть основание").click();
   await analyst.waitForURL(/review\?proposal=\d+/);
   await analyst
     .locator(".comparison")
