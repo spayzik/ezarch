@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { readFile,writeFile,stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -64,6 +65,28 @@ async function open(){
  return ctx.newPage();
 }
 const stamp=()=>new Date().toISOString();
+// R12.2 and R13 have different orders. Keep an independent observation
+// sequence instead of inferring any of these results from a green CI job.
+const original=[];
+const sequence=[
+  "Вход администратора","Создание организации","Назначение ролей","Импорт CSV",
+  "Второй источник","Дубли","Конфликт владельцев","Ответ получателя",
+  "ERP, ESB, CRM, DealSystem","Описание Price","Сопоставление","Две подписи","Публикация",
+  "Карта A4","Путь к A3","Влияние типа поля","Замена CRM","Договор","Лицензии",
+  "Потенциал","Частичные счета","Частичное подтверждение","Корректировка и отмена",
+  "Отказ ESB","Открытие инцидента","Процесс и SLA","Восстановление ESB","Вопрос AI",
+  "Переход на карту","Ограниченная роль","Отзыв","Открытые вкладки и поверхности",
+  "Перезапуск","Данные после запуска","Восстановление отдельного экземпляра",
+];
+const from38={3:1,4:2,6:3,9:4,10:7,12:11,13:12,14:13,15:14,20:20,21:22,23:23,26:25,27:26,28:27,29:28,30:29,32:31,33:32,34:33,35:34,38:35};
+function observe(step,action,refs=[],screens=[],ids={},limit=""){
+  assert.equal(step,original.length+1,"Historical journey must stay ordered");
+  original.push({step,title:sequence[step-1],action,status:limit?"PARTIAL":"PASS",at:stamp(),refs,screens,ids,limit});
+}
+async function evidenceShot(page,name){
+ await page.screenshot({path:resolve(evidence,name),quality:82});
+ return name;
+}
 const exact=(page,name)=>page.getByRole("button",{name,exact:true});
 const heading=(page,name)=>page.getByRole("heading",{name,exact:true});
 const dialog=page=>page.locator("dialog[open]");
@@ -79,10 +102,19 @@ async function record(number,page,action,ids={}){
     await page.screenshot({path:resolve(evidence,item.screen),quality:82,mask:[page.locator('input[type=password]:not(:placeholder-shown),input[name=token]')],maskColor:"#edf1f8"});
  }
  steps.push(item);
+ const old=from38[number];
+ if(old){
+   const links=number===38?[36,37,38]:number===23?[22,23]:[number];
+   const limitation=number===33?"Две вкладки и переходы по защищённым страницам. API, кеши, очереди и все варианты экспорта после отзыва требуют отдельных серверных тестов.":"";
+   observe(old,action,links,item.screen?[item.screen]:[],ids,limitation);
+ }
  console.log("PASS",number,action);
  await flush();
 }
 async function flush(){
+ const legacy=sequence.map((title,i)=>original[i]||{step:i+1,title,status:errors.length&&i===original.length?"FAIL":"NOT_RUN"});
+ const totals=Object.fromEntries(["PASS","PARTIAL","FAIL","NOT_RUN"].map(status=>[status,legacy.filter(row=>row.status===status).length]));
+ await writeFile(resolve(evidence,"route35.json"),JSON.stringify({mode,sha,organization:"Механика",source:"route.json",totals,steps:legacy,complete:totals.PASS===sequence.length&&!errors.length},null,2));
  await writeFile(resolve(evidence,"route.json"),JSON.stringify({mode,sha,steps,changes,errors,phase,complete:steps.length===expected&&!errors.length},null,2));
 }
 async function signed(author,roles,mark=false){
@@ -221,6 +253,19 @@ async function survey(page, proposedName, owner) {
     "PASS OpenAPI TEST · Одно свидетельство, при повторе новых строк 0",
   );
 
+  observe(5,"Импорт OpenAPI TEST, проверен повтор без новых предложений",[9],["spec.jpg"],{operation});
+  phase="duplicate";
+  await page.goto("/imports");
+  await page.locator("input[type=file]").setInputFiles(file("systems.csv","external_id,name,domain,purpose,owner_group\nR13-DUP,1С ERP,Учёт,Сомнительная копия,ERP"));
+  await exact(page,"Проверить").click();
+  await page.getByText("Изменений · 1",{exact:true}).waitFor();
+  const dup=page.locator(".importSelection label").filter({hasText:"R13-DUP"});
+  await dup.getByText(/Возможный дубль/).waitFor();
+  assert.equal(await dup.getByRole("checkbox").isChecked(),false);
+  await page.screenshot({path:resolve(evidence,"duplicate.jpg")});
+  observe(6,"Совпадающая карточка не включена в проект автоматически",[9],["duplicate.jpg"],{code:"R13-DUP"});
+  await analyst.goto("/review");
+  await analyst.locator(".queue").first().waitFor();
   phase = "Сверка двух конфликтующих анкет";
   const accepted = name + " · подтверждённая анкета";
   const rejected = name + " · неподтверждённая анкета";
@@ -284,15 +329,15 @@ async function survey(page, proposedName, owner) {
   await exact(route(roles.receiver),"Отправить ответ").click();
   await route(roles.receiver).getByText("Получатель подтвердил").waitFor();
   await roles.receiver.screenshot({path:resolve(evidence,"peer.jpg")});
-  phase="duplicate";
-  await page.goto("/imports");
-  await page.locator("input[type=file]").setInputFiles(file("systems.csv","external_id,name,domain,purpose,owner_group\nR13-DUP,1С ERP,Учёт,Сомнительная копия,ERP"));
-  await exact(page,"Проверить").click();
-  await page.getByText("Изменений · 1",{exact:true}).waitFor();
-  const dup=page.locator(".importSelection label").filter({hasText:"R13-DUP"});
-  await dup.getByText(/Возможный дубль/).waitFor();
-  assert.equal(await dup.getByRole("checkbox").isChecked(),false);
-  await page.screenshot({path:resolve(evidence,"duplicate.jpg")});
+  observe(8,"Получатель отдельно подтвердил маршрут из анкеты",[10],["peer.jpg"],{code});
+  const cards=[];
+  for(const [id,title] of [["ERP","1С ERP"],["ESB","Шина ESB"],["CRM","CRM"],["CPQ","DealSystem"]]){
+    await page.goto("/systems/"+id);
+    await heading(page,title).first().waitFor();
+    await page.locator(".subtitle code").filter({hasText:new RegExp("^"+id+"$")}).first().waitFor();
+    cards.push(await evidenceShot(page,"card-"+id+".jpg"));
+  }
+  observe(9,"Открыты четыре карточки, сверены названия и коды",[9],cards,{systems:["ERP","ESB","CRM","CPQ"]});
   console.log("PASS independent recipient and unchecked duplicate");
 
 }
@@ -334,6 +379,9 @@ async function architecture(page,roles){
    await sheet.locator("[name=type]").fill("Decimal(18,2)");
    await sheet.locator("[name=master_id]").selectOption("ERP");
    await sheet.locator("[name=required]").selectOption("true");
+   if(path==="Price"){
+     observe(10,"Вручную введены имя, тип, обязательность, мастер и версия поля Price",[11], [await evidenceShot(page,"price-definition.jpg")],{flow,path});
+   }
    await exact(sheet,"Создать проект версии").click();
    await signed(page,roles);
  }
@@ -353,11 +401,19 @@ async function architecture(page,roles){
  await page.locator(".inspector .primary").click();
  await page.getByText("Price",{exact:true}).first().click();
  await heading(page,"Price").waitFor();
+ const sourceUrl=page.url();
+ await page.getByText("На карте",{exact:true}).click();
+ await page.waitForURL(/flow=F-A3/);
+ await page.locator(".steps button.chosen").getByText("A3").waitFor();
+ observe(15,"Из выделенного шага A4 открыт источник Price и его маршрут A3",[15],[await evidenceShot(page,"source-A3.jpg")]);
+ await page.goto(sourceUrl);
+ await heading(page,"Price").waitFor();
  await page.getByText("Проверить смену типа",{exact:true}).click();
  await page.locator("[name=target_type]").fill("String");
  await page.getByText("Рассчитать влияние",{exact:true}).click();
  await dialog(page).getByText(/purchasePrice/).first().waitFor();
  await page.screenshot({path:resolve(evidence,"field-impact.jpg")});
+ observe(16,"Смена типа Price затрагивает purchasePrice",[15],["field-impact.jpg"]);
  await page.keyboard.press("Escape");
  await page.getByText("На карте",{exact:true}).click();
  await page.waitForURL(/flow=F-A3/);
@@ -396,9 +452,12 @@ async function main(){
  await record(6,admin,"Выполнены независимые входы назначенных сотрудников");
  await inventory(analyst,roles);
  await architecture(analyst,roles);
+ await scenario(roles.director,true);
  await complete(admin,analyst,roles);
  phase="complete";
  assert.equal(steps.length,expected);
+ assert.equal(original.length,sequence.length);
+ console.log("::notice title=Original route::"+JSON.stringify(Object.fromEntries(["PASS","PARTIAL"].map(s=>[s,original.filter(r=>r.status===s).length]))));
  assert.deepEqual(errors,[]);
  console.log("::notice title=Standalone browser::"+mode+" "+steps.length+"/38, "+changes.length+" independent approvals and publications");
 }
@@ -440,6 +499,9 @@ async function finance(page){
     .getByRole("heading", { name: code + " · CRM", exact: true })
     .waitFor();
 
+  observe(18,"Договор зарегистрирован для CRM",[19],[await evidenceShot(page,"agreement.jpg")],{code});
+  await page.getByText(/К сокращению не более 100/).waitFor();
+  observe(19,"Условия лицензирования подтверждены на карточке вместе с договором",[19],["agreement.jpg"],{code});
   await page.getByText(amountText("1 600 000")).first().waitFor();
   const confirmed=page.locator("div").filter({hasText:/^Подтверждено/}).last();
   await confirmed.getByRole("heading",{name:/^0[\s,0]*₽/}).waitFor();
@@ -477,16 +539,21 @@ async function finance(page){
     await sheet.getByRole("button", { name: "Учесть расходы" }).click();
     await page.getByText(/^Учтено без НДС/).waitFor();
   }
-  const first = "H1-" + suffix;
+  const first = "Q1-" + suffix, second = "Q2-" + suffix;
   const refund = "RETURN-" + suffix;
   const from = `${y}-01-01`,
-    until = `${y}-06-30`;
-  await expense({ ref: first, amount: "3250000", from, until });
+    until = `${y}-03-31`;
+  await expense({ ref: first, amount: "1600000", from, until });
+  await expense({ ref: second, amount: "1650000", from: `${y}-04-01`, until:`${y}-06-30` });
   await page.goto(licenses);
   await page.getByRole("button", { name: "Сверить несколько счетов" }).click();
   let sheet = dialog();
   await sheet.getByLabel("Код статьи факта").fill(first);
   await sheet.getByLabel("Первичный документ").fill("Счёт " + first);
+  await exact(sheet,"Добавить счёт").click();
+  await sheet.getByLabel("Код статьи факта").nth(1).fill(second);
+  await sheet.getByLabel("Первичный документ").nth(1).fill("Счёт "+second);
+  observe(21,"Две отдельные статьи за I и II кварталы введены через формы и распределены на договор",[20],[await evidenceShot(page,"invoices.jpg")],{first,second});
   await sheet
     .getByLabel("Документ сверки")
     .fill("Промежуточный протокол " + suffix);
@@ -512,14 +579,15 @@ async function finance(page){
   await sheet
     .getByRole("button", { name: "Пересмотреть состав счетов" })
     .click();
-  assert.equal(await sheet.getByLabel("Код статьи факта").inputValue(), first);
+  await sheet.getByLabel("Код статьи факта").nth(1).waitFor();
+  assert.deepEqual(await sheet.getByLabel("Код статьи факта").evaluateAll(nodes=>nodes.map(n=>n.value).sort()),[first,second]);
   await sheet
     .getByRole("button", { name: "Добавить счёт", exact: true })
     .click();
-  await sheet.getByLabel("Код статьи факта").nth(1).fill(refund);
+  await sheet.getByLabel("Код статьи факта").nth(2).fill(refund);
   await sheet
     .getByLabel("Первичный документ")
-    .nth(1)
+    .nth(2)
     .fill("Счёт " + refund);
   await sheet.getByLabel("Основание пересмотра").fill("Подтверждён возврат");
   await sheet.getByRole("button", { name: "Предпросмотр сверки" }).click();
@@ -537,7 +605,9 @@ async function finance(page){
  await confirmed.getByRole("heading",{name:/^0[\s,0]*₽/}).waitFor();
  await record(23,page,"Подтверждение отменено, доступна новая сверка");
 }
-async function scenario(page){phase="scenario";
+async function scenario(page,initial=false){phase="scenario";
+  const due=initial?"2027-03-01":"2027-05-01";
+  const basis=initial?"DEMO-CRM-02":"DEMO-CRM-03";
   await page.goto("/portfolio");
   await page.selectOption("[name=original]", "CRM");
   await page.selectOption("[name=alternative]", "CPQ");
@@ -550,33 +620,38 @@ async function scenario(page){phase="scenario";
   for (const [name, value] of Object.entries({
     horizon: "3",
     migration: "1500000",
-    parallel: "100000",
+    parallel: initial?"150000":"100000",
     retirement: "500000",
     extra_annual: "250000",
     owner: "Архитектура продаж",
-    due: "2027-05-01",
-    document: "DEMO-CRM-03",
+    due,
+    document: basis,
     rationale: "Проверить переход сделок на единый конфигуратор",
   })) {
     await form.locator('[name="' + name + '"]').fill(value);
   }
   await click("Рассчитать вариант");
   await page.locator(".scenarioTable").first().waitFor();
-  await record(24,page,"Рассчитан сценарий перехода CRM в DealSystem");
+  if(!initial)await record(24,page,"Рассчитан сценарий перехода CRM в DealSystem");
   await click("Сохранить вариант");
   const plan = page
-    .getByRole("button", { name: /Вариант №.*CRM → CPQ/ })
+    .getByRole("button", { name: /Вариант №.*CRM → CPQ/ }).filter({hasText:due})
     .first();
   await plan.waitFor();
   await page.reload();
   await plan.click();
   await page
     .locator("dialog[open]")
-    .getByText(/DEMO-CRM-03/)
+    .getByText(new RegExp(basis))
     .first()
     .waitFor();
 
  await dialog(page).locator(".scenarioTable").getByText(/B1/).first().waitFor();
+ if(initial){
+    observe(17,"Сохранён и повторно открыт первый сценарий замены CRM на DealSystem",[16],[await evidenceShot(page,"crm-before-finance.jpg")],{basis,due});
+    await page.keyboard.press("Escape");
+    return;
+ }
  await record(25,page,"После перезагрузки видны сохранённые последствия замены и поток B1");
 }
 async function createProcess(page){
@@ -619,7 +694,43 @@ async function createProcess(page){
  await record(18,page,"Из процесса доступен маршрут ERP → ESB и его поля");
  return original;
 }
+// The two test adapters never connect outside loopback. The operator records
+// the observed state via the normal incident form, not via a data API.
+function loopbackAdapter() {
+  let port=0;
+  let server;
+  return {
+    async start(){
+      server=createServer((req,res)=>{
+        if(req.url!=="/price"){res.writeHead(404).end();return;}
+        res.setHeader("Connection","close");
+        res.end(JSON.stringify({purchasePrice:12500}));
+      });
+      server.listen(port,"127.0.0.1");
+      await once(server,"listening");
+      port=server.address().port;
+      return port;
+    },
+    async stop(){
+      if(server?.listening){
+        const closed=once(server,"close");
+        server.close();
+        await closed;
+      }
+    },
+    async check(){
+      const reply=await fetch("http://127.0.0.1:"+port+"/price",{signal:AbortSignal.timeout(3000)});
+      assert(reply.ok);
+      assert.deepEqual(await reply.json(),{purchasePrice:12500});
+    },
+  };
+}
 async function incident(page){phase="observations";
+const prod=loopbackAdapter(),test=loopbackAdapter();
+try {
+ await prod.start();
+ await test.start();
+ await Promise.all([prod.check(),test.check()]);
 const key = "r12-esb-" + Date.now().toString(36);
 const sheet = () => page.locator("dialog[open]");
 const click = (name) => page.getByRole("button", { name, exact: true }).click();
@@ -675,7 +786,12 @@ async function signal(up, at, env = "PROD") {
   await setup("TEST");
   await signal(1, when, "TEST");
   await setup("PROD");
-  await signal(0, when);
+  await prod.stop();
+  await assert.rejects(prod.check(),error=>error.cause?.code==="ECONNREFUSED");
+  await test.check();
+  const stopped=Math.floor(Date.now()/1000)*1000;
+  observe(24,"После остановки локального адаптера PROD вызов отклонён. Отдельный TEST вернул цену.",[26],[],{instance:key,prod:"ECONNREFUSED",test:"HTTP 200"});
+  await signal(0, stopped);
   const event = page.url();
   const interval = page.getByRole("region", {
     name: "Интервал по наблюдениям",
@@ -683,7 +799,7 @@ async function signal(up, at, env = "PROD") {
   await interval
     .getByText("Восстановление ещё не зафиксировано в журнале.")
     .waitFor();
-  await record(26,page,"Вручную зарегистрирован отказ ESB в PROD при здоровом TEST",{instance:key});
+  await record(26,page,"Оператор открыл инцидент и зарегистрировал наблюдаемый отказ ESB в PROD при работающем TEST",{instance:key});
   {
     const risk = page
       .locator("#impact section")
@@ -699,6 +815,7 @@ async function signal(up, at, env = "PROD") {
       await risk.getByText(/Нарушение процесса подтверждено/).count(),
       0,
     );
+    await risk.scrollIntoViewIfNeeded();
     await record(27,page,"Последствия для заказа и SLA отделены от подтверждённого нарушения");
   }
   await click("TEST");
@@ -709,16 +826,21 @@ async function signal(up, at, env = "PROD") {
     .waitFor();
   await page.goto("monitoring?env=PROD");
   await page.locator(".instance").filter({ hasText: key }).waitFor();
-  await sleep(Math.max(0,when+2100-Date.now()));
-  await signal(1, when + 2000);
+  await sleep(Math.max(0,stopped+2100-Date.now()));
+  await prod.start();
+  await Promise.all([prod.check(),test.check()]);
+  const recovered=Math.floor(Date.now()/1000)*1000;
+  const seconds=(recovered-stopped)/1000;
+  assert(seconds>=2);
+  await signal(1, recovered);
   await interval
-    .getByText("R12-UI-1 · 2 с по наблюдениям", { exact: false })
+    .getByText("R12-UI-1 · "+seconds+" с по наблюдениям", { exact: false })
     .waitFor();
   await page.goto(event);
   await interval.getByText("R12-UI-0", { exact: false }).waitFor();
-  await interval.getByText(/2 с по наблюдениям/).waitFor();
-
- await record(28,page,"Восстановление записано, исторический интервал проверен");
+  await interval.getByText("R12-UI-1 · "+seconds+" с по наблюдениям",{exact:false}).waitFor();
+ await record(28,page,"После запуска обоих адаптеров запросы вернули цену. Интервал в журнале совпадает со временем наблюдений.",{seconds});
+} finally {await Promise.all([test.stop(),prod.stop()]);}
 }
 async function assistant(page){
  phase="assistant";
@@ -759,6 +881,7 @@ async function exportAndRevoke(admin,roles){
  await reader.goto("/assistant");
  await reader.locator("[name=tool]").waitFor();
  assert.equal(await reader.locator('[name=tool] option[value="trace_field"]').count(),0);
+ observe(30,"Ограниченный читатель не может выбрать инструмент происхождения поля",[30],[await evidenceShot(reader,"reader-before.jpg")]);
  const second=await reader.context().newPage();
  await second.goto("/systems");
  await heading(second,"Системы").first().waitFor();
@@ -772,7 +895,15 @@ async function exportAndRevoke(admin,roles){
   assert.equal(await p.locator("main .catalog").count(),0);
   assert(!/DealSystem|1С ERP/.test(await p.locator("body").innerText()));
  }));
- await record(33,reader,"Две вкладки вернулись к входу, повторное открытие реестра запрещено");
+ const surfaces=["/map?flow=F-A4","/systems/ERP","/integrations/INT-142?flow=F-A4","/data/F-A4.purchasePrice","/processes/1","/portfolio","/costs","/monitoring","/assistant","/review","/imports","/changes/"+changes.at(-1),"/settings"];
+ for (const [index,target] of surfaces.entries()){
+   const tab=index%2?reader:second;
+   await tab.goto(target);
+   await heading(tab,"Вход в EzArch").waitFor();
+   assert.equal(await tab.locator(".localProfile,.answer,.scenarioTable,.instance,.processPage,.localUsers").count(),0);
+   assert(!/DealSystem|1С ERP|purchasePrice|DEMO-CRM-03|R13-CRM-001/.test(await tab.locator("body").innerText()));
+ }
+ await record(33,reader,"Обе вкладки закрыты для читателя. Проверены повторные переходы по защищённым страницам",{surfaces});
 }
 async function verifyPublished(point){
  const page=await open();
@@ -789,6 +920,7 @@ async function verifyPublished(point){
  await financial.goto("/costs?contract="+code+"&period=2024");
  await heading(financial,code+" · CRM").waitFor();
  await exact(financial,"Сверить несколько счетов").waitFor();
+ await financial.locator("div").filter({hasText:/^Подтверждено/}).last().getByRole("heading",{name:/^0[\s,0]*₽/}).waitFor();
  return page;
 }
 function utility(cmd,args){
