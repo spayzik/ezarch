@@ -65,6 +65,11 @@ def render(layout, systems, flows, revision):
         ).text = clean(value)
 
     label(x + w / 2, y + 26, f"EzArch · Карта · версия {revision}", 15)
+    # Sample points on each visible curve. Labels reserve their own bounds so
+    # later lines, nodes and other labels cannot cover the exported code.
+    occupied = [(cx, cy, 104, 34) for cx, cy in points.values()]
+    labels = []
+    legend = []
     counts = defaultdict(int)
     for f in flows:
         a, b = f["sender"], f["receiver"]
@@ -84,7 +89,8 @@ def render(layout, systems, flows, revision):
                 (ay + by) / 2 + dx * offset / dist,
             )
             ratio = 1 / max(abs(mx - bx) / 101, abs(my - by) / 31)
-            path = f"M {ax} {ay} Q {mx} {my} {bx + (mx - bx) * ratio} {by + (my - by) * ratio}"
+            ex, ey = bx + (mx - bx) * ratio, by + (my - by) * ratio
+            path = f"M {ax} {ay} Q {mx} {my} {ex} {ey}"
         line = xml.SubElement(
             root,
             "path",
@@ -96,7 +102,49 @@ def render(layout, systems, flows, revision):
         xml.SubElement(line, "title").text = clean(
             f"{a} → {b} · {f['label']} · {f['environment']}"
         )
-        label(mx, my, f["local_code"])
+        code = clean(f["local_code"])
+        text = code if len(code) <= 14 else code[:13] + "…"
+        half = 7 * len(text) + 5
+        candidates = (
+            [(mx, my)]
+            if not dist
+            else [
+                (
+                    (1 - t) ** 2 * ax + 2 * t * (1 - t) * mx + t * t * ex,
+                    (1 - t) ** 2 * ay + 2 * t * (1 - t) * my + t * t * ey,
+                )
+                for t in (0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9)
+            ]
+        )
+        for lx, ly in candidates:
+            if not (x + half < lx < x + w - half and y + 48 < ly < y + h - 20):
+                continue
+            if any(
+                abs(cx - lx) < rx + half and abs(cy - ly) < ry + 12
+                for cx, cy, rx, ry in occupied
+            ):
+                continue
+            occupied.append((lx, ly, half, 12))
+            labels.append((lx, ly + 4, text))
+            break
+        else:
+            legend.append(f"{text} · {a[:12]} → {b[:12]}")
+    if legend:
+        for index, code in enumerate(legend):
+            labels.append((x + w / 2, y + h + index * 22, code))
+        h += len(legend) * 22 + 16
+        root.set("viewBox", f"{x} {y} {w} {h}")
+        root.set("height", str(round(h)))
+    for lx, ly, text in labels:
+        label(lx, ly, text)
+        root[-1].attrib.update(
+            {
+                "paint-order": "stroke",
+                "stroke": "#f7f9fc",
+                "stroke-width": "4",
+                "stroke-linejoin": "round",
+            }
+        )
     for row in systems:
         cx, cy = points[row["id"]]
         xml.SubElement(

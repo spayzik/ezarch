@@ -381,7 +381,9 @@ function App() {
         fail(e.reason?.message || "Ошибка запроса");
     };
 
-    api("state").then(set);
+    api("state").then(set).catch((e) => {
+      fail(e.message || "Не удалось открыть реестр. Попробуйте ещё раз.");
+    });
     document.onkeydown = (e) => {
       if (document.querySelector("dialog[open]")) return;
       if (
