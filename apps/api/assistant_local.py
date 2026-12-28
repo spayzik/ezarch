@@ -298,12 +298,11 @@ def resolve(
         or (not entity_kind and re.search(r"[a-z][A-Z]", arg))
     ):
         upstream, downstream = directions
-        if has(r"преобразован|маппинг|мэппинг") and not has(
-            r"куда|дальше|смен[ае]|измен|потребител|влия|затрон"
-        ):
-            return "trace_field", arg
+        # A mapping noun alone does not override the direction inferred from
+        # the user's action. A request to inspect the rule defaults to lineage.
         if not downstream and (
-            asks_field_type(t) or has(r"трассиров|прослед|отслед|путь")
+            asks_field_type(t)
+            or has(r"трассиров|прослед|отслед|путь|преобразован|маппинг|мэппинг")
         ):
             return "trace_field", arg
         if upstream and downstream:

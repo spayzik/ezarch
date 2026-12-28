@@ -120,7 +120,15 @@ def field_directions(text):
         r"на стороне (?:системы[- ])?источника", "", text, flags=re.IGNORECASE
     )
     source = bool(re.search(SOURCE_DIRECTION, direction_text, re.IGNORECASE))
-    downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
+    # In "which rule is used" the predicate refers to the transformation.
+    # Preserve all independent clues about consumers, changes and next steps.
+    dependency_text = re.sub(
+        r"\b((?:стандарт|правил|преобразован|маппинг|мэппинг|формат|метод)\w*)\s+использу\w*",
+        r"\1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    downstream = bool(re.search(DOWNSTREAM, dependency_text, re.IGNORECASE))
     master = bool(re.search(MASTER, text, re.IGNORECASE))
     # A request for the next transform can include its master. The mapping
     # result already carries the published master alongside that rule.

@@ -322,3 +322,29 @@ def test_object_questions_preserve_field_scope_and_selected_endpoints():
     assert not ask(
         "ops", "Какие сервисы затронул инцидент erp-01?", environment="TEST"
     )["facts"]
+
+
+def test_transformation_question_preserves_requested_direction():
+    with tx() as c:
+        seed(c, include_routes=True)
+    for question, tool in (
+        ("Какой стандарт используется при маппинге на effectiveDate?", "trace_field"),
+        ("Объясни правило преобразования для effectiveDate", "trace_field"),
+        (
+            "Где используется исходный реквизит PriceDate на следующем шаге преобразования?",
+            "impact_analysis",
+        ),
+        ("Что получит потребитель PriceDate после преобразования?", "impact_analysis"),
+        (
+            "У PriceDate меняется тип. Покажи получающее поле и преобразование",
+            "impact_analysis",
+        ),
+    ):
+        result = ask("analyst", question)
+        assert result["tool"] == tool
+        assert any(
+            "PriceDate" in fact and "effectiveDate" in fact
+            for fact, _ in result["facts"]
+        )
+    missing = ask("analyst", "Кто потребляет поле unusedCaption после преобразования?")
+    assert missing["tool"] == "impact_analysis" and missing["facts"] == []
