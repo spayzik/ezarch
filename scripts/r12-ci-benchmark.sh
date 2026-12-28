@@ -107,6 +107,7 @@ assert not score['catalog_revision_changed']
 (out / 'inventory-repeat.json').write_text(json.dumps(last))
 PY
 node tests/e2e/r121-conflicts.mjs http://127.0.0.1:56627 "$out/owner-decisions.json"
+python scripts/r13-enrich.py "$folder/inputs" "$folder/truth.json" --url http://127.0.0.1:56627 --out "$out/enrichment.json"
 
 PYTHONPATH=. DB_NAME=ezarch_r122_withdraw python scripts/r122-withdraw.py "$out/withdrawal.json"
 exit "$load_exit"

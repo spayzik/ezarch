@@ -1,3 +1,4 @@
+import RelationEvidence from "./RelationEvidence";
 import WorkspaceForm from "./WorkspaceForm";
 import { AliasJournal } from "./AliasJournal";
 import { Feeds, Samples } from "./Feeds";
@@ -178,6 +179,7 @@ export default function Review() {
         }}
       >
         {" "}
+        <RelationEvidence />
         <Schedules />
         <AliasJournal />
         <Feeds />
