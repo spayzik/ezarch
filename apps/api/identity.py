@@ -77,6 +77,18 @@ def matches_groups(policy, role_name, claims):
     )
 
 
+def policy_prefix():
+    policy = group_policy()
+    if not policy:
+        return ""
+    return digest(json.dumps(policy, sort_keys=True, separators=(",", ":"))) + ":"
+
+
+def session_id(token):
+    # Sessions from a different group policy are not usable after a restart.
+    return policy_prefix() + digest(token)
+
+
 def config():
     values = {}
     for name in (
@@ -115,7 +127,7 @@ def session(request):
 
         with tx() as c:
             return current(c, request)
-    sid = digest(request.cookies.get(COOKIE, ""))
+    sid = session_id(request.cookies.get(COOKIE, ""))
     with tx() as c:
         account = c.execute(
             """select p.id,p.role,s.csrf from web_sessions s join principals p on s.principal=p.id
@@ -170,8 +182,8 @@ def worker_actor(actor):
         if not LOCAL and group_policy() is not None:
             require(
                 c.execute(
-                    "select 1 from web_sessions where principal=%s and expires>now()",
-                    (UUID(actor),),
+                    "select 1 from web_sessions where principal=%s and expires>now() and starts_with(sid,%s)",
+                    (UUID(actor), policy_prefix()),
                 ).fetchone()
             )
     require(row and row["role"] in roles)
@@ -308,11 +320,11 @@ def register(app):
             require(user and user["role"] in roles)
             c.execute(
                 "delete from web_sessions where expires<=now() or sid=%s",
-                (digest(request.cookies.get(COOKIE, "")),),
+                (session_id(request.cookies.get(COOKIE, "")),),
             )
             c.execute(
                 "insert into web_sessions values(%s,%s,%s,now()+make_interval(secs=>%s))",
-                (digest(sid), user["id"], secrets.token_urlsafe(32), lifetime),
+                (session_id(sid), user["id"], secrets.token_urlsafe(32), lifetime),
             )
             event(c, str(user["id"]), "login", {})
         response = RedirectResponse("/", status_code=303)
@@ -327,7 +339,7 @@ def register(app):
         with tx() as c:
             c.execute(
                 "delete from web_sessions where sid=%s",
-                (digest(request.cookies[COOKIE]),),
+                (session_id(request.cookies[COOKIE]),),
             )
             event(c, str(account["id"]), "logout", {})
         from fastapi.responses import Response

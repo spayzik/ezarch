@@ -214,3 +214,14 @@ def test_explicit_groups_only_narrow_permissions(monkeypatch):
         monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", value)
         with pytest.raises(RuntimeError):
             identity.group_policy()
+
+
+def test_existing_session_cannot_cross_group_policy(login, monkeypatch):
+    client = login("group-bound", "analyst")
+    actor = client.get("/auth/session").json()["actor"]
+    assert client.get("/api/v1/state").is_success
+    monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", '{"analyst":["/Architecture"]}')
+    assert client.get("/auth/session").status_code == 401
+    with pytest.raises(identity.HTTPException) as rejected:
+        identity.worker_actor(actor)
+    assert rejected.value.status_code == 403
