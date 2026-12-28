@@ -98,7 +98,7 @@ if ($secure) {
     if ($Mode -eq 'Empty') { $dc+=@('-f','compose.standalone.yaml') }
     $base="http://127.0.0.1:$port"
 }
-$dc+=@('--env-file',$config)
+$dc+=@('-f','compose.limits.yaml','--env-file',$config)
 Invoke-Docker @dc config --quiet
 switch ($Action) {
     'Start' {

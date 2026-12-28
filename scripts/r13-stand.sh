@@ -36,7 +36,7 @@ if [[ ! -e "$conf" ]]; then
 fi
 unset DB_PASSWORD SESSION_SECRET EZ_SETUP_TOKEN COMPOSE_PROFILES
 export EZ_PORT=$port EZ_PG_PORT=56594 EZ_IMAGE="$project:local" EZ_DATASET=enterprise EZ_FACTORY_DEMO=1 EZ_FEEDS='[]' PROMETHEUS_URL='' GRAFANA_URL='' LLM_URL='' LLM_MODEL=''
-dc=(docker compose -p "$project" "${args[@]}" --env-file "$conf")
+dc=(docker compose -p "$project" "${args[@]}" -f compose.limits.yaml --env-file "$conf")
 "${dc[@]}" config --quiet
 base="http://127.0.0.1:$port"
 ca=()

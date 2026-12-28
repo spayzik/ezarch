@@ -29,6 +29,7 @@ try {
     ],
     ["analyst", "changes/1", "", "approval"],
     ["analyst", "review", "", "review"],
+    ["analyst","review","Основания связей","relations"],
     ["analyst", "onboarding", "", "onboarding"],
     ["analyst", "contracts?flow=F-A4&revision=1", "", "snapshot"],
     [
