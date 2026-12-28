@@ -1,3 +1,4 @@
+import { setup, beginState } from "./initialSession";
 import "@fontsource-variable/inter";
 import "./entry.css";
 import { roles } from "./roles";
@@ -141,8 +142,15 @@ async function start() {
       !Object.hasOwn(roles, session.role))
   )
     return view("offline");
-  const { setup } = await import("./initialSession");
   setup(session);
+  beginState(
+    session,
+    session.demo
+      ? Object.hasOwn(roles, localStorage.role)
+        ? localStorage.role
+        : "analyst"
+      : session.role,
+  );
   window.clearTimeout(busy);
   document.body.classList.remove("signing");
   await import("./main");

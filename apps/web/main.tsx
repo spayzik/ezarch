@@ -1,3 +1,4 @@
+import { takeState } from "./initialSession";
 import Specification from "./Specification";
 import { LocalProfile, LocalUsers } from "./LocalUsers";
 import { RegistryFields } from "./RegistryFields";
@@ -136,18 +137,24 @@ export async function api(
   method?: string,
   signal?: AbortSignal,
 ) {
-  const r = await fetch("/api/v1/" + url, {
-    method: method ?? (body === undefined ? "GET" : "POST"),
-    cache: "no-store",
-    signal,
-    headers: {
-      ...headers,
-      "Content-Type": "application/json",
-      "Idempotency-Key": key,
-      ...(match ? { "If-Match": match } : {}),
-    },
-    body: JSON.stringify(body),
-  });
+  const early =
+    url === "state" && body === undefined && !method && !signal
+      ? takeState(session, role)
+      : undefined;
+  const r =
+    (early ? await early : null) ??
+    (await fetch("/api/v1/" + url, {
+      method: method ?? (body === undefined ? "GET" : "POST"),
+      cache: "no-store",
+      signal,
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+        ...(match ? { "If-Match": match } : {}),
+      },
+      body: JSON.stringify(body),
+    }));
   if (r.status === 401 && !session.demo)
     location.replace("/login?error=expired");
   if (r.status >= 500 && r.status !== 503)
