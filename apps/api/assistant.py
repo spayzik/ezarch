@@ -487,7 +487,7 @@ def execute(
         ]
         gap = (
             "Первые 20. " if len(rows) > 20 else ""
-        ) + "По этим данным нельзя подтвердить список полей или публикацию связи."
+        ) + "Наблюдение не подтверждает состав полей или публикацию связи."
     elif tool == "search_processes":
         rows = processes.search(c, user, q)
 
@@ -572,7 +572,7 @@ def execute(
             url = "/documents/" + str(r["id"])
             facts.append(
                 [
-                    f"Непроверенный документ · рев. {r['revision']} · {r['created'].isoformat()} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
+                    f"Непроверенный документ · версия {r['revision']} · {r['created'].isoformat()} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
                     url,
                 ]
             )
@@ -585,7 +585,7 @@ def execute(
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
         if len(matches) > 1:
             gap = (
-                "Если данные различаются, уточните у владельца дату и источник каждой версии. "
+                "При расхождениях уточните у владельца дату и источник каждой версии. "
                 + gap
             )
         if include_objects and matches:
