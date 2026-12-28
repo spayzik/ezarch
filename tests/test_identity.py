@@ -195,3 +195,22 @@ def test_directory_revocation(login, monkeypatch):
     data["observed_at"] = "2026-03-01T10:00:00Z"
     assert security.post(url, json=data).is_success
     login("first", None, True)
+
+
+def test_explicit_groups_only_narrow_permissions(monkeypatch):
+    monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", '{"analyst":["/Architecture"]}')
+    rules = identity.group_policy()
+    assert identity.matches_groups(rules, "analyst", {"groups": ["/Architecture"]})
+    for claims in [
+        {},
+        {"groups": "/Architecture"},
+        {"groups": []},
+        {"groups": ["/Architecture/East"]},
+        {"groups": [None, "/Architecture"]},
+    ]:
+        assert not identity.matches_groups(rules, "analyst", claims)
+    assert not identity.matches_groups(rules, "security", {"groups": ["/Architecture"]})
+    for value in ["{}", "null", '{"analyst":"HR"}', '{"root":["/Architecture"]}']:
+        monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", value)
+        with pytest.raises(RuntimeError):
+            identity.group_policy()

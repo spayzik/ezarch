@@ -15,6 +15,7 @@ mkdir "$root/input" "$RUNNER_TEMP/oidc-evidence"
 export EZ_DEMO=0 EZ_LOCAL=0 DB_HOST=127.0.0.1 DB_PORT=56594 DB_NAME=ezarch EZ_PG_PORT=56594
 export OIDC_ISSUER=https://localhost:56953/realms/ezarch OIDC_CLIENT_ID=ezarch-browser
 export EZ_ORIGIN=https://127.0.0.1:56954
+export EZ_OIDC_ROLE_GROUPS='{"analyst":["/Architecture"]}'
 export DB_PASSWORD OIDC_CLIENT_SECRET SESSION_SECRET HUMAN_SECRET USER_UUID
 DB_PASSWORD=$(openssl rand -hex 32)
 OIDC_CLIENT_SECRET=$(openssl rand -hex 32)
@@ -56,11 +57,15 @@ import os,json,sys
 env=os.environ
 data={
     "realm":"ezarch","enabled":True,"sslRequired":"all","registrationAllowed":False,
+    "groups":[{"name":"Architecture"}],
     "clients":[{"clientId":env["OIDC_CLIENT_ID"],"enabled":True,"protocol":"openid-connect",
         "publicClient":False,"secret":env["OIDC_CLIENT_SECRET"],"standardFlowEnabled":True,
         "directAccessGrantsEnabled":False,"redirectUris":[env["EZ_ORIGIN"]+"/auth/callback"],
+        "protocolMappers":[{"name":"groups","protocol":"openid-connect",
+          "protocolMapper":"oidc-group-membership-mapper",
+          "config":{"full.path":"true","id.token.claim":"true","claim.name":"groups"}}],
         "attributes":{"pkce.code.challenge.method":"S256"}}],
-    "users":[{"id":env["USER_UUID"],"username":"operator","email":"operator@example.invalid",
+    "users":[{"id":env["USER_UUID"],"username":"operator","groups":["/Architecture"],"email":"operator@example.invalid",
         "firstName":"CI","lastName":"Operator","emailVerified":True,"enabled":True,
         "credentials":[{"type":"password","value":env["HUMAN_SECRET"],"temporary":False}]}]}
 with open(sys.argv[1],"x") as stream:

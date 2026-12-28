@@ -29,6 +29,7 @@ services:
     environment:
       <<: *db
       EZ_ORIGIN: ${EZ_ORIGIN:?Set HTTPS origin}
+      EZ_OIDC_ROLE_GROUPS: ${EZ_OIDC_ROLE_GROUPS:-}
       OIDC_ISSUER: ${OIDC_ISSUER:?Set issuer}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?Set client ID}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?Set client secret}
@@ -52,6 +53,7 @@ services:
     depends_on: *migrated
     environment:
       <<: *db
+      EZ_OIDC_ROLE_GROUPS: ${EZ_OIDC_ROLE_GROUPS:-}
       OIDC_ISSUER: ${OIDC_ISSUER}
       LLM_URL: ${LLM_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}

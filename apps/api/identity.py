@@ -1,7 +1,9 @@
 """Confidential OIDC client. Demo mode is a separate authentication backend."""
 
+import json
 import os
 import secrets
+import time
 from hashlib import sha256
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -35,6 +37,44 @@ class Principal(str):
 
 def digest(token):
     return sha256(token.encode()).hexdigest()
+
+
+def group_policy():
+    """An IdP group is an additional condition, never a license to self-provision."""
+    raw = os.getenv("EZ_OIDC_ROLE_GROUPS", "").strip()
+    if not raw:
+        return None
+    try:
+        groups = json.loads(raw)
+    except ValueError:
+        raise RuntimeError("Проверьте соответствие групп и ролей") from None
+    if (
+        not isinstance(groups, dict)
+        or not groups
+        or any(
+            name not in roles
+            or not isinstance(items, list)
+            or not items
+            or any(
+                not isinstance(item, str) or not item or item != item.strip()
+                for item in items
+            )
+            for name, items in groups.items()
+        )
+    ):
+        raise RuntimeError("Проверьте соответствие групп и ролей")
+    return groups
+
+
+def matches_groups(policy, role_name, claims):
+    if policy is None:
+        return True
+    memberships = claims.get("groups")
+    return (
+        isinstance(memberships, list)
+        and all(isinstance(group, str) for group in memberships)
+        and not set(policy.get(role_name, ())).isdisjoint(memberships)
+    )
 
 
 def config():
@@ -127,6 +167,13 @@ def worker_actor(actor):
             "select role from principals where enabled and id=%s and issuer=%s",
             (UUID(actor), os.environ["OIDC_ISSUER"]),
         ).fetchone()
+        if not LOCAL and group_policy() is not None:
+            require(
+                c.execute(
+                    "select 1 from web_sessions where principal=%s and expires>now()",
+                    (UUID(actor),),
+                ).fetchone()
+            )
     require(row and row["role"] in roles)
     return Principal(row["role"], actor)
 
@@ -162,6 +209,7 @@ def register(app):
         local_register(app)
         return
     settings = config()
+    groups = group_policy()
     issuer = settings["OIDC_ISSUER"]
     origin = settings["EZ_ORIGIN"]
     app.add_middleware(
@@ -229,12 +277,30 @@ def register(app):
             "Не удалось подтвердить пользователя",
             401,
         )
+        lifetime = 28800
+        if groups is not None:
+            expires = claims.get("exp")
+            require(
+                isinstance(expires, (int, float)) and expires > time.time(),
+                "Войдите ещё раз",
+                401,
+            )
+            lifetime = min(300, int(expires - time.time()))
+            require(lifetime > 0, "Войдите ещё раз", 401)
         sid = secrets.token_urlsafe(32)
         with tx() as c:
             user = c.execute(
                 "select id,role from principals where issuer=%s and subject=%s and enabled for share",
                 (issuer, claims["sub"]),
             ).fetchone()
+            if user and not matches_groups(groups, user["role"], claims):
+                c.execute("delete from web_sessions where principal=%s", (user["id"],))
+                event(c, str(user["id"]), "group_denied", {})
+                if "text/html" in request.headers.get("accept", ""):
+                    return RedirectResponse("/login?error=denied", status_code=303)
+                from fastapi.responses import Response
+
+                return Response(status_code=403)
             if (
                 not user or user["role"] not in roles
             ) and "text/html" in request.headers.get("accept", ""):
@@ -245,13 +311,13 @@ def register(app):
                 (digest(request.cookies.get(COOKIE, "")),),
             )
             c.execute(
-                "insert into web_sessions values(%s,%s,%s,now()+interval '8 hours')",
-                (digest(sid), user["id"], secrets.token_urlsafe(32)),
+                "insert into web_sessions values(%s,%s,%s,now()+make_interval(secs=>%s))",
+                (digest(sid), user["id"], secrets.token_urlsafe(32), lifetime),
             )
             event(c, str(user["id"]), "login", {})
         response = RedirectResponse("/", status_code=303)
         response.set_cookie(
-            COOKIE, sid, secure=True, httponly=True, samesite="lax", max_age=28800
+            COOKIE, sid, secure=True, httponly=True, samesite="lax", max_age=lifetime
         )
         return response
 
