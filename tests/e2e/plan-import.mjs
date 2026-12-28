@@ -16,7 +16,7 @@ try {
   await page.getByText(/Изменений · 6/).waitFor();
   await click("Применить суммы");
   await page.getByText("Годовые суммы сохранены").waitFor();
-  await page.getByText(/21\s000\s000/).waitFor();
+  await page.locator(".metrics").getByText(/21\s000\s000/).waitFor();
   await click("Сверить суммы");
   await page.getByText(/Изменений · 0/).waitFor();
   assert.equal(

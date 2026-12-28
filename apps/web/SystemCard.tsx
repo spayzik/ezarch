@@ -189,6 +189,22 @@ export default function SystemCard({
             Бизнес-процессы
           </Link>
         )}
+        <Link to={"/map?system=" + encodeURIComponent(code)}>На карте</Link>
+        {["finance", "director"].includes(role) && (
+          <>
+            <Link to={"/portfolio?system=" + encodeURIComponent(code)}>
+              Расходы
+            </Link>
+            <Link to={"/costs?system=" + encodeURIComponent(code)}>
+              Договоры и лицензии
+            </Link>
+          </>
+        )}
+        {["ops", "architect"].includes(role) && (
+          <Link to={"/monitoring?system=" + encodeURIComponent(code)}>
+            Мониторинг
+          </Link>
+        )}
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs

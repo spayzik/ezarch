@@ -1,4 +1,5 @@
-import {LocalProfile,LocalUsers} from "./LocalUsers";
+import Specification from "./Specification";
+import { LocalProfile, LocalUsers } from "./LocalUsers";
 import { RegistryFields } from "./RegistryFields";
 import MappingEditor from "./MappingEditor";
 import Processes from "./Processes";
@@ -36,6 +37,7 @@ import Neighborhood from "./Neighborhood";
 import { groupLocation, RouteBrowser } from "./MapContext";
 import {
   MapLayer,
+  NodeHealth,
   layers as mapLayers,
   labels as layerLabels,
 } from "./MapLayers";
@@ -146,7 +148,8 @@ export async function api(
     },
     body: JSON.stringify(body),
   });
-  if (r.status === 401 && !session.demo) location.replace("/login?error=expired");
+  if (r.status === 401 && !session.demo)
+    location.replace("/login?error=expired");
   if (r.status >= 500 && r.status !== 503)
     throw Error("Не удалось выполнить запрос. Попробуйте позже.");
   const data = await r.json().catch(() => {
@@ -420,11 +423,15 @@ function App() {
         />
       </div>
     );
-  const profile = !session.demo ? session.local ? <LocalProfile/> : (
-    <div className="signedIn">
-      <b>{roles[role]}</b>
-      <button onClick={logout}>Выйти</button>
-    </div>
+  const profile = !session.demo ? (
+    session.local ? (
+      <LocalProfile />
+    ) : (
+      <div className="signedIn">
+        <b>{roles[role]}</b>
+        <button onClick={logout}>Выйти</button>
+      </div>
+    )
   ) : (
     <select
       aria-label="Роль"
@@ -464,7 +471,9 @@ function App() {
             : "Создать реестр может аналитик."}
         </p>
         {profile}
-        {!session.demo && session.local && role==="security" && <LocalUsers/>}
+        {!session.demo && session.local && role === "security" && (
+          <LocalUsers />
+        )}
         {author && (
           <form
             onSubmit={async (e) => {
@@ -1015,7 +1024,14 @@ function App() {
                         <dt>Ответ на</dt>
                         <dd>{focus.reply_to || "—"}</dd>
                       </dl>
-                      {!technical && <p>Нет доступа</p>}
+                      {technical && (
+                        <Specification
+                          key={focus.external_id}
+                          kind="flows"
+                          row={focus}
+                          revision={s.org.rev}
+                        />
+                      )}
                     </>
                   ),
                 },
@@ -1203,6 +1219,14 @@ function App() {
           <p>Поле недоступно</p>
         )}
         <p>Других подтверждённых маршрутов для этого поля нет.</p>
+        {field && (
+          <Specification
+            key={id}
+            kind="fields"
+            row={field}
+            revision={s.org.rev}
+          />
+        )}
         {field && <Discussion key={id} kind="fields" target={id} />}
       </>
     ),
@@ -1670,11 +1694,30 @@ function App() {
                                 <div className="nodeCopy">
                                   <b title={r.name}>{r.name}</b>
                                   <p>
-                                    {r.zone ? r.zone + " · " : ""}
-                                    {r.lifecycle === "archived"
-                                      ? "Архив · "
-                                      : ""}
-                                    {r.purpose}
+                                    {contextLayer === "state" &&
+                                    !archiveLayer &&
+                                    active &&
+                                    ["ops", "architect"].includes(role) &&
+                                    [active.sender, active.receiver].includes(
+                                      r.external_id,
+                                    ) ? (
+                                      <NodeHealth
+                                        system={r.external_id}
+                                        flow={active}
+                                        env={
+                                          scopeQuery.get("environment") ||
+                                          active.environment
+                                        }
+                                      />
+                                    ) : (
+                                      <>
+                                        {r.zone ? r.zone + " · " : ""}
+                                        {r.lifecycle === "archived"
+                                          ? "Архив · "
+                                          : ""}
+                                        {r.purpose}
+                                      </>
+                                    )}
                                   </p>
                                 </div>
                               </>

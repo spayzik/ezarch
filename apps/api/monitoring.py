@@ -11,6 +11,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Jsonb, event, require, tx, who
+from .identity import lock_current_role
 
 
 def seed(c):
@@ -119,6 +120,7 @@ def observe(instance, endpoint):
         }
     names = [
         "up",
+        "ezarch_maintenance",
         "cpu_ratio",
         "ram_ratio",
         "errors_total",
@@ -177,7 +179,8 @@ def observe(instance, endpoint):
             age = math.ceil(elapsed)
             value = float(raw)
             if not math.isfinite(value) or (
-                labels["__name__"] == "up" and value not in (0, 1)
+                labels["__name__"] in ("up", "ezarch_maintenance")
+                and value not in (0, 1)
             ):
                 continue
             status = "Норма"
@@ -379,15 +382,157 @@ def record(c, user, data):
     return {"id": created["id"], "revision": rev["rev"]}
 
 
+def fresh_up(instance, signal):
+    return [
+        v
+        for v in signal.get("values", ())
+        if v["name"] == "up" and v["age"] <= instance["ttl"]
+    ]
+
+
+def map_state(instance, signal):
+    """Report source availability separately from maintenance and saturation."""
+    if (
+        instance.get("operation_status") == "maintenance"
+        and instance["environment"] == "PROD"
+    ):
+        return "Обслуживание"
+    samples = fresh_up(instance, signal)
+    if not samples:
+        return "Нет данных"
+    states = {v["value"] for v in samples}
+    if states == {0}:
+        return "Недоступна"
+    maintenance = {
+        v["value"]
+        for v in signal.get("values", ())
+        if v["name"] == "ezarch_maintenance" and v["age"] <= instance["ttl"]
+    }
+    if states == {1} and maintenance == {1}:
+        return "Обслуживание"
+    if (
+        states != {1}
+        or len(maintenance) > 1
+        or any(
+            v["status"] == "Деградация" and v["age"] <= instance["ttl"]
+            for v in signal.get("values", ())
+        )
+    ):
+        return "Есть проблемы"
+    return "Работает"
+
+
+def health_row(instance, signal, events):
+    return {
+        **instance,
+        "grafana": grafana(instance, events),
+        **signal,
+        "state": map_state(instance, signal),
+    }
+
+
+class Capture(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    environment: Literal["PROD", "TEST", "DEV"]
+    instance: str = Field(min_length=1, max_length=80)
+    expected: int = Field(ge=0, le=1, strict=True)
+    flow: str | None = Field(default=None, min_length=1, max_length=150)
+
+
+def capture(data, user):
+    """An operator explicitly records a fresh measurement, never a diagnosis."""
+    require(user == "ops")
+    endpoint = os.getenv("PROMETHEUS_URL")
+    require(endpoint, "Подключите источник мониторинга", 503)
+    params = (data.instance, data.environment)
+    query = "select * from instances where id=%s and environment=%s"
+    with tx() as c:
+        instance = c.execute(query, params).fetchone()
+        require(instance, "Нет экземпляра в этой среде", 404)
+    measured = observe(instance, endpoint)
+    samples = fresh_up(instance, measured)
+    require(
+        {s["value"] for s in samples} == {data.expected},
+        "Показания изменились или устарели. Обновите страницу.",
+        409,
+    )
+    stamp = max(s["observed"] for s in samples)
+    with tx() as c:
+        lock_current_role(c, user)
+        require(
+            c.execute("select 1 from org for share").fetchone(), "Реестр не создан", 409
+        )
+        require(
+            c.execute(query + " for update", params).fetchone() == instance,
+            "Настройки изменились. Обновите страницу.",
+            409,
+        )
+        require(
+            0 <= (datetime.now(UTC) - stamp).total_seconds() <= instance["ttl"],
+            "Измерение устарело. Обновите страницу.",
+            409,
+        )
+        previous = c.execute(
+            """
+          select i.id,i.occurred,e.up,e.revision,e.snapshot from incident i
+          join incident_evidence e on i.id=e.event_id where i.instance=%s and i.environment=%s
+          and e.up is not null order by i.occurred desc,i.id desc limit 1""",
+            params,
+        ).fetchone()
+        if previous:
+            require(
+                previous["occurred"] <= stamp,
+                "В журнале уже есть более позднее измерение",
+                409,
+            )
+            if previous["up"] == data.expected:
+                require(
+                    not data.flow
+                    or any(
+                        f["external_id"] == data.flow
+                        for f in previous["snapshot"].get("flows", [])
+                    ),
+                    "Для другой связи добавьте событие с пояснением.",
+                    409,
+                )
+                return {"id": previous["id"], "revision": previous["revision"]}
+        return record(
+            c,
+            user,
+            Observation(
+                instance=data.instance,
+                environment=data.environment,
+                occurred=stamp,
+                classification=("Восстановление" if previous else "Проверка")
+                if data.expected
+                else "Факт",
+                source="Prometheus · up · " + instance["metric_label"],
+                up=data.expected,
+                fact="Сбор метрик возобновился"
+                if data.expected and previous
+                else "Метрики получены"
+                if data.expected
+                else "Сбор метрик прерван. Причина не установлена.",
+                flows=[data.flow] if data.flow else [],
+            ),
+        )
+
+
 def register(api, User, DB):
+    @api.post("/health/check")
+    def capture_metric(data: Capture, user=User):
+        return capture(data, user)
+
     @api.post("/health/events")
     def add_event(data: Observation, user=User, c=DB):
         require(user == "ops")
+        lock_current_role(c, user)
         return record(c, user, data)
 
     @api.post("/health/instances")
     def save(instance: Instance, user=User, c=DB):
         require(user == "ops")
+        lock_current_role(c, user)
         require(
             c.execute(
                 "select 1 from systems where id=%s", (instance.system,)
@@ -425,12 +570,15 @@ def register(api, User, DB):
         environment: str,
         event_id: int | None = None,
         flow_id: str | None = None,
+        system: str | None = None,
         user=User,
     ):
         require(user in ("ops", "architect"))
         with tx() as c:
             rows = c.execute(
-                "select * from instances where environment=%s order by id",
+                """select i.*,s.data->>'operation_status' operation_status
+                   from instances i join systems s on s.id=i.system
+                   where i.environment=%s order by i.id""",
                 (environment,),
             ).fetchall()
             events = timeline(c, environment)
@@ -443,6 +591,13 @@ def register(api, User, DB):
                 """select e.proof,i.id as incident_id,i.instance,i.occurred,l.process,l.service,l.consumer,l.id service_id from incident_effects e join incident i on i.id=e.incident_id join operational_links l on l.id=e.service_id where i.environment=%s order by i.occurred""",
                 (environment,),
             ).fetchall()
+            if system:
+                rows = [r for r in rows if r["system"] == system]
+                included = {r["id"] for r in rows}
+                events = [r for r in events if r["instance"] in included]
+                recent = [r for r in recent if r["instance"] in included]
+                effects = [r for r in effects if r["instance"] in included]
+                placements = [r for r in placements if r["instance"] in included]
             if event_id is not None:
                 selected = next((x for x in events if x["id"] == event_id), None)
                 require(selected, "Нет события в выбранном окружении", 404)
@@ -515,26 +670,35 @@ def register(api, User, DB):
                where p.environment=%s and f.data->>'environment'=p.environment order by f.data->>'local_code'""",
                 (environment,),
             ).fetchall()
-        if flow_id:
-            paths = [x for x in paths if x["data"]["external_id"] == flow_id]
+        if system or flow_id:
+            paths = [
+                x
+                for x in paths
+                if x["instance"] in included
+                and (not flow_id or x["data"]["external_id"] == flow_id)
+            ]
         endpoint = os.getenv("PROMETHEUS_URL")
         latest = {x["instance"]: x for x in events if x["up"] is not None}
-        return {
+        response = {
             "instances": [
-                {
-                    **x,
-                    "grafana": grafana(x, events),
-                    **(
-                        recorded_signal(x, latest[x["id"]], datetime.now(UTC))
-                        if not endpoint and x["id"] in latest
-                        else observe(x, endpoint)
-                    ),
-                }
+                health_row(
+                    x,
+                    recorded_signal(x, latest[x["id"]], datetime.now(UTC))
+                    if not endpoint and x["id"] in latest
+                    else observe(x, endpoint),
+                    events,
+                )
                 for x in rows
             ],
             "events": events,
+            "measured": bool(endpoint),
             "recent_incidents": recent,
             "placements": placements,
             "effects": effects,
             "paths": paths,
         }
+        # An external request can outlast the role that authorized it.
+        if endpoint and hasattr(user, "actor"):
+            with tx() as c:
+                lock_current_role(c, user)
+        return response

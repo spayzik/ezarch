@@ -75,6 +75,61 @@
         "title": "Assignment",
         "type": "object"
       },
+      "AttributeDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "business_name": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Business Name",
+            "type": "string"
+          },
+          "classification": {
+            "default": "",
+            "enum": [
+              "",
+              "public",
+              "internal",
+              "confidential",
+              "restricted"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "comment": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Comment",
+            "type": "string"
+          },
+          "constraints": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Constraints",
+            "type": "string"
+          },
+          "default_value": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Default Value",
+            "type": "string"
+          },
+          "dictionary": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Dictionary",
+            "type": "string"
+          },
+          "value_source": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Value Source",
+            "type": "string"
+          }
+        },
+        "title": "AttributeDetails",
+        "type": "object"
+      },
       "Body_decide_api_v1_review__id__post": {
         "properties": {
           "note": {
@@ -127,6 +182,52 @@
           "capability"
         ],
         "title": "Capability",
+        "type": "object"
+      },
+      "Capture": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "enum": [
+              "PROD",
+              "TEST",
+              "DEV"
+            ],
+            "title": "Environment",
+            "type": "string"
+          },
+          "expected": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Expected",
+            "type": "integer"
+          },
+          "flow": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow"
+          },
+          "instance": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Instance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "environment",
+          "instance",
+          "expected"
+        ],
+        "title": "Capture",
         "type": "object"
       },
       "Card": {
@@ -1081,6 +1182,80 @@
         "title": "Files",
         "type": "object"
       },
+      "FlowDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "error_handling": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Error Handling",
+            "type": "string"
+          },
+          "frequency": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Frequency",
+            "type": "string"
+          },
+          "intermediary": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Intermediary",
+            "type": "string"
+          },
+          "pattern": {
+            "default": "",
+            "enum": [
+              "",
+              "REST",
+              "SOAP",
+              "Kafka",
+              "queue",
+              "file",
+              "batch",
+              "event",
+              "database"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "retry_policy": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Retry Policy",
+            "type": "string"
+          },
+          "service_level": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Service Level",
+            "type": "string"
+          },
+          "status": {
+            "default": "",
+            "enum": [
+              "",
+              "design",
+              "live",
+              "retired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "timing": {
+            "default": "",
+            "enum": [
+              "",
+              "sync",
+              "async"
+            ],
+            "title": "Timing",
+            "type": "string"
+          }
+        },
+        "title": "FlowDetails",
+        "type": "object"
+      },
       "Initiative": {
         "additionalProperties": false,
         "properties": {
@@ -1826,6 +2001,18 @@
             "title": "Owner",
             "type": "string"
           },
+          "participants": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Participants",
+            "type": "string"
+          },
+          "risks": {
+            "default": "",
+            "maxLength": 1500,
+            "title": "Risks",
+            "type": "string"
+          },
           "rpo": {
             "anyOf": [
               {
@@ -1875,6 +2062,12 @@
               }
             ],
             "title": "Sla"
+          },
+          "stages": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Stages",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -2697,6 +2890,28 @@
           "days"
         ],
         "title": "Schedule",
+        "type": "object"
+      },
+      "Schema": {
+        "additionalProperties": false,
+        "properties": {
+          "component": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Component",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1048576,
+            "minLength": 2,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Schema",
         "type": "object"
       },
       "Setup": {
@@ -5623,6 +5838,72 @@
         "summary": "Fields"
       }
     },
+    "/api/v1/fields/{code}/details": {
+      "post": {
+        "operationId": "update_field_api_v1_fields__code__details_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributeDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Update Field"
+      }
+    },
     "/api/v1/fields/{id}": {
       "get": {
         "operationId": "detail_api_v1_fields__id__get",
@@ -5832,6 +6113,129 @@
           }
         },
         "summary": "Flows"
+      }
+    },
+    "/api/v1/flows/{code}/compare-schema": {
+      "post": {
+        "operationId": "compare_schema_api_v1_flows__code__compare_schema_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Schema"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Compare Schema"
+      }
+    },
+    "/api/v1/flows/{code}/details": {
+      "post": {
+        "operationId": "update_flow_api_v1_flows__code__details_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlowDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Update Flow"
       }
     },
     "/api/v1/graph/context": {
@@ -6288,6 +6692,52 @@
         "summary": "Route"
       }
     },
+    "/api/v1/health/check": {
+      "post": {
+        "operationId": "capture_metric_api_v1_health_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Capture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Capture Metric"
+      }
+    },
     "/api/v1/health/events": {
       "post": {
         "operationId": "add_event_api_v1_health_events_post",
@@ -6377,6 +6827,22 @@
                 }
               ],
               "title": "Flow Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "system",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "System"
             }
           }
         ],

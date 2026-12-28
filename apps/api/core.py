@@ -181,7 +181,7 @@ def validate(c, items):
                 "Код уже используется как алиас",
                 409,
             )
-        if old and k == "systems":
+        if old and k in ("systems", "flows", "fields"):
             # Imports own only their declared columns, never lifecycle or manual metadata.
             for key, value in old["data"].items():
                 d.setdefault(key, value)

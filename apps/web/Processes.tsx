@@ -22,6 +22,9 @@ export type Process = {
   description: string;
   criticality: string;
   documentation: string;
+  stages?: string;
+  participants?: string;
+  risks?: string;
   inputs: string;
   outputs: string;
   sla: string | null;
@@ -190,6 +193,9 @@ function ProcessCard({ item: p }: { item: Detail }) {
                     ["Владелец", p.owner],
                     ["Подразделение", p.department],
                     ["Домен", p.domain],
+                    ["Этапы", p.stages],
+                    ["Участники", p.participants],
+                    ["Риски", p.risks],
                     ["Вход", p.inputs],
                     ["Выход", p.outputs],
                     ["Основание", p.documentation],
@@ -200,6 +206,21 @@ function ProcessCard({ item: p }: { item: Detail }) {
                     </div>
                   ))}
                 </dl>
+                {p.routes.length > 0 && (
+                  <Link
+                    className="secondary"
+                    to={
+                      "/map?flow=" +
+                      encodeURIComponent(p.routes[0].id) +
+                      "&processFlows=" +
+                      encodeURIComponent(
+                        JSON.stringify(p.routes.map((f) => f.id)),
+                      )
+                    }
+                  >
+                    Показать потоки процесса на карте
+                  </Link>
+                )}
                 <h2>Системы</h2>
                 <div className="toolbar">
                   {p.systems.map((x) => (
@@ -426,6 +447,34 @@ function Editor({ item: p }: { item?: Detail }) {
           ))}
         </div>
         {text("documentation", "Документ или основание")}
+        <h3>Как выполняется процесс</h3>
+        <label>
+          Этапы
+          <textarea
+            rows={3}
+            maxLength={2000}
+            name="stages"
+            defaultValue={p?.stages}
+          />
+        </label>
+        <label>
+          Участники
+          <textarea
+            rows={2}
+            maxLength={1000}
+            name="participants"
+            defaultValue={p?.participants}
+          />
+        </label>
+        <label>
+          Риски и запасные варианты
+          <textarea
+            rows={3}
+            maxLength={1500}
+            name="risks"
+            defaultValue={p?.risks}
+          />
+        </label>
         <h3>Связи с архитектурой</h3>
         <div>
           {(["inputs", "outputs"] as const).map((key) => (

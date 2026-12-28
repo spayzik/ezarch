@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMapData } from "./MapContext";
-import { role } from "./auth";
+import { identity, role } from "./auth";
+import { api } from "./main";
+import { QueryClient, useQuery } from "@tanstack/react-query";
 import { money } from "./Scenario";
 import { Feedback } from "./Workspace";
 import { mapLink } from "./projection";
@@ -58,58 +60,147 @@ const date = (v: string) => new Date(v).toLocaleString("ru");
 type Signal = {
   id: string;
   system: string;
-  availability: string;
   ttl: number;
-  values?: { name: string; observed: string }[];
+  status: string;
+  state: string;
+  operation_status?: string;
+  availability: string;
+  values?: { name: string; observed: string; age: number }[];
 };
 
-function LiveState({
-  flow,
-  env,
-  back,
-}: {
-  flow: Row;
-  env: string;
-  back: string;
-}) {
-  const { data, feedback } = useMapData<{ instances: Signal[] }>(
-    "health/instances?" +
-      new URLSearchParams({ environment: env, flow_id: flow.external_id }),
-  );
+const healthQueries = new QueryClient();
+type LiveProps = { flow: Row; env: string };
+function useSignal({ flow, env }: LiveProps, poll: boolean) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
   }, []);
-  return (
-    <>
-      {feedback}
-      {data?.instances.map((x) => {
+  const path =
+    "health/instances?" +
+    new URLSearchParams({ environment: env, flow_id: flow.external_id });
+  const result = useQuery<{ instances: Signal[]; measured: boolean }>(
+    {
+      queryKey: ["health", identity, role, path],
+      queryFn: ({ signal }) =>
+        api(path, undefined, "", undefined, undefined, signal),
+      gcTime: 0,
+      staleTime: 3000,
+      retry: false,
+      refetchInterval: poll ? 5000 : false,
+      refetchIntervalInBackground: false,
+    },
+    healthQueries,
+  );
+  const elapsed = Math.max(0, Math.floor((now - result.dataUpdatedAt) / 1000));
+  const instances = result.isError
+    ? []
+    : (result.data?.instances ?? []).map((x) => {
         const stamps =
           x.values
             ?.filter((v) => v.name === "up")
-            .map((v) => Date.parse(v.observed)) || [];
-        const age = stamps.length
-          ? Math.max(0, Math.ceil((now - Math.max(...stamps)) / 1000))
-          : null;
-        return (
-          <div key={x.id} className="mapFact">
-            <Link
-              to={"/monitoring?" + new URLSearchParams({ env, instance: x.id })}
-              state={{ back }}
-            >
-              {x.system} · {x.id}
-            </Link>
-            <b>
-              {age != null && age <= x.ttl
-                ? x.availability
-                : "Нет актуальных данных"}
-              {age != null ? " · " + age + " с" : ""}
-            </b>
-          </div>
-        );
-      })}
-      {data && !data.instances.length && (
+            .map((v) =>
+              Math.max(
+                v.age + elapsed,
+                Math.ceil((now - Date.parse(v.observed)) / 1000),
+              ),
+            ) ?? [];
+        const age = stamps.length ? Math.min(...stamps) : null;
+        const state =
+          (x.state === "Обслуживание" &&
+            x.operation_status === "maintenance" &&
+            env === "PROD") ||
+          (age !== null && age <= x.ttl)
+            ? x.state
+            : "Нет данных";
+        return { ...x, state, age };
+      });
+  return { instances, result };
+}
+
+export function NodeHealth({
+  system,
+  flow,
+  env,
+}: LiveProps & { system: string }) {
+  const { instances, result } = useSignal({ flow, env }, false);
+  const states = new Set(
+    instances.filter((i) => i.system === system).map((i) => i.state),
+  );
+  const label = result.isPending
+    ? "Обновление…"
+    : states.size > 1
+      ? "Есть проблемы"
+      : states.values().next().value || "Нет данных";
+  const color =
+    label === "Работает"
+      ? "#146444"
+      : label === "Недоступна"
+        ? "#a72930"
+        : label === "Есть проблемы"
+          ? "#864509"
+          : "var(--muted)";
+  return (
+    <span data-health={label} style={{ color, fontWeight: 600 }}>
+      {label}
+    </span>
+  );
+}
+
+function LiveState({ flow, env, back }: LiveProps & { back: string }) {
+  const { instances, result } = useSignal({ flow, env }, true);
+  return (
+    <>
+      {result.isError && (
+        <Feedback
+          kind="error"
+          text="Не удалось обновить состояние"
+          retry={() => void result.refetch()}
+        />
+      )}
+      {result.isPending && (
+        <Feedback kind="loading" text="Получаем показатели…" />
+      )}
+      {result.isSuccess && (
+        <p>
+          {result.data.measured
+            ? "Prometheus · доступность сбора метрик"
+            : "Журнал наблюдений"}{" "}
+          · обновление каждые 5 с
+        </p>
+      )}
+      {instances.map((x) => (
+        <div key={x.id} className="mapFact">
+          <Link
+            to={
+              "/monitoring?" +
+              new URLSearchParams({
+                env,
+                instance: x.id,
+                flow: flow.external_id,
+              })
+            }
+            state={{ back }}
+          >
+            {x.system} · {x.id}
+          </Link>
+          <b data-health={x.state}>
+            {x.state}
+            {x.age != null ? " · " + x.age + " с" : ""}
+          </b>
+          {(x.state === "Нет данных" ||
+            x.availability === "Противоречивые показатели") && (
+            <p>
+              {x.age != null && x.age > x.ttl
+                ? "Сигнал устарел"
+                : x.availability === "Противоречивые показатели"
+                  ? x.availability
+                  : x.status}
+            </p>
+          )}
+        </div>
+      ))}
+      {result.isSuccess && !instances.length && (
         <p>Нет зарегистрированных экземпляров</p>
       )}
     </>
@@ -215,7 +306,7 @@ export function MapLayer({
           {data.flow && (
             <>
               <p className="mapStamp">
-                {data.environment} · рев. {data.revision} ·{" "}
+                {data.environment} · версия {data.revision} ·{" "}
                 {data.at ? "снимок " + date(data.at) : "текущая версия"}
               </p>
               <strong className="mapSummary">
@@ -281,7 +372,12 @@ export function MapLayer({
             />
           )}
           {data.note && <p>{data.note}</p>}
-          {data.gap && <Feedback text={data.gap} />}
+          {data.gap &&
+            (layer === "state" && data.flow ? (
+              <p>{data.gap}</p>
+            ) : (
+              <Feedback text={data.gap} />
+            ))}
           {data.items.map((row, i) => (
             <div className="mapFact" key={i}>
               {layer === "signals" && (

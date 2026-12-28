@@ -41,6 +41,7 @@ from . import (
     quality,
     registry_actions,
     scenarios,
+    specifications,
     systems,
     topology,
     views,
@@ -420,6 +421,7 @@ compatibility.register(api, User, DB)
 jobs.register(api, User, DB)
 feeds.register(api, User, DB)
 expenses.register(api, User, DB)
+specifications.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
 principal_admin.register(api, User, DB)

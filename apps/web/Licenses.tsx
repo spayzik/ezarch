@@ -80,6 +80,7 @@ function LicenseView() {
 
   const domain = new URLSearchParams(location.search).get("domain");
   const filter = new URLSearchParams(location.search).get("contract");
+  const systemFilter = new URLSearchParams(location.search).get("system");
   const [year, period] = useState(
     new URLSearchParams(location.search).get("period") || "2026",
   );
@@ -152,7 +153,7 @@ function LicenseView() {
         ← Портфель и статьи расходов
       </Link>
       <h1>Лицензии и продления</h1>
-      {(filter || domain) && (
+      {(filter || domain || systemFilter) && (
         <Link to={"/costs?period=" + year}>Все договоры за год</Link>
       )}
       <label>
@@ -377,12 +378,12 @@ function LicenseView() {
       ) : !rows ? (
         <Feedback kind="loading" text="Загрузка договоров…" />
       ) : (
-        !rows.some((x) => !filter || x.terms.contract === filter) && (
+        !rows.some((x) => (!filter || x.terms.contract === filter) && (!systemFilter || x.terms.system===systemFilter)) && (
           <Empty>Нет договоров на выбранный год</Empty>
         )
       )}
       {rows
-        ?.filter((x) => !filter || x.terms.contract === filter)
+        ?.filter((x) => (!filter || x.terms.contract === filter) && (!systemFilter || x.terms.system===systemFilter))
         .map(({ terms: t, estimate: e, ...r }) => (
           <section key={t.contract}>
             <h2>

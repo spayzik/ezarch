@@ -8,21 +8,21 @@ import "./system-profile.css";
 const overview = {
   full_name: "Полное название",
   description: "Описание",
-  capabilities:"Функции системы",
-  architect:"Ответственный архитектор",
-  contractor:"Подрядчик",
+  capabilities: "Функции системы",
+  architect: "Ответственный архитектор",
+  contractor: "Подрядчик",
   department: "Подразделение",
   business_processes: "Бизнес-процессы",
 };
 const operation = {
-  product_version:"Версия продукта",
+  product_version: "Версия продукта",
   technologies: "Технологии",
-  technology_status:"Состояние технологий",
-  support_until:"Поддержка до",
-  decision_basis:"Основание оценки",
-  infrastructure:"Серверы и инфраструктура",
-  dev_environment:"Среда разработки",
-  preprod_environment:"Предпромышленная среда",
+  technology_status: "Состояние технологий",
+  support_until: "Поддержка до",
+  decision_basis: "Основание оценки",
+  infrastructure: "Серверы и инфраструктура",
+  dev_environment: "Среда разработки",
+  preprod_environment: "Предпромышленная среда",
   prod_environment: "Производственная среда",
   test_environment: "Тестовая среда",
   hosting: "Размещение",
@@ -38,7 +38,11 @@ const responsibilities = {
   deputy_id: "Резервный ответственный",
 };
 const values: Record<string, Record<string, string>> = {
-  technology_status:{current:"Актуальные", legacy:"Требуют обновления",obsolete:"Устарели"},
+  technology_status: {
+    current: "Актуальные",
+    legacy: "Требуют обновления",
+    obsolete: "Устарели",
+  },
   hosting: {
     on_premises: "Собственная инфраструктура",
     private_cloud: "Частное облако",
@@ -72,7 +76,14 @@ const missingLabels: Record<string, string> = {
 };
 const lengths: Record<string, number> = {
   full_name: 200,
-  architect:150,contractor:150,product_version:100,decision_basis:500,dev_environment:150,preprod_environment:150,capabilities:1000,infrastructure:1000,
+  architect: 150,
+  contractor: 150,
+  product_version: 100,
+  decision_basis: 500,
+  dev_environment: 150,
+  preprod_environment: 150,
+  capabilities: 1000,
+  infrastructure: 1000,
   department: 150,
   prod_environment: 150,
   test_environment: 150,
@@ -144,11 +155,16 @@ function Fields({
             </option>
           ))}
         </select>
-      ) : ["description","capabilities","infrastructure","decision_basis"].includes(field) ? (
+      ) : [
+          "description",
+          "capabilities",
+          "infrastructure",
+          "decision_basis",
+        ].includes(field) ? (
         <textarea
           name={field}
           rows={4}
-          maxLength={lengths[field]??2000}
+          maxLength={lengths[field] ?? 2000}
           defaultValue={data[field] ?? ""}
         />
       ) : field.endsWith("_minutes") ? (
@@ -162,7 +178,7 @@ function Fields({
       ) : (
         <input
           name={field}
-          type={field==="support_until"?"date":"text"}
+          type={field === "support_until" ? "date" : "text"}
           maxLength={lengths[field]}
           defaultValue={data[field] ?? ""}
         />
@@ -179,7 +195,9 @@ async function submitProfile(
   const normalized = Object.fromEntries(
     Array.from(new FormData(e.currentTarget), ([key, value]) => [
       key,
-      (key in responsibilities || key==="support_until") && value === "" ? null : value,
+      (key in responsibilities || key === "support_until") && value === ""
+        ? null
+        : value,
     ]),
   );
   const result = await api(path + "/profile", normalized, "", '"' + base + '"');
