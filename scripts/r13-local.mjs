@@ -145,6 +145,26 @@ try {
   await accounts.changePassword(p, "analyst");
   await accounts.login(p, "analyst");
   result("reenable and change temporary password, login again");
+  // The account password changed after the admin retrieved the list.
+  // Never apply a stale role change silently. Verify the conflict before retrying.
+  const row=admin.locator(".localUsers li").filter({hasText:accounts.name("analyst")});
+  await button(row,"Управлять").click();
+  const sheet=admin.getByRole("dialog");
+  await sheet.locator("[name=action]").selectOption("role");
+  await sheet.locator("[name=role]").selectOption("director");
+  await sheet.locator("[name=reason]").fill("Сверка полномочий");
+  const stale=admin.waitForResponse(r=>r.request().method()==="PUT" && r.url().includes("/auth/local/users/"));
+  await sheet.locator("[type=submit]").click();
+  assert.equal((await stale).status(),412);
+  await sheet.getByRole("alert").filter({hasText:/обновите список/}).waitFor();
+  assert.equal(await sheet.locator("[name=reason]").inputValue(),"Сверка полномочий");
+  await admin.keyboard.press("Escape");
+  await sheet.waitFor({state:"detached"});
+  const list=admin.waitForResponse(r=>r.url().endsWith("/auth/local/users"));
+  await button(admin.locator(".localTools"),"Обновить список").click();
+  assert((await list).ok());
+  await admin.locator(".localTools button:enabled").waitFor();
+  result("stale role edit refused, original values retained and user list refreshed");
   await accounts.editUser(admin, "analyst", "role", "director");
   await heading(p, "Вход в EzArch").waitFor();
   await accounts.login(p, "analyst");

@@ -43,7 +43,7 @@ export async function accountRequest<T>(
       throw Error("Проверьте логин и пароль.");
     if (response.status === 412)
       throw Error(
-        "Другой администратор уже изменил эту запись. Закройте форму и обновите список.",
+        "Данные учётной записи изменились. Закройте форму и обновите список.",
       );
     if (typeof data?.detail === "string") throw Error(data.detail);
     throw Error("Не удалось сохранить изменения. Проверьте заполненные поля.");
