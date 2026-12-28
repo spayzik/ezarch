@@ -227,8 +227,12 @@ def preview(c, parsed):
         if r["kind"] == "systems" and r["data"].get("name"):
             names[r["data"]["name"].strip().lower()].add(r["data"]["external_id"])
     if names:
+        # LC_CTYPE=C leaves Cyrillic uppercase while Python lower() does not.
+        # Apply the same Unicode case mapping even on minimal Local clusters.
         for record in c.execute(
-            "select id,lower(trim(data->>'name')) label from systems where lower(trim(data->>'name'))=any(%s)",
+            """select id, lower(trim(data->>'name') collate catalog_numeric) label
+               from systems
+               where lower(trim(data->>'name') collate catalog_numeric)=any(%s)""",
             (list(names),),
         ):
             names[record["label"]].add(record["id"])

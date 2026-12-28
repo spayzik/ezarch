@@ -1,6 +1,6 @@
 /** Record Chromium frames of a running synthetic Demo. No credentials or traces. */
 import { chromium } from "playwright";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const [baseURL, dir] = process.argv.slice(2);
 assert.equal(new URL(baseURL).hostname, "127.0.0.1");
@@ -89,6 +89,13 @@ try {
     await btn("Открыть EzArch").click();
     await page.waitForURL((u) => u.pathname !== "/login");
   };
+  if(process.env.R13_FROM_CONTRACT==="1"){
+    const previous=JSON.parse(await readFile(dir+"/steps.json","utf8"));
+    assert.equal(previous.steps.at(-1).name,"Карта системы");
+    steps.push(...previous.steps);
+    frames.push(...previous.frames);
+    await login("analyst");
+  } else {
   await login("director");
   await go("/portfolio", ".landscape");
   await scene("ИТ-портфель");
@@ -122,7 +129,9 @@ try {
   await sheet("Создать обмен");
   await go("/map?flow=F-A4", ".steps button.chosen");
   await scene("Карта системы");
-  await go("/integrations/INT-142?flow=F-A4", ".steps");
+  }
+  await go("/integrations/INT-142?flow=F-A4","main h1");
+  await btn("Сопоставить поля").waitFor();
   await scene("Атрибутный состав");
   await sheet("Сопоставить поля");
   await page.getByRole("tab", { name: "Обзор" }).click();

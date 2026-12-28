@@ -65,7 +65,7 @@ try {
         .locator(".mapLayer")
         .getByRole("button", { name: "Применить" })
         .click();
-      await p.getByText(/Нет снимка для сочетания/).waitFor();
+      await p.getByText(/Нет данных за это время для выбранной версии/).waitFor();
       assert.equal(await p.locator(".react-flow__node").count(), 0);
       await open("data/FLD-31");
       await p.getByText("Проверить смену типа").click();
