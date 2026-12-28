@@ -192,11 +192,11 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
   return (
     <>
       {!embedded && <h1>AI-архитектор</h1>}
-      {context && <p className="context">Контекст · {context}</p>}
+      {context && <p className="context">Выбрано · {context}</p>}
       {unavailable && (
         <Feedback
           kind="error"
-          text="Инструменты недоступны"
+          text="Не удалось загрузить список действий"
           retry={() => {
             fail(false);
             retry(attempt + 1);
@@ -204,14 +204,14 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
         />
       )}
       {!unavailable && !config && (
-        <Feedback kind="loading" text="Загрузка инструментов…" />
+        <Feedback kind="loading" text="Загружаем список действий…" />
       )}
       {config && (
         <>
           <p>
             {config.configured
-              ? "Локальная модель настроена"
-              : "Вопросы к реестру работают без модели"}
+              ? "Можно задать вопрос по данным реестра."
+              : "Поиск по реестру работает без ИИ."}
           </p>
           <form
             ref={form}
@@ -297,17 +297,17 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             }}
           >
             <label>
-              Инструмент
+              Действие
               <select
                 disabled={busy}
-                aria-label="Инструмент"
+                aria-label="Действие"
                 name="tool"
                 defaultValue={
                   restored.tool ??
                   (config.tools.includes(tool) ? tool : undefined)
                 }
               >
-                <option value="">Определить по вопросу</option>
+                <option value="">Выбрать автоматически</option>
                 {config.tools.map((k) => (
                   <option key={k} value={k}>
                     {names[k]}
@@ -317,7 +317,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             </label>
             {config.configured && (
               <label>
-                Режим вопроса
+                Как искать ответ
                 <select
                   disabled={busy}
                   name="routing"
@@ -325,12 +325,12 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 >
                   <option value="hybrid">Автоматически</option>
                   <option value="local">Без модели</option>
-                  <option value="model">Выбор моделью</option>
+                  <option value="model">С помощью ИИ</option>
                 </select>
               </label>
             )}
             <label className="assistantQuery">
-              Система, шаг, поле или вопрос
+              Ваш вопрос
               <input
                 name="query"
                 disabled={busy}
@@ -373,7 +373,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               )}
               {config.tools.includes("trace_field") && (
                 <label>
-                  Ревизия пути
+                  Версия реестра
                   <input
                     name="revision"
                     disabled={busy}
@@ -434,7 +434,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             <Feedback kind="error" text={answer.error} />
             {question && config && (
               <section className="manualRecovery">
-                <h2>Проверить по реестру без модели</h2>
+                <h2>Найти в реестре</h2>
                 <p>{question}</p>
                 <div className="toolbar">
                   {config.tools
@@ -482,10 +482,10 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
             <h2>{names[answer.tool || ""]}</h2>
             <p className="context">
               {answer.routing === "fallback" &&
-                "Модель не дала проверяемого ответа. Использованы данные реестра. "}
-              {answer.routing === "model" && "Инструмент выбран моделью · "}
+                "Не удалось подтвердить ответ ИИ. Показываем данные реестра. "}
+              {answer.routing === "model" && "Действие выбрал ИИ · "}
               {answer.routing === "local" && "Без модели · "}
-              {answer.historical ? "Снимок контракта" : "Реестр"} · ревизия{" "}
+              {answer.historical ? "Версия контракта на дату ответа" : "Реестр"} · версия{" "}
               {answer.revision}
               {answer.environment && " · " + answer.environment}
               {answer.period && " · " + answer.period + " г."}
@@ -530,7 +530,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               }
               const primary = (
                 <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
-                  {fact} <br />
+                  {fact.replace(/^Непроверенный документ · рев\. /, "Непроверенный документ · версия ")} <br />
                   {url.startsWith("/contracts?")
                     ? "Показать путь"
                     : url.startsWith("/data/")
@@ -598,7 +598,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                   onClick={() =>
                     prepare(
                       "propose_change",
-                      "Проверить в ревизии " +
+                      "Открыть версию " +
                         answer.revision +
                         " · " +
                         String(

@@ -6,24 +6,24 @@ import "./quality.css";
 
 const definitions = {
   owners: [
-    "Нет команды владельца",
+    "Не назначена команда",
     "Активные системы без назначенной команды.",
   ],
   contracts: [
-    "Нет состава полей",
+    "Не описаны поля",
     "Опубликованные потоки без атрибутов в реестре.",
   ],
   origins: [
-    "Нет действующего мастера",
-    "Поля без ссылки на активную мастер-систему.",
+    "Не указан источник данных",
+    "У этих полей нет действующей системы-источника.",
   ],
   overdue: [
     "Просрочено подтверждение",
-    "Системы с действующим расписанием, для которых наступил срок сверки.",
+    "Пора проверить, актуальны ли данные этих систем.",
   ],
   decisions: [
     "Ожидают решения",
-    "Свидетельства в очереди проверки или согласования.",
+    "Проверьте данные и примите решение.",
   ],
 } as const;
 type Metric = keyof typeof definitions;
@@ -107,7 +107,7 @@ export default function Quality() {
       {!current && <Feedback kind="loading" text="Проверяем реестр…" />}
       {snapshot && (
         <>
-          <p>Ревизия {snapshot.revision}</p>
+          <p>Версия {snapshot.revision}</p>
           <div className="qualityLayout">
             <nav className="qualityMetrics" aria-label="Очереди качества">
               {snapshot.metrics.map((entry) => (
@@ -144,7 +144,7 @@ export default function Quality() {
                 )}
               </p>
               {snapshot.rows.length === 0 ? (
-                <Empty>В этой выборке нет записей</Empty>
+                <Empty>В этой категории замечаний нет</Empty>
               ) : (
                 <table className="qualityResults">
                   <thead>

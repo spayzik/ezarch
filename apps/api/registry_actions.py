@@ -64,7 +64,7 @@ def merge(c, plan):
     require(len(cards) == len(ids), "Проверьте коды действующих систем", 404)
     require(
         len({x["domain"] for x in cards.values()}) == 1,
-        "Разные домены. Сначала согласуйте периметр доступа",
+        "Системы в разных доменах. Согласуйте права доступа.",
         409,
     )
     master = cards[plan.primary].copy()
@@ -500,7 +500,7 @@ def register(api, User, DB):
         require(
             request.fingerprint == report["fingerprint"], "Повторите предпросмотр", 409
         )
-        require(body or report.get("withdrawn"), "Нет безопасных изменений", 409)
+        require(body or report.get("withdrawn"), "Нечего менять без потери данных", 409)
         action = {
             **plan.model_dump(exclude_none=True),
             "reason": request.reason.strip(),

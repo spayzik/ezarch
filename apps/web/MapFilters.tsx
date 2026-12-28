@@ -69,6 +69,7 @@ export default function MapFilters({
               "at",
               "period",
               "inspect",
+              "processFlows",
             ]) {
               const value = params.get(key);
               if (value) p.set(key, value);
@@ -94,6 +95,15 @@ export default function MapFilters({
             "interaction_id",
             "interaction_name",
           )}
+          <label>
+            <input
+              type="checkbox"
+              name="critical"
+              value="high"
+              defaultChecked={params.get("critical") === "high"}
+            />{" "}
+            Только связи критичных систем
+          </label>
           {options("environment", "Окружение", flows, "environment")}
           {options("domain", "Домен системы", systems, "domain")}
           {options("owner", "Команда", flows, "owner_group")}

@@ -1,0 +1,12 @@
+# Single-host pilot defaults. The separate database and application leave room
+# for a concurrent backup. Two 64 MiB Argon2 slots share the API allocation.
+services:
+  db:
+    mem_limit: 1536m
+    cpus: 2
+  api:
+    mem_limit: 1536m
+    cpus: 2
+  worker:
+    mem_limit: 1536m
+    cpus: 2

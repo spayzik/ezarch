@@ -268,7 +268,7 @@ export default function Catalog({
             {data.total}
           </span>
         )}
-        {sort && <span>Сортировка по всей выборке</span>}
+        {sort && <span>Сортировка на всех страницах</span>}
         <div className="spacer" />
         {kind === "systems" && (
           <>
@@ -291,7 +291,7 @@ export default function Catalog({
         </button>
       )}
       {data?.cursor_reset && (
-        <p role="status">Состав выборки изменился. Открыта первая страница.</p>
+        <p role="status">Список изменился. Открыта первая страница.</p>
       )}
       {error && (
         <Feedback text={error} kind="error" retry={() => location.reload()} />

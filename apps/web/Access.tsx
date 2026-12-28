@@ -45,7 +45,17 @@ export default function Access() {
   const { domains, hidden } = policy;
   return (
     <>
-      <h1>Права аудитора</h1>
+      {!session.demo && session.local && (
+        <>
+          <h1>Управление доступом</h1>
+          <PrincipalAccess />
+        </>
+      )}
+      {!session.demo && session.local ? (
+        <h2>Права аудитора</h2>
+      ) : (
+        <h1>Права аудитора</h1>
+      )}
       <p>
         Область доступа · версия {policy.version}. Без выбранных доменов доступ
         к реестру закрыт. Поток виден только при доступе к обеим сторонам.
@@ -112,7 +122,7 @@ export default function Access() {
       <button onClick={() => reload()}>Загрузить сохранённые</button>
       <p role="status">{message}</p>
       <Directory />
-      {!session.demo && <PrincipalAccess />}
+      {!session.demo && !session.local && <PrincipalAccess />}
       <h2>История доступа</h2>
       {policy.log.map((e) => (
         <div key={e.detail.version} className="row">

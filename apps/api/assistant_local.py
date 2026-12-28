@@ -2,6 +2,7 @@
 
 import re
 from difflib import get_close_matches
+from urllib.parse import quote, urlencode
 
 from .core import field_roles, require, visible
 from .initiatives import allowed_domains
@@ -103,25 +104,98 @@ def authorize_question(text):
     )
 
 
+def qualified_missing_field(c, user, terms, environment):
+    """Distinguish a missing name from a field that belongs to a different step."""
+    rows = c.execute(
+        f"""select hint.field from (values (%s::text,%s::text),(%s,%s)) hint(field,step)
+       join {visible(user, "flows")} f on hint.step in (f.id,f.data->>'local_code')
+       where (%s::text is null or f.data->>'environment'=%s)
+       and not exists(select 1 from {visible(user, "fields")} x
+         where x.id=hint.field or lower(x.data->>'path')=lower(hint.field))
+       and not exists(select 1 from {visible(user, "flows")} other
+         where hint.field in (other.id,other.data->>'local_code'))
+       limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
+    ).fetchall()
+    return rows[0]["field"] if len(rows) == 1 else None
+
+
+def step_code(text):
+    # Normalize lookalike Cyrillic letters only in an explicitly named local step.
+    m = re.search(r"\bшаг\w*\s+([авсекмнортху]\d{1,5})\b", text, re.IGNORECASE)
+    return (
+        m[1].upper().translate(str.maketrans("АВСЕКМНОРТХУ", "ABCEKMHOPTXY"))
+        if m
+        else None
+    )
+
+
+def finance_system(c, user, name):
+    # Resolve exact visible names only. A shortened or ambiguous name must not
+    # expand the request to the entire portfolio.
+    domains = allowed_domains(c, user)
+    rows = c.execute(
+        """select id from systems where (id=%s or lower(data->>'name')=lower(%s))
+        and (%s::text[] is null or data->>'domain'=any(%s)) order by id=%s desc limit 2""",
+        (name, name, domains, domains, name),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 or rows and rows[0]["id"] == name else name
+
+
 def field_in_flow(c, user, terms, environment):
-    """Disambiguate a field and step only when exactly one visible pair matches."""
+    """Match the field only against a visible step or one of its two systems."""
     rows = c.execute(
         f"""select p.id from {visible(user, "fields")} p join {visible(user, "flows")} f on f.id=p.flow
-      where (((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver))
-        or ((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver)))
-      and (%s::text is null or f.data->>'environment'=%s) limit 2""",
-        (
-            terms[0],
-            terms[0],
-            terms[1],
-            terms[1],
-            terms[1],
-            terms[0],
-            environment,
-            environment,
-        ),
+        join {visible(user, "systems")} sender on sender.id=f.sender
+        join {visible(user, "systems")} receiver on receiver.id=f.receiver
+        where exists(
+            select 1 from (values (%s::text,%s::text),(%s,%s)) as hint(field,context)
+            where hint.field in (p.id,p.data->>'path')
+              and hint.context in (f.id,f.data->>'local_code',f.sender,f.receiver,
+                                    sender.data->>'name',receiver.data->>'name'))
+        and (%s::text is null or f.data->>'environment'=%s) limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
     ).fetchall()
     return rows[0]["id"] if len(rows) == 1 else None
+
+
+def flow_and_system(c, user, terms, environment):
+    """A suggested endpoint is a hypothesis, never a filter on the actual route."""
+    rows = c.execute(
+        f"""select f.id from {visible(user, "flows")} f
+       where (%s::text is null or f.data->>'environment'=%s) and exists (
+        select 1 from (values (%s::text,%s::text),(%s,%s)) hint(step,system)
+        join {visible(user, "systems")} s on hint.system in (s.id,s.data->>'name')
+        where hint.step in (f.id,f.data->>'local_code')) limit 2""",
+        (environment, environment, terms[0], terms[1], terms[1], terms[0]),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+def system_by_name(c, user, text):
+    # Only an exact visible name in the object position can supply an ID.
+    name = re.search(
+        r"(?i:\b(?:систем[аыуеой]*|ИС))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
+        text.strip(),
+    )
+    if not name:
+        return None
+    rows = c.execute(
+        f"""select id from {visible(user, "systems")}
+      where lower(data->>'name')=lower(%s) limit 2""",
+        (name[1].rstrip(" ."),),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+def asks_field_type(text):
+    return bool(
+        re.search(
+            r"\bтип(?:а|у|е|ом|ы)?\b|\bформат(?:а|у|е|ом)?\b|\bdata type\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
 
 
 def flow_in_exchange(c, user, terms, environment):
@@ -136,7 +210,7 @@ def flow_in_exchange(c, user, terms, environment):
 
 def marker(text):
     match = re.search(
-        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|запросу|проект(?:а|е|у|ом)?)\s+([\w.-]+)',
+        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|термин\w*|запросу|проект(?:а|е|у|ом)?)\s+([\w.-]+)',
         text,
         re.IGNORECASE,
     )
@@ -158,7 +232,7 @@ def resolve(
         if not keyword:
             # A single title, possibly following a preposition or colon.
             title = re.search(
-                r"\bдокумент\w*\s*:?\s+(?:(?:про|о|об)\s+)?([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
+                r"(?i:\b(?:документ\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
                 text,
             )
             if title:
@@ -224,7 +298,12 @@ def resolve(
         or (not entity_kind and re.search(r"[a-z][A-Z]", arg))
     ):
         upstream, downstream = directions
-        if not downstream and has(r"трассиров|прослед|отслед|путь"):
+        # A mapping noun alone does not override the direction inferred from
+        # the user's action. A request to inspect the rule defaults to lineage.
+        if not downstream and (
+            asks_field_type(t)
+            or has(r"трассиров|прослед|отслед|путь|преобразован|маппинг|мэппинг")
+        ):
             return "trace_field", arg
         if upstream and downstream:
             return None
@@ -253,7 +332,7 @@ def resolve(
             else "trace_field"
         ), arg
     if "incident_timeline" in subjects:
-        if has(r"влияни|завис|затрон") and not has(r"доказ|причин"):
+        if has(r"влия|завис|затрон|пострада") and not has(r"доказ|причин"):
             return "service_impact", arg
         return ("incident_timeline", environment) if environment else None
     if (
@@ -273,10 +352,16 @@ def resolve(
         return "describe_flow", arg
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):
         return ("system_health", arg) if environment else None
+    if entity_kind == "system" and (
+        has(r"связан|связывает|взаимодейств|обменива")
+        or has(r"карт[уеы]")
+        and has(r"зависим|поток|связ")
+    ):
+        return "system_flows", arg
     if has(r"зависим|зависит|затрон|depends|dependenc"):
         return ("dependencies", arg) if environment else None
     if (
-        has(r"систем|карточк|владел|назначен|команд|каталог|owner|system")
+        has(r"систем|карточк|владел|назначен|команд|каталог|домен|owner|system|domain")
         or entity_kind == "system"
     ):
         if has(r"интеграц|обмен|поток|interfac|flows") and not has(
@@ -342,3 +427,86 @@ def operations(c, tool, q, env):
     if len(rows) > 10:
         gap = "Первые 10 экземпляров. " + gap
     return facts, gap
+
+
+def collection(text, subjects):
+    """Recognize unscoped questions that can be answered without an entity ID."""
+    t = normalize(text)
+    if subjects == {"license_review"}:
+        days = re.search(r"\b(\d{1,3})\s*(?:дней|дня|день|суток)\b", t)
+        if days and re.search(r"заканч|заверш|истека|истеч|продл|оканч|оконч", t):
+            return "license_review", "renewals", int(days[1])
+        if re.search(r"сэконом|экономи|сокра[тщ]", t) and not re.search(
+            r"\b(договор|лиценз|мест)", t
+        ):
+            return "license_review", "savings", None
+    if (
+        (not subjects or subjects == {"search_catalog"})
+        and re.search(r"систем|\bис\b|карточ", t)
+        and re.search(
+            r"(?:нет|без|отсутств\w*|не назнач\w*|не указан\w*)\s+(?:ответствен|владель|команд)",
+            t,
+        )
+    ):
+        return "search_catalog", "owners", None
+    if (
+        subjects == {"describe_flow"}
+        and re.search(r"измен|обнов|добав", t)
+        and re.search(r"за\s+(?:последн\w*\s+)?месяц\b", t)
+    ):
+        return "system_flows", "recent", None
+    return None
+
+
+def owner_gaps(c, user):
+    rows = c.execute(f"""select id,data->>'name' as name from {visible(user, "systems")} s
+                where s.data->>'lifecycle' is distinct from 'archived'
+                and nullif(btrim(s.data->>'owner_group'),'') is null
+                order by name,id limit 21""").fetchall()
+    facts = [
+        [
+            f"{x['name']} · не назначена команда владельца",
+            "/systems/" + quote(x["id"], safe=""),
+        ]
+        for x in rows[:20]
+    ]
+    gap = "Проверены команды владельцев действующих систем. Персональные назначения учитываются отдельно."
+    if not facts:
+        gap = "Среди доступных действующих систем карточек без команды владельца не найдено."
+    return facts, ("Первые 20 систем. " if len(rows) > 20 else "") + gap
+
+
+def recent_flows(c, user, environment):
+    # A contract snapshot alone is not evidence that the route changed.
+    require(user in ("analyst", "architect", "sender", "receiver"))
+    rows = c.execute(
+        f"""
+        with edits as (
+            select d->1->>'external_id' id, max(ch.published_at) changed
+            from changes ch cross join lateral jsonb_array_elements(ch.body) d
+            where ch.status='published' and ch.published_at between now()-interval '1 month' and now()
+              and d->>0='flows' group by 1
+        )
+        select f.id, f.data, e.changed from edits e join {visible(user, "flows")} f on f.id=e.id
+        where (%s::text is null or f.data->>'environment'=%s)
+        order by e.changed desc,f.id limit 21""",
+        (environment, environment),
+    ).fetchall()
+    facts = []
+    for row in rows[:20]:
+        flow = row["data"]
+        facts.append(
+            [
+                f"{flow['interaction_name']} · {flow['sender']} → {flow['receiver']} · {flow['environment']} · {row['changed'].isoformat()}",
+                "/integrations/"
+                + quote(flow["interaction_id"], safe="")
+                + "?"
+                + urlencode({"flow": row["id"]}),
+            ]
+        )
+    gap = "Публикации за месяц до даты ответа, включая новые потоки. Изменения только состава полей не включены."
+    if not facts:
+        gap = (
+            "За последний месяц не найдено опубликованных изменений доступных потоков."
+        )
+    return facts, ("Первые 20 потоков. " if len(rows) > 20 else "") + gap

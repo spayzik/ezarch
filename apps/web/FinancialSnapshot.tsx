@@ -95,7 +95,7 @@ export function FinancialSnapshot({ id }: { id: string }) {
       ) : (
         <section className="answer" style={{ overflowWrap: "anywhere" }}>
           <p className="context">
-            Ревизия реестра {snapshot.revision} · версия расходов{" "}
+            Версия реестра {snapshot.revision} · версия расходов{" "}
             {snapshot.finance_version} ·{" "}
             {new Date(snapshot.recorded).toLocaleString("ru")}
           </p>

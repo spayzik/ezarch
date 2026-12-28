@@ -12,3 +12,4 @@ defusedxml
 authlib
 itsdangerous
 ldap3==2.9.1
+argon2-cffi

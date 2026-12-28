@@ -92,6 +92,17 @@ export function Tabs({
   const { state } = useLocation();
   const current =
     tabs.find((x) => x.key === (params.get(name) || initial)) || tabs[0];
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = bar.current;
+    const active = node?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!node || !active) return;
+    const rect = active.getBoundingClientRect();
+    const bounds = node.getBoundingClientRect();
+    if (rect.left < bounds.left || rect.right > bounds.right)
+      node.scrollLeft +=
+        rect.left - bounds.left - (bounds.width - rect.width) / 2;
+  }, [current?.key]);
   if (!current) return null;
   function choose(key: string) {
     const next = new URLSearchParams(params);
@@ -100,7 +111,7 @@ export function Tabs({
   }
   return (
     <div className="tabSet">
-      <div role="tablist" aria-label={label}>
+      <div ref={bar} role="tablist" aria-label={label}>
         {tabs.map((tab, i) => (
           <button
             type="button"

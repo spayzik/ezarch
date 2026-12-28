@@ -46,6 +46,7 @@ function EvidencePeriod({ item, env }: { item: Episode; env: string }) {
   );
 }
 type Health = {
+  measured?: boolean;
   historical?: boolean;
   captured?: boolean;
   incident_episode?: Episode | null;
@@ -57,6 +58,7 @@ type Health = {
     ttl: number;
     status: string;
     availability: string;
+    state?: string;
     system: string;
     metric_label: string;
     grafana?: string;
@@ -84,8 +86,58 @@ type Health = {
     recorded?: string;
   }[];
 };
+function CaptureMeasurement({
+  entry,
+  env,
+  flow,
+  onSaved,
+}: {
+  entry: Health["instances"][number];
+  env: string;
+  flow: string | null;
+  onSaved: (id: number) => void;
+}) {
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  const up = entry.availability === "Доступен" ? 1 : 0;
+  return (
+    <>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          wait(true);
+          warn("");
+          try {
+            const result = await api("health/check", {
+              environment: env,
+              instance: entry.id,
+              expected: up,
+              flow,
+            });
+            onSaved(result.id);
+          } catch (e) {
+            warn((e as Error).message);
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {busy
+          ? "Проверяем…"
+          : up
+            ? "Записать доступность"
+            : "Записать сбой сбора"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
+
 export default function Monitoring() {
-  const [params, update] = useSearchParams();
+  const [params, change] = useSearchParams();
+  const system = params.get("system");
+  const update = (patch: Record<string, string>) =>
+    change(system ? { ...patch, system } : patch);
   const env = params.get("env") || "PROD";
   const [error, warn] = useState("");
   const [now, setNow] = useState(Date.now);
@@ -98,7 +150,7 @@ export default function Monitoring() {
 
   const reload = () => refresh((n) => n + 1);
   const eventId = params.get("event");
-  const key = JSON.stringify([env, eventId]);
+  const key = JSON.stringify([env, eventId, system]);
   const data = snapshot?.env === key ? snapshot.data : undefined;
   const { state } = useLocation();
   const incident = data?.events.find((e) => e.id === Number(eventId));
@@ -118,7 +170,8 @@ export default function Monitoring() {
     api(
       "health/instances?environment=" +
         encodeURIComponent(env) +
-        (eventId ? "&event_id=" + encodeURIComponent(eventId) : ""),
+        (eventId ? "&event_id=" + encodeURIComponent(eventId) : "") +
+        (system ? "&system=" + encodeURIComponent(system) : ""),
     )
       .then((d) => {
         if (active) set({ env: key, data: d });
@@ -129,12 +182,20 @@ export default function Monitoring() {
     return () => {
       active = false;
     };
-  }, [env, eventId, key, tick]);
+  }, [env, eventId, key, tick, system]);
   return (
     <>
       <h1>Мониторинг</h1>
+      {system && (
+        <div className="toolbar">
+          <Link to={"/systems/" + encodeURIComponent(system)}>
+            Система · {system}
+          </Link>
+          <button onClick={() => change({ env })}>Все системы</button>
+        </div>
+      )}
       {typeof state?.back === "string" && state.back.startsWith("/map?") && (
-        <Link to={state.back}>Вернуться к выбору карты</Link>
+        <Link to={state.back}>Вернуться на карту</Link>
       )}
       <div className="toolbar">
         <span>Окружение</span>
@@ -158,7 +219,7 @@ export default function Monitoring() {
       {data?.historical && incident && (
         <p role="status">
           {data.captured
-            ? "Снимок события · ревизия " +
+            ? "На момент события · версия " +
               incident.revision +
               " · " +
               incident.source
@@ -279,11 +340,36 @@ export default function Monitoring() {
               </span>{" "}
               · порог свежести {i.ttl} с
             </p>
+            {i.state === "Обслуживание" && <p>Плановое обслуживание системы</p>}
             {i.source && (
               <p>
                 {i.status} · {i.source}
               </p>
             )}
+            {!data.historical &&
+              data.measured &&
+              role === "ops" &&
+              ["Доступен", "Отказ"].includes(i.availability) &&
+              i.values?.some(
+                (v) =>
+                  v.name === "up" &&
+                  now - Date.parse(v.observed) <= i.ttl * 1000 &&
+                  v.status !== "Устарело",
+              ) && (
+                <>
+                  <p>
+                    Prometheus проверяет доступность метрик. Успешная проверка
+                    завершает открытый интервал отказа.
+                  </p>
+                  <CaptureMeasurement
+                    key={env + i.id + tick}
+                    entry={i}
+                    env={env}
+                    flow={instance === i.id ? params.get("flow") : null}
+                    onSaved={(id) => update({ env, event: String(id) })}
+                  />
+                </>
+              )}
             {i.event && !eventId && (
               <button onClick={() => update({ env, event: String(i.event) })}>
                 Снимок события
@@ -365,7 +451,7 @@ export default function Monitoring() {
           {e.instance} · {e.fact} · {e.team}
           {e.source && (
             <small>
-              {e.source} · рев. {e.revision}
+              {e.source} · версия {e.revision}
             </small>
           )}
           {e.classification !== "Факт" && e.source && (
@@ -384,7 +470,7 @@ export default function Monitoring() {
         <>
           <h2>
             {data.historical
-              ? "Потоки из свидетельства"
+              ? "Потоки из подтверждения"
               : "Проверенный маршрут"}
           </h2>
           {data.paths.map(({ instance, evidence, data: f }) => (
@@ -401,9 +487,7 @@ export default function Monitoring() {
               {f.receiver} · {f.owner_group}
             </Link>
           ))}
-          <p>
-            Дальнейшее влияние на связанные процессы требует отдельной проверки.
-          </p>
+          <p>Проверьте, затронул ли сбой другие процессы.</p>
         </>
       )}
     </>

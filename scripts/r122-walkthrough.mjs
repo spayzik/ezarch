@@ -34,7 +34,7 @@ const mark = async (name) => {
 try {
   await page.goto("/quality?metric=contracts");
   await page
-    .getByRole("heading", { name: "Нет состава полей", exact: true })
+    .getByRole("heading", { name: "Не описаны поля", exact: true })
     .waitFor();
   await cdp.send("Page.startScreencast", {
     format: "jpeg",

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { FieldGroup } from "./RegistryFields";
 import { Link } from "react-router-dom";
 import { api } from "./main";
 import { Sheet } from "./Workspace";
@@ -8,11 +9,21 @@ import "./system-profile.css";
 const overview = {
   full_name: "Полное название",
   description: "Описание",
+  capabilities: "Функции системы",
+  architect: "Ответственный архитектор",
+  contractor: "Подрядчик",
   department: "Подразделение",
   business_processes: "Бизнес-процессы",
 };
 const operation = {
+  product_version: "Версия продукта",
   technologies: "Технологии",
+  technology_status: "Состояние технологий",
+  support_until: "Поддержка до",
+  decision_basis: "Основание оценки",
+  infrastructure: "Серверы и инфраструктура",
+  dev_environment: "Среда разработки",
+  preprod_environment: "Предпромышленная среда",
   prod_environment: "Производственная среда",
   test_environment: "Тестовая среда",
   hosting: "Размещение",
@@ -28,6 +39,11 @@ const responsibilities = {
   deputy_id: "Резервный ответственный",
 };
 const values: Record<string, Record<string, string>> = {
+  technology_status: {
+    current: "Актуальные",
+    legacy: "Требуют обновления",
+    obsolete: "Устарели",
+  },
   hosting: {
     on_premises: "Собственная инфраструктура",
     private_cloud: "Частное облако",
@@ -61,6 +77,14 @@ const missingLabels: Record<string, string> = {
 };
 const lengths: Record<string, number> = {
   full_name: 200,
+  architect: 150,
+  contractor: 150,
+  product_version: 100,
+  decision_basis: 500,
+  dev_environment: 150,
+  preprod_environment: 150,
+  capabilities: 1000,
+  infrastructure: 1000,
   department: 150,
   prod_environment: 150,
   test_environment: 150,
@@ -121,7 +145,20 @@ function Fields({
   data: Row;
 }) {
   return Object.entries(fields).map(([field, label]) => (
-    <label key={field}>
+    <label
+      key={field}
+      className={
+        [
+          "description",
+          "capabilities",
+          "infrastructure",
+          "decision_basis",
+          "business_processes",
+        ].includes(field)
+          ? "fullField"
+          : undefined
+      }
+    >
       {label}
       {values[field] ? (
         <select name={field} defaultValue={data[field] ?? ""}>
@@ -132,11 +169,16 @@ function Fields({
             </option>
           ))}
         </select>
-      ) : field === "description" ? (
+      ) : [
+          "description",
+          "capabilities",
+          "infrastructure",
+          "decision_basis",
+        ].includes(field) ? (
         <textarea
           name={field}
           rows={4}
-          maxLength={2000}
+          maxLength={lengths[field] ?? 2000}
           defaultValue={data[field] ?? ""}
         />
       ) : field.endsWith("_minutes") ? (
@@ -150,6 +192,7 @@ function Fields({
       ) : (
         <input
           name={field}
+          type={field === "support_until" ? "date" : "text"}
           maxLength={lengths[field]}
           defaultValue={data[field] ?? ""}
         />
@@ -166,7 +209,9 @@ async function submitProfile(
   const normalized = Object.fromEntries(
     Array.from(new FormData(e.currentTarget), ([key, value]) => [
       key,
-      key in responsibilities && value === "" ? null : value,
+      (key in responsibilities || key === "support_until") && value === ""
+        ? null
+        : value,
     ]),
   );
   const result = await api(path + "/profile", normalized, "", '"' + base + '"');
@@ -184,13 +229,57 @@ function EditProfile({
   ctx: Context;
 }) {
   return (
-    <Sheet title={title}>
+    <Sheet wide title={title}>
       <WorkspaceForm
         draft={JSON.stringify(["system-profile", title, ctx.code, ctx.base])}
         closeOnSuccess
         onSubmit={(e) => submitProfile(e, ctx.path, ctx.base)}
       >
-        <Fields fields={fields} data={ctx.data} />
+        {fields === operation ? (
+          <>
+            {[
+              [
+                "Продукт и поддержка",
+                [
+                  "product_version",
+                  "technologies",
+                  "technology_status",
+                  "support_until",
+                  "decision_basis",
+                ],
+              ],
+              [
+                "Среды и инфраструктура",
+                [
+                  "dev_environment",
+                  "test_environment",
+                  "preprod_environment",
+                  "prod_environment",
+                  "infrastructure",
+                  "hosting",
+                  "operation_status",
+                ],
+              ],
+              [
+                "Восстановление и доступ",
+                ["rto_minutes", "rpo_minutes", "data_classification"],
+              ],
+            ].map(([label, keys]) => (
+              <FieldGroup key={String(label)} title={String(label)}>
+                <Fields
+                  fields={Object.fromEntries(
+                    (keys as string[]).map((k) => [k, fields[k]]),
+                  )}
+                  data={ctx.data}
+                />
+              </FieldGroup>
+            ))}
+          </>
+        ) : (
+          <FieldGroup title="Описание и ответственность">
+            <Fields fields={fields} data={ctx.data} />
+          </FieldGroup>
+        )}
         <button className="primary">Создать проект</button>
       </WorkspaceForm>
     </Sheet>
@@ -428,7 +517,7 @@ export default function SystemProfile({
                 <dt>Источник импорта</dt>
                 <dd>
                   <Link to={"/changes/" + source.change_id}>
-                    {source.namespace} · ревизия {source.rev}
+                    {source.namespace} · версия {source.rev}
                   </Link>
                 </dd>
               </div>

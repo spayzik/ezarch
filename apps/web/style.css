@@ -1548,7 +1548,6 @@ main > header:not(.topbar) {
   main > header.topbar {
     padding: 0 12px;
   }
-  .demoLabel,
   .crumbOrg,
   .topbar > svg {
     display: none;
@@ -2016,11 +2015,13 @@ aside:not(:has(.profile)) footer button {
     display: none;
   }
   .tabSet [role="tablist"] {
-    flex-wrap: wrap;
-    gap: 0 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    gap: 0 16px;
   }
   .tabSet [role="tab"] {
-    padding: 6px 1px;
+    padding: 10px 1px;
   }
   .queueFilters {
     margin: 8px 0;
@@ -2156,4 +2157,8 @@ dialog form :where(legend) {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+@media(max-width:800px){
+ .topbar .demoLabel { display:inline-flex;flex-shrink:0;min-height:28px;align-items:center;color:#164b91;background:#e8f1ff; }
+ .topbar > a:not(.demoLabel) { min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis }
 }

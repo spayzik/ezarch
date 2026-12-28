@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
@@ -43,6 +44,16 @@ class Profile(BaseModel):
     description: str = Field(default="", max_length=2000)
     department: str = Field(default="", max_length=150)
     business_processes: str = Field(default="", max_length=500)
+    capabilities: str = Field(default="", max_length=1000)
+    architect: str = Field(default="", max_length=150)
+    contractor: str = Field(default="", max_length=150)
+    product_version: str = Field(default="", max_length=100)
+    dev_environment: str = Field(default="", max_length=150)
+    preprod_environment: str = Field(default="", max_length=150)
+    infrastructure: str = Field(default="", max_length=1000)
+    support_until: date | None = None
+    technology_status: Literal["", "current", "legacy", "obsolete"] = ""
+    decision_basis: str = Field(default="", max_length=500)
     technologies: str = Field(default="", max_length=500)
     prod_environment: str = Field(default="", max_length=150)
     test_environment: str = Field(default="", max_length=150)

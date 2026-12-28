@@ -68,7 +68,7 @@ async function signal(up, at, env = "PROD") {
     .fill("R12-UI-" + up);
   await sheet().locator("[name=up]").selectOption(String(up));
   if (env === "PROD") await sheet().locator("[name=flows]").fill("F-A4");
-  await click("Сохранить свидетельство");
+  await click("Сохранить подтверждение");
   await page.waitForURL(/event=\d+$/);
 }
 try {

@@ -29,10 +29,10 @@ export function DocumentPage({ id }: { id: string }) {
       <h1>{doc.title}</h1>
       <p>
         {doc.source} · Добавлено {new Date(doc.created).toLocaleString("ru")} ·
-        Ревизия реестра {doc.revision}
+        Версия реестра {doc.revision}
       </p>
       <section>
-        <p>Текст источника · сведения требуют проверки</p>
+        <p>Проверьте текст по оригиналу</p>
         <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
           {doc.body}
         </div>

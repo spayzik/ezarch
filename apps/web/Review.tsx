@@ -1,3 +1,4 @@
+import RelationEvidence from "./RelationEvidence";
 import WorkspaceForm from "./WorkspaceForm";
 import { AliasJournal } from "./AliasJournal";
 import { Feeds, Samples } from "./Feeds";
@@ -178,6 +179,7 @@ export default function Review() {
         }}
       >
         {" "}
+        <RelationEvidence />
         <Schedules />
         <AliasJournal />
         <Feeds />
@@ -186,7 +188,7 @@ export default function Review() {
             <div key={x.name}>
               <b>{x.name}</b>
               <p>
-                Наблюдение · {new Date(x.observed).toLocaleString("ru")} ·
+                Данные на {new Date(x.observed).toLocaleString("ru")} ·
                 Загрузка · {new Date(x.synced).toLocaleString("ru")}
               </p>
               <small>Контрольная сумма · {x.checkpoint.slice(0, 12)}</small>
@@ -416,7 +418,7 @@ export default function Review() {
               <span>
                 Источник · {r.source}　{r.environment}
               </span>
-              <Sheet title="Свидетельство" trigger="Исходные данные">
+              <Sheet title="Основание для сверки" trigger="Исходные данные">
                 <pre>{JSON.stringify(e, null, 2)}</pre>
               </Sheet>
             </div>

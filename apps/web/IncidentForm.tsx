@@ -82,7 +82,7 @@ export function IncidentForm({
           Связанные ID потоков через запятую
           <input name="flows" />
         </label>
-        <button className="primary">Сохранить свидетельство</button>
+        <button className="primary">Сохранить подтверждение</button>
       </WorkspaceForm>
     </Sheet>
   );

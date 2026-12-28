@@ -1,0 +1,214 @@
+body.signing {
+  margin: 0;
+  color: #162338;
+  background: #f4f6fa;
+  font:
+    14px/1.55 "Inter Variable",
+    system-ui,
+    sans-serif;
+}
+.signing #root {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 20px;
+}
+.signin {
+  width: min(100%, 414px);
+  box-sizing: border-box;
+  background: white;
+  border: 1px solid #dfe5ed;
+  border-radius: 20px;
+  padding: clamp(24px, 6vw, 40px);
+  box-shadow:
+    0 12px 40px #1934520a,
+    0 2px 6px #19345206;
+}
+.signin .brand {
+  display: flex;
+  align-items: center;
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.7px;
+  gap: 10px;
+}
+.signin h1 {
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+  margin: 34px 0 8px;
+}
+.signin p {
+  margin: 0 0 26px;
+  color: #51627a;
+}
+.signin label {
+  display: block;
+  font-weight: 550;
+  margin-bottom: 20px;
+}
+.signin :is(a, button, select) {
+  display: block;
+  font: inherit;
+  width: 100%;
+  border-radius: 10px;
+  box-sizing: border-box;
+  padding: 11px 14px;
+  cursor: pointer;
+}
+.signin select {
+  margin-top: 7px;
+  background: white;
+  border: 1px solid #cdd7e6;
+  color: #17283f;
+}
+.signin :is(a, button) {
+  border: 0;
+  text-align: center;
+  background: #155bc6;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+.signin :is(a, button):hover {
+  background: #104da8;
+}
+.signin :focus-visible {
+  outline: 3px solid #427ddc;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .signin :is(a, button) {
+    transition: none;
+  }
+}
+.signin fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.signin input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 7px;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #becbdb;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 400;
+  color: #162338;
+}
+.signin small,
+.accountSecret small {
+  display: block;
+  margin-top: 6px;
+  color: #52627a;
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.signin .accountSecret {
+  margin-bottom: 24px;
+}
+.signin .accountSecret label {
+  margin-bottom: 0;
+}
+.accountSecret > div {
+  position: relative;
+  min-width: 0;
+}
+.accountSecret input {
+  width: 100%;
+  padding-right: 46px;
+  box-sizing: border-box;
+}
+.accountSecret > div > button,
+.signin button.accessHelp {
+  min-height: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #48607c;
+  cursor: pointer;
+}
+.accountSecret > div > button {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border-radius: 7px;
+}
+.accountSecret > div > button svg {
+  width: 18px;
+  height: 18px;
+}
+.accountSecret > div > button:hover,
+.signin button.accessHelp:hover {
+  background: #f1f5fa;
+  color: #104da8;
+}
+.signin .signinSubmit:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+.signin p[role="alert"] {
+  color: #9e2834;
+  margin: -8px 0 16px;
+}
+.signin button.accessHelp {
+  margin: 12px auto -9px;
+  color: #155bc6;
+  font-size: 13px;
+  font-weight: 550;
+  width: auto;
+}
+.signin #recovery-steps {
+  font-size: 13px;
+  margin: 18px 0 0;
+}
+.signin {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+@media (max-width: 500px) {
+  .signing #root {
+    padding: 14px;
+  }
+  .signin {
+    padding: 24px 20px;
+  }
+  .signin input,
+  .signin select {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 760px) {
+  .signin {
+    padding-block: 26px;
+  }
+  .signin h1 {
+    margin-top: 22px;
+  }
+  .signin p {
+    margin-bottom: 20px;
+  }
+  .signin :is(label, .accountSecret) {
+    margin-bottom: 14px;
+  }
+  .signin .accountSecret label {
+    margin-bottom: 0;
+  }
+}

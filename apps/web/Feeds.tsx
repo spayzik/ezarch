@@ -209,7 +209,7 @@ function FeedHistory({ onApplied }: FeedProps) {
               {f.success ? new Date(f.success).toLocaleString("ru") : "—"}
             </p>
             <p>
-              Наблюдение ·{" "}
+              Данные на{" "}
               {f.observed
                 ? new Date(f.observed).toLocaleString("ru")
                 : "нет данных"}
@@ -374,8 +374,8 @@ export function Samples({
   }, [source, environment, external_id]);
   return (
     <section>
-      <h3>Последние наблюдения · {environment}</h3>
-      {error && <p role="alert">Не удалось загрузить наблюдения</p>}
+      <h3>Последние данные · {environment}</h3>
+      {error && <p role="alert">Не удалось загрузить данные</p>}
       {!error && !rows && <p role="status">Загрузка наблюдений…</p>}
       {rows?.length === 0 && <p>Нет наблюдений</p>}
       {rows?.map((x) => (

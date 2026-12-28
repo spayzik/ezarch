@@ -7,6 +7,7 @@ from typing import Literal
 from . import initiatives
 from .core import Jsonb, require
 from .expenses import breakdown
+from .finance_dimensions import prior_adjustments, structure
 from .licenses import contracts, estimate
 
 
@@ -72,6 +73,11 @@ def report(
                     )
                 },
                 "owner": entry["owner"],
+                "paid_units": t["paid_seats"],
+                "used_units": (entry["estimate"] or {}).get("used"),
+                "inactive_units": (entry["estimate"] or {}).get("inactive"),
+                "metric": t.get("metric"),
+                "as_of": t.get("as_of"),
                 "potential": entry["remaining_potential"],
                 "confirmed": entry["exact"]["confirmed"],
                 "document": entry["document"],
@@ -156,6 +162,8 @@ def report(
     return {
         **data,
         "comparison": comparison,
+        "structure": structure(c,data),
+        "prior_adjustments": prior_adjustments(c,period) if kind=="actual" and not domain and not data["restricted"] else [],
         "vendors": [
             {
                 "vendor": k,
@@ -249,6 +257,14 @@ def register(api, User, DB):
             "status",
             "evidence",
             "reason",
+            "department",
+            "account",
+            "category",
+            "frequency",
+            "attribution",
+            "posted_on",
+            "correction_of",
+            "adjustment",
         ]
         if format == "xlsx":
             from openpyxl import Workbook
@@ -261,8 +277,8 @@ def register(api, User, DB):
             writer = csv.DictWriter(out, fieldnames=headers)
             writer.writeheader()
 
-        def add(category, **row):
-            cells = {"type": category, "period": period, **row}
+        def add(record_type, **row):
+            cells = {"type": record_type, "period": period, **row}
             if format == "xlsx":
                 values = []
                 for key in headers:
@@ -295,6 +311,7 @@ def register(api, User, DB):
                         "detail" if included else "cost",
                         kind=kind,
                         system=row["id"],
+                        department=row.get("department"),
                         owner=row["owner"],
                         included=included,
                         **{
@@ -313,6 +330,10 @@ def register(api, User, DB):
                     source=item["reference"],
                     vendor=item["vendor"],
                     amount=Decimal(item["exact_remaining"]),
+                    account=item["account"],
+                    category=item["category"],
+                    frequency=item["frequency"],
+                    attribution=item["attribution"],
                 )
         for row in view["renewals"]:
             add(

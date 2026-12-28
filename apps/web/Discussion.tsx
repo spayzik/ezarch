@@ -71,7 +71,7 @@ function ThreadForm({
   if (!permitted) return null;
   return (
     <section className="versions discussion">
-      <h3>Обсуждение{revision ? " ревизии № " + revision : ""}</h3>
+      <h3>Обсуждение{revision ? " версии № " + revision : ""}</h3>
       {loadError ? (
         <Feedback
           kind="error"

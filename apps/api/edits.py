@@ -117,7 +117,7 @@ def register(api, User, DB):
         if data.base != row["base"]:
             require(
                 row["baseline"] is not None and not row["removed_fields"],
-                "Создайте новый проект на текущей ревизии",
+                "Создайте проект на основе последней версии",
                 409,
             )
         body = deepcopy(row["body"])

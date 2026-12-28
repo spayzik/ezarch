@@ -30,6 +30,9 @@ class Process(BaseModel):
     flows: Codes = []
     services: Links = []
     dependencies: Links = []
+    stages: str = Field("", max_length=2000)
+    participants: str = Field("", max_length=1000)
+    risks: str = Field("", max_length=1500)
     inputs: str = Field("", max_length=1000)
     outputs: str = Field("", max_length=1000)
     documentation: Text
@@ -226,6 +229,9 @@ def seed(c):
             systems=systems,
             flows=flows,
             services=services,
+            stages="Запрос клиента → проверка цены → расчёт → согласование",
+            participants="Менеджер продаж, специалист по ценообразованию",
+            risks="Если цены устарели, менеджер проверяет их до отправки предложения.",
             inputs="Сделка и закупочная цена",
             outputs="Коммерческое предложение",
             documentation="DEMO-SLA-01",

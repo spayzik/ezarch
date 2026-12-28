@@ -19,10 +19,12 @@ type View = {
   viewport: Viewport;
 };
 export default function MapViews({
+  revision,
   flow,
   cameraKey,
   move,
 }: {
+  revision: number;
   flow: string;
   cameraKey: string;
   move: (x: View["layout"]) => void;
@@ -101,6 +103,32 @@ export default function MapViews({
             </small>
             <button className="primary">Сохранить вид</button>
           </WorkspaceForm>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const response = await api("views/diagram", {
+                  revision,
+                  layout: Object.fromEntries(
+                    rf.getNodes().map((n) => [n.id, n.position]),
+                  ),
+                  flows: rf.getEdges().map((e) => e.id),
+                });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(
+                  new Blob([response.svg], { type: "image/svg+xml" }),
+                );
+                link.download = "EzArch-map-v" + revision + ".svg";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                notify("Схема выгружена");
+              } catch (e) {
+                notify((e as Error).message);
+              }
+            }}
+          >
+            Скачать схему SVG
+          </button>
           {message && <p role="status">{message}</p>}
           {views.map((v) => (
             <div key={v.id} className="row">

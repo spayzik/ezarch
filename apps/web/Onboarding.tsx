@@ -321,7 +321,7 @@ export default function Onboarding() {
               )
             ) : r.proposal ? (
               <Link to={"/review?proposal=" + r.proposal}>
-                К свидетельству <ArrowRight />
+                Посмотреть основание <ArrowRight />
               </Link>
             ) : null}
           </div>

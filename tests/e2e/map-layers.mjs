@@ -33,7 +33,7 @@ try {
     if (role === "analyst") {
       await p.getByLabel("Поле", { exact: true }).selectOption("FLD-41");
       await p.getByText("Путь и влияние поля").click();
-      await p.getByText("Вернуться к выбору карты").click();
+      await p.getByText("Вернуться на карту").click();
       await p.getByText("Путь и влияние поля").waitFor();
       assert.equal(new URL(p.url()).searchParams.get("field"), "FLD-41");
       await layer.selectOption("signals");
@@ -65,7 +65,7 @@ try {
         .locator(".mapLayer")
         .getByRole("button", { name: "Применить" })
         .click();
-      await p.getByText(/Нет снимка для сочетания/).waitFor();
+      await p.getByText(/Нет данных за это время для выбранной версии/).waitFor();
       assert.equal(await p.locator(".react-flow__node").count(), 0);
       await open("data/FLD-31");
       await p.getByText("Проверить смену типа").click();

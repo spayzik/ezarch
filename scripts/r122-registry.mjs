@@ -60,7 +60,7 @@ try {
   const proposal = async (reason) => {
     await page.getByLabel("Основание решения").fill(reason);
     await page
-      .getByRole("button", { name: "Создать проект для согласования" })
+      .getByRole("button", { name: "Подготовить изменения к согласованию" })
       .click();
     await page.waitForURL(/changes\/\d+$/);
     await page.getByText("Основание · " + reason).waitFor();

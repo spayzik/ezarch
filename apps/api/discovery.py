@@ -4,7 +4,7 @@ from hashlib import sha256
 from typing import Literal
 
 import yaml
-from fastapi import Body, HTTPException
+from fastapi import Body, HTTPException, Query
 
 from .core import Jsonb, draft, event, require, who
 
@@ -127,7 +127,7 @@ def normalize(c, kind, d, source):
         yield {
             "kind": "Предложение AI-архитектора",
             "title": d["proposal"],
-            "fact": f"Ревизия {d['revision']} · требуется проверка",
+            "fact": f"Версия {d['revision']} · требуется проверка",
         }
     elif kind == "survey":
         require(
@@ -476,6 +476,93 @@ def review_rows(c):
     return rows
 
 
+def relation_page(c, environment, state, offset, limit):
+    """Report directed pairs. A call never proves a field or a specific flow.
+
+    Do not use the stored ID on a proposal as authority. Resolve raw service
+    names again against active systems and source-scoped aliases on every read.
+    """
+    rows = c.execute(
+        """
+        with active as (
+            select id, data->>'owner_group' owner from systems
+            where data->>'lifecycle' is distinct from 'archived'
+        ), registered as (
+            select sender, receiver, count(*) as flows, min(id) as flow
+            from flows where data->>'environment'=%(env)s
+            group by sender,receiver
+        ), ranked as (
+            select *, dense_rank() over(
+                partition by source,external_id order by observed desc
+            ) as position
+            from call_samples where environment=%(env)s
+        ), latest as (
+            select source,external_id,observed,min(sender) sender,min(receiver) receiver,
+                   count(distinct (sender,receiver))<>1 ambiguous
+            from ranked where position=1 group by source,external_id,observed
+        ), raw as (
+            select p.id,p.source,p.observed,
+                case when p.evidence ? 'participants' then 'call'
+                     when p.evidence ? 'route' then 'route'
+                     else 'spec' end as kind,
+                coalesce(s.sender,p.evidence#>>'{route,sender}',p.evidence#>>'{parties,x-sender}') sender,
+                coalesce(s.receiver,p.evidence#>>'{route,receiver}',p.evidence#>>'{route,receiver_alias}',
+                         p.evidence#>>'{parties,x-receiver}') receiver,
+                s.ambiguous
+            from proposals p
+            left join latest s on p.evidence ? 'participants'
+                and (s.source,s.external_id,s.observed)=(p.source,p.evidence->>'title',p.observed)
+            where p.environment=%(env)s and p.status<>'reject'
+            and (s.external_id is not null or p.evidence ? 'route' or p.evidence ? 'parties')
+        ), resolved as (
+            select r.id,r.source,r.observed,r.kind,r.ambiguous,
+                coalesce(l.id,a.system_id,r.sender,'') sender,
+                coalesce(t.id,b.system_id,r.receiver,'') receiver
+            from raw r
+            left join active l on r.sender=l.id
+            left join active t on r.receiver=t.id
+            left join aliases a on a.source=r.source and a.environment=%(env)s and a.alias=r.sender
+            left join aliases b on b.source=r.source and b.environment=%(env)s and b.alias=r.receiver
+        ), evidence as (
+            select r.*,
+                case when ambiguous or l.id is null or t.id is null or r.sender=r.receiver
+                     then 'unresolved'
+                     when kind='spec' then 'declared'
+                     when observed is null or observed not between now()-interval '24 hours' and now()
+                     then 'stale'
+                     when kind='call' then 'observed'
+                     else 'configured' end as state
+            from resolved r
+            left join active l on r.sender=l.id
+            left join active t on r.receiver=t.id
+        ), chosen as (
+            select distinct on (sender,receiver) *
+            from evidence where state<>'unresolved'
+            order by sender,receiver,
+                case state when 'observed' then 1 when 'configured' then 2 when 'declared' then 3 else 4 end,
+                observed desc,id desc
+        ), pairs as (
+            select coalesce(g.sender,e.sender) sender,coalesce(g.receiver,e.receiver) receiver,
+                   coalesce(g.flows,0) flows,g.flow,coalesce(e.state,'missing') state,
+                   e.source,e.observed,e.id proposal
+            from registered g full join chosen e using(sender,receiver)
+            union all
+            select sender,receiver,0,null,state,source,observed,id
+            from evidence where state='unresolved'
+        )
+        select p.*, l.owner, f.data->>'interaction_id' interaction,
+               case when p.observed<=now() then floor(extract(epoch from now()-p.observed)/3600) end age_hours
+        from pairs p
+        left join active l on p.sender=l.id
+        left join flows f on p.flow=f.id
+        where (%(state)s='all' or p.state=%(state)s)
+        order by p.sender,p.receiver,p.proposal nulls last limit %(size)s offset %(offset)s
+        """,
+        {"env": environment, "state": state, "size": limit + 1, "offset": offset},
+    ).fetchall()
+    return {"environment": environment, "rows": rows[:limit], "more": len(rows) > limit}
+
+
 def register(api, User, DB):
     @api.post("/review/{id}/match")
     def match(id: int, flow: str, user=User, c=DB):
@@ -521,6 +608,29 @@ def register(api, User, DB):
         )
         event(c, user, "match_route", {"id": id, "flow": flow})
         return {"created": count}
+
+    @api.get("/review/relations")
+    def relations(
+        environment: Literal["PROD", "TEST", "DEV"],
+        state: Literal[
+            "all",
+            "observed",
+            "configured",
+            "declared",
+            "stale",
+            "missing",
+            "unresolved",
+        ] = "all",
+        offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=50, ge=1, le=200),
+        user=User,
+        c=DB,
+    ):
+        from .identity import lock_current_role
+
+        require(user in ("analyst", "architect"))
+        lock_current_role(c, user)
+        return relation_page(c, environment, state, offset, limit)
 
     @api.get("/review")
     def queue(user=User, c=DB):

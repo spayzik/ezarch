@@ -61,7 +61,7 @@ export default function Lineage({
       {feedback}
       {result && (
         <p>
-          {environment} · ревизия {result.revision}
+          {environment} · версия {result.revision}
         </p>
       )}
       {result?.paths.map((path, i) => (

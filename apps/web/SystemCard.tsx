@@ -189,6 +189,22 @@ export default function SystemCard({
             Бизнес-процессы
           </Link>
         )}
+        <Link to={"/map?system=" + encodeURIComponent(code)}>На карте</Link>
+        {["finance", "director"].includes(role) && (
+          <>
+            <Link to={"/portfolio?system=" + encodeURIComponent(code)}>
+              Расходы
+            </Link>
+            <Link to={"/costs?system=" + encodeURIComponent(code)}>
+              Договоры и лицензии
+            </Link>
+          </>
+        )}
+        {["ops", "architect"].includes(role) && (
+          <Link to={"/monitoring?system=" + encodeURIComponent(code)}>
+            Мониторинг
+          </Link>
+        )}
         <strong>{archived ? "В архиве" : "В эксплуатации"}</strong>
       </div>
       <Tabs
@@ -315,7 +331,7 @@ export default function SystemCard({
             label: "История",
             body: card.history.map((r) => (
               <div className="row" key={r.id}>
-                <Link to={"/changes/" + r.id}>Ревизия № {r.rev}</Link>
+                <Link to={"/changes/" + r.id}>Версия № {r.rev}</Link>
                 {r.data.name} ·{" "}
                 {r.data.lifecycle === "archived" ? "Архив" : "В эксплуатации"} ·{" "}
                 {r.published_at

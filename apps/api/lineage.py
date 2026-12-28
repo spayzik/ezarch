@@ -73,7 +73,7 @@ def register(api, User, DB):
         org = c.execute("select rev from org for share").fetchone()
         require(
             org and data.revision == org["rev"],
-            "Изменилась ревизия. Повторите проверку",
+            "Данные изменились. Проверьте их ещё раз",
             409,
         )
         source = c.execute(
@@ -143,7 +143,7 @@ def register(api, User, DB):
         org = c.execute("select rev from org").fetchone()
         require(
             org and (revision is None or 0 < revision <= org["rev"]),
-            "Неизвестная ревизия",
+            "Версия не найдена",
             404,
         )
         require(

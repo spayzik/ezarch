@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import time
+from functools import lru_cache
 from urllib.parse import quote, urlencode
 
 import httpx
@@ -50,7 +52,10 @@ permissions = {
 
 
 def timeout_seconds():
-    return max(3, min(60, int(os.getenv("LLM_TIMEOUT_SECONDS", "12"))))
+    try:
+        return max(3, min(60, int(os.getenv("LLM_TIMEOUT_SECONDS", "12"))))
+    except ValueError:
+        return 12
 
 
 descriptions = {
@@ -90,12 +95,12 @@ SUBJECTS = {
     "review_links": r"неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
     "incident_timeline": r"инцидент|сбо[йяеию]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
     "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|\bмест[ао]?\b|\b(license|renewal)s?\b",
-    "compare_capabilities": r"функци|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
+    "compare_capabilities": r"функци|(?:сопостав|сравн)\w*[^?]{0,20}возможност|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
     "calculate_tco": r"фактическ\w* (расход|затрат)|расход(?!ят|ил)|бюджет|затрат|тратим|потрачен|стоимост|смет[аеыу]|запланир|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
 SOURCE_DIRECTION = r"откуда|источник|исходн\w*|происхожден|происходит|первоначальн|из какого|от какого|родословн|поступа|приш[её]|приход|upstream|origin"
 MASTER = r"\bмастер"
-DOWNSTREAM = r"получател|потребител|потребля|следующ|получающ|правке|меня[ею]|сменит|замен|задет|влияет|после\b|дальше|дальнейш|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
+DOWNSTREAM = r"получател|потребител|потребля|следующ|получающ|правке|меня[ею]|поменя|переимен|сменит|замен|задет|влияет|после\b|дальше|дальнейш|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 TRANSFORMATION = r"правил|преобразован|маппинг|мэппинг|transform"
 CATALOG_REFERENCE = r"каталог|реестр|карточк|catalog|registry"
 OWNERSHIP = r"владел|ответствен|закрепл|\bowner\b"
@@ -110,8 +115,20 @@ SERVICE_EFFECT = r"затрон|последств|влияни|завис|impac
 
 
 def field_directions(text):
-    source = bool(re.search(SOURCE_DIRECTION, text, re.IGNORECASE))
-    downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
+    # "На стороне источника" locates a change. It does not ask for origin.
+    direction_text = re.sub(
+        r"на стороне (?:системы[- ])?источника", "", text, flags=re.IGNORECASE
+    )
+    source = bool(re.search(SOURCE_DIRECTION, direction_text, re.IGNORECASE))
+    # In "which rule is used" the predicate refers to the transformation.
+    # Preserve all independent clues about consumers, changes and next steps.
+    dependency_text = re.sub(
+        r"\b((?:стандарт|правил|преобразован|маппинг|мэппинг|формат|метод)\w*)\s+использу\w*",
+        r"\1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    downstream = bool(re.search(DOWNSTREAM, dependency_text, re.IGNORECASE))
     master = bool(re.search(MASTER, text, re.IGNORECASE))
     # A request for the next transform can include its master. The mapping
     # result already carries the published master alongside that rule.
@@ -271,8 +288,10 @@ class ClarifySelection(ValueError):
     """The local model did not find an applicable read operation."""
 
 
-def select_local_intent(url, model, text, allowed, argument):
-    """llama.cpp grammar mode: select only an index, never generate an identifier."""
+@lru_cache(maxsize=64)
+def _index_prompt(allowed):
+    # Cache only the fixed public descriptions for this tuple of grants.
+    # Questions, identifiers, answers and entitlement decisions are never cached.
     labels = {
         "trace_field": "происхождение поля",
         "impact_analysis": "влияние изменения",
@@ -286,18 +305,49 @@ def select_local_intent(url, model, text, allowed, argument):
         "review_links": "сверка связей",
     }
     choices = ". ".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
-    response = httpx.post(
+    return "Определи тип вопроса. " + choices + ". 0 — другое."
+
+
+def _complete(url, *, json, timeout, trust_env):
+    """Retry one transient rejection within the original time budget.
+
+    Read timeouts and malformed responses may follow a completed generation.
+    Never repeat those calls or retry after a long provider cooldown.
+    """
+    deadline = time.monotonic() + timeout
+    for attempt in range(2):
+        response = httpx.post(
+            url,
+            json=json,
+            timeout=max(0.1, deadline - time.monotonic()),
+            trust_env=trust_env,
+        )
+        if attempt or response.status_code not in {429, 503}:
+            return response
+        cooldown = response.headers.get("Retry-After")
+        if cooldown is not None and cooldown.strip() not in ("0", "1"):
+            return response
+        pause = 1 if cooldown == "1" else 0.25
+        if time.monotonic() + pause + 0.1 >= deadline:
+            return response
+        time.sleep(pause)
+
+
+def select_local_intent(url, model, text, allowed, argument):
+    """llama.cpp grammar mode: select only an index, never generate an identifier."""
+    response = _complete(
         url.rstrip("/") + "/chat/completions",
         json={
             "model": model,
             "messages": [
                 {
                     "role": "system",
-                    "content": "Определи тип вопроса. " + choices + ". 0 — другое.",
+                    "content": _index_prompt(tuple(allowed)),
                 },
                 {"role": "user", "content": text},
             ],
             "grammar": f"root ::= [0-{len(allowed)}]",
+            "chat_template_kwargs": {"enable_thinking": False},
             "max_tokens": 2,
             "temperature": 0,
         },
@@ -388,7 +438,7 @@ def choose(user, text):
                 "json_schema": {"name": "command", "strict": True, "schema": schema},
             }
         }
-    response = httpx.post(
+    response = _complete(
         url.rstrip("/") + "/chat/completions",
         json={
             "model": model,
@@ -397,6 +447,11 @@ def choose(user, text):
                 {"role": "user", "content": text},
             ],
             **choice,
+            **(
+                {"chat_template_kwargs": {"enable_thinking": False}}
+                if protocol == "llama-index"
+                else {}
+            ),
             "max_tokens": 96,
             "temperature": 0,
         },
@@ -440,6 +495,12 @@ def execute(
     capability=None,
     include_routes=False,
     include_objects=False,
+    collection=None,
+    period_days=None,
+    map_system=False,
+    process_system=None,
+    other_system=None,
+    field_details=False,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -469,7 +530,11 @@ def execute(
     snapshot = None
     conflicts = []
     gap = "Нет подтверждённых данных"
-    if tool == "review_links":
+    if collection == "owners" and tool == "search_catalog":
+        facts, gap = assistant_local.owner_gaps(c, user)
+    elif collection == "recent" and tool == "system_flows":
+        facts, gap = assistant_local.recent_flows(c, user, environment)
+    elif tool == "review_links":
         env = environment or q.upper()
         require(env in ("PROD", "TEST", "DEV"), "Укажите окружение для сверки", 422)
         environment = env
@@ -487,9 +552,11 @@ def execute(
         ]
         gap = (
             "Первые 20. " if len(rows) > 20 else ""
-        ) + "Свидетельство не подтверждает состав полей или публикацию связи."
+        ) + "Наблюдение не подтверждает состав полей или публикацию связи."
     elif tool == "search_processes":
-        rows = processes.search(c, user, q)
+        rows = processes.search(
+            c, user, "" if process_system else q, system=process_system
+        )
 
         def minutes(value):
             return "не указано" if value is None else str(value) + " мин"
@@ -501,17 +568,26 @@ def execute(
             ]
             for r in rows[:10]
         ]
+        if process_system:
+            gap = "Нет подтверждённых привязок к системе. Проверьте перечень процессов с владельцем."
         if facts:
             gap = (
-                "Первые 10 совпадений. " if len(rows) > 10 else ""
-            ) + "Связь с системой не доказывает нарушение процесса."
+                (
+                    "Возможное влияние при недоступности " + process_system + ". "
+                    if process_system
+                    else ""
+                )
+                + ("Первые 10 совпадений. " if len(rows) > 10 else "")
+                + "Связь с системой не доказывает нарушение процесса."
+            )
     elif tool in {"system_health", "dependencies"}:
         facts, gap = assistant_local.operations(c, tool, q, environment)
     elif tool == "system_flows":
         rows = c.execute(
             f"""select id,data from {visible(user, "flows")} where (sender=%s or receiver=%s)
+            and (%s::text is null or (sender=%s and receiver=%s))
             and (%s::text is null or data->>'environment'=%s) order by id limit 21""",
-            (q, q, environment, environment),
+            (q, q, other_system, q, other_system, environment, environment),
         ).fetchall()
         facts = [
             [
@@ -527,6 +603,14 @@ def execute(
         gap = (
             "Первые 20 потоков. " if len(rows) > 20 else ""
         ) + "Направление обмена не доказывает зависимость сервисов."
+        if map_system and facts:
+            facts.insert(
+                0,
+                [
+                    f"{q} · входящие и исходящие потоки. Откройте карту, чтобы раскрыть связи.",
+                    "/systems/" + quote(q, safe=""),
+                ],
+            )
     elif tool == "search_catalog":
         incomplete = False
         for r in c.execute(
@@ -585,7 +669,7 @@ def execute(
         gap = "Фрагменты предоставлены авторами документов. Сверьте сведения с опубликованным реестром."
         if len(matches) > 1:
             gap = (
-                "Показаны доступные совпадения. При расхождениях сравните даты, ревизии и источник каждой версии с владельцем. "
+                "При расхождениях уточните у владельца дату и источник каждой версии. "
                 + gap
             )
         if include_objects and matches:
@@ -666,6 +750,8 @@ def execute(
         truncated = len(hits) > 10
         participants = {}
         objects = {}
+        upstream_contracts = {}
+        source_impacts = {}
         for hit in hits[:10]:
             paths = walk(
                 c,
@@ -694,8 +780,58 @@ def execute(
                         link,
                     ]
                 )
+                if (
+                    include_routes
+                    and tool == "trace_field"
+                    and a["flow_id"] != b["flow_id"]
+                ):
+                    upstream_contracts[a["external_id"]] = a
+                if (
+                    include_routes
+                    and tool == "impact_analysis"
+                    and a["flow_id"] != b["flow_id"]
+                ):
+                    source_impacts[key] = (a, b)
                 if include_objects and not historical:
                     objects.setdefault(b["external_id"], (a, b))
+        # The transformation belongs to the destination contract. Cite the
+        # producer's own version separately; keep the original action first.
+        for source in upstream_contracts.values():
+            facts.append(
+                [
+                    f"Исходное поле · {source['path']} · {source['type']} · {source['flow_id']} · v{source['contract_version']}",
+                    "/contracts?"
+                    + urlencode({"flow": source["flow_id"], "revision": rev}),
+                ]
+            )
+        for source, target in source_impacts.values():
+            facts.append(
+                [
+                    f"Изменение {source['path']} в {source['flow_id']} затронет правило передачи в {target['flow_id']} · {target['path']}",
+                    "/contracts?"
+                    + urlencode({"flow": source["flow_id"], "revision": rev}),
+                ]
+            )
+        if field_details and not historical and hits:
+            details = c.execute(
+                f"""select p.id,p.data from {visible(user, "fields")} p
+                join {visible(user, "flows")} f on f.id=p.flow
+                join {visible(user, "systems")} s on s.id=p.master
+                where p.id=any(%s) order by p.id=%s desc,p.data->>'path'=%s desc,p.id""",
+                ([hit["id"] for hit in hits[:10]], q, q),
+            ).fetchall()
+            for row in details:
+                info = row["data"]
+                facts.append(
+                    [
+                        f"{info['path']} · {info['type']} · мастер {info['master_id']} · {info['flow_id']} · v{info['contract_version']}",
+                        "/data/"
+                        + quote(row["id"], safe="")
+                        + "?"
+                        + urlencode({"flow": info["flow_id"], "revision": rev}),
+                    ]
+                )
+                objects.pop(row["id"], None)
         if objects:
             # The current field is a second destination. Keep the historical
             # contract first and recheck all three visible resources.
@@ -755,7 +891,11 @@ def execute(
                 else "Нет подтверждённых преобразований поля."
             )
         else:
-            gap = "Показаны опубликованные преобразования. Сбой потребителя при смене формата требует отдельной проверки."
+            gap = (
+                "Типы приведены по опубликованным контрактам."
+                if field_details
+                else "Показаны опубликованные правила. Проверьте, сможет ли получатель принять новый формат."
+            )
         if truncated or len(facts) > 20:
             gap = "Показана часть пути. " + gap
         facts = facts[:20]
@@ -772,16 +912,25 @@ def execute(
             system=system,
             comparison=comparison,
             capability=capability,
+            collection=collection,
+            period_days=period_days,
         )
     elif tool == "service_impact":
+        match = c.execute(
+            """select distinct system from instances where id=%s
+                        and (%s::text is null or environment=%s) limit 2""",
+            (q, environment, environment),
+        ).fetchall()
+        service_system = match[0]["system"] if len(match) == 1 else q
         facts = [
             [
-                f"{x['status']} · {x['occurred']} · {x['environment']} · {x['label']} · {x['evidence']}",
+                f"{x['status']} · {x['occurred']} · {x['environment']} · {x['service']} · {x['label']} · {x['evidence']}",
                 "/monitoring?"
                 + urlencode({"env": x["environment"], "event": x["event"]}),
             ]
-            for x in service_evidence(c, q)
-            if not environment or x["environment"] == environment
+            for x in service_evidence(c, service_system)
+            if (not environment or x["environment"] == environment)
+            and (not match or x["instance"] == q)
         ]
         gap = (
             "Оценка относится к зафиксированному инциденту. Текущее состояние проверяется отдельно."
@@ -870,6 +1019,7 @@ def run(user, data):
     if not tool and data.get("routing", "model") != "model":
         terms = assistant_local.arguments(terms)
     automatic = not tool
+    other_system = None
     routing = data.get("routing", "model")
     local = None
     fallback = False
@@ -880,7 +1030,9 @@ def run(user, data):
         revisions = {
             int(v)
             for v in re.findall(
-                r"\b(?:ревизи\w*|revision)\s*#?\s*(\d+)\b", q, re.IGNORECASE
+                r"\b(?:ревизи\w*|верси\w*\s+реестра|revision)\s*#?\s*(\d+)\b",
+                q,
+                re.IGNORECASE,
             )
         }
         if revisions:
@@ -890,7 +1042,7 @@ def run(user, data):
                 and revision not in revisions
                 or not 1 <= min(revisions) <= 2147483647
             ):
-                return unknown(user, "Какую одну ревизию проверить?")
+                return unknown(user, "Уточните номер версии реестра.")
             revision = min(revisions)
         if not terms and (
             quoted := re.search(
@@ -915,16 +1067,67 @@ def run(user, data):
         require(tool in tools(user))
     if (
         automatic
+        and user not in field_roles
+        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+        and subjects <= {"describe_flow"}
+    ):
+        require(False, "Запрос недоступен для этой роли")
+    if automatic and routing != "model":
+        if (
+            subjects == {"calculate_tco"}
+            and not terms
+            and not entity
+            and re.search(
+                r"одн(?:ой|у)\s+(?:\w+\s+)?систем|код[^.?!]{0,20}не указ|конкретн\w* систем",
+                q,
+                re.IGNORECASE,
+            )
+        ):
+            return unknown(user, "Укажите код или название системы для расчёта.")
+        if subjects == {"describe_flow"}:
+            step = assistant_local.step_code(q)
+            if step and step not in terms:
+                terms.append(step)
+            if (
+                entity_kind == "system"
+                and entity
+                and len(terms) == 1
+                and terms[0] != entity
+                and re.search(
+                    r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE
+                )
+            ):
+                other_system = terms[0]
+                terms = []
+    if (
+        automatic
         and routing != "model"
         and user in field_roles
         and not entity
         and len(terms) == 2
         and not data.get("revision")
         and subjects <= {"describe_flow"}
-        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+        and (
+            re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+            or re.search(TRANSFORMATION, q, re.IGNORECASE)
+            or any(field_directions(q))
+            or assistant_local.asks_field_type(q)
+            or re.search(r"значени", q, re.IGNORECASE)
+        )
     ):
         with tx() as c:
             field = assistant_local.field_in_flow(c, user, terms, environment)
+            if (
+                not field
+                and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+                and (
+                    assistant_local.asks_field_type(q)
+                    or re.search(EXISTENCE, q, re.IGNORECASE)
+                )
+            ):
+                field = assistant_local.qualified_missing_field(
+                    c, user, terms, environment
+                )
         if field:
             terms = [field]
             entity_kind = "field"
@@ -938,10 +1141,37 @@ def run(user, data):
     ):
         with tx() as c:
             flow = assistant_local.flow_in_exchange(c, user, terms, environment)
+            if (
+                not flow
+                and subjects == {"describe_flow"}
+                and re.search(r"\b(?:поток|шаг|маршрут)\w*\s+[-\w.]+", q, re.IGNORECASE)
+            ):
+                flow = assistant_local.flow_and_system(c, user, terms, environment)
         if flow:
             terms = [flow]
             entity_kind = "flow"
-    problem = context_problem({**data, "environment": environment}, terms, subjects)
+    if (
+        automatic
+        and routing != "model"
+        and not entity
+        and not terms
+        and subjects <= {"search_catalog"}
+    ):
+        with tx() as c:
+            code = assistant_local.system_by_name(c, user, q)
+        if code:
+            terms = [code]
+            entity_kind = "system"
+    aggregate = (
+        assistant_local.collection(q, subjects)
+        if automatic and routing != "model" and not entity and not terms
+        else None
+    )
+    problem = (
+        None
+        if aggregate
+        else context_problem({**data, "environment": environment}, terms, subjects)
+    )
     if problem:
         return unknown(user, problem)
     if automatic:
@@ -954,18 +1184,28 @@ def run(user, data):
                 )
         if routing != "model":
             local_terms = [entity] if entity else terms
-            with tx() as c:
-                local = assistant_local.resolve(
-                    c,
-                    user,
-                    q,
-                    local_terms,
-                    subjects,
-                    environment,
-                    period,
-                    entity_kind,
-                    field_directions(assistant_local.normalize(q)),
-                )
+            if aggregate:
+                local = (aggregate[0], aggregate[1])
+            else:
+                with tx() as c:
+                    local = assistant_local.resolve(
+                        c,
+                        user,
+                        q,
+                        local_terms,
+                        subjects,
+                        environment,
+                        period,
+                        entity_kind,
+                        field_directions(assistant_local.normalize(q)),
+                    )
+            if (
+                not local
+                and "search_documents" in subjects
+                and not terms
+                and not entity
+            ):
+                return unknown(user, "Укажите название документа или фразу для поиска.")
             if local:
                 require(local[0] in tools(user), "Запрос недоступен для этой роли")
             if not local and (
@@ -982,7 +1222,8 @@ def run(user, data):
         if environment and environment not in identifiers(q):
             q += f" · {environment}"
         if local and not (
-            routing == "hybrid"
+            not aggregate
+            and routing == "hybrid"
             and os.getenv("LLM_URL")
             and os.getenv("LLM_MODEL")
             and local[0] in descriptions
@@ -1142,6 +1383,30 @@ def run(user, data):
                         "Для поля проверить происхождение или последствия изменения?",
                     )
                 tool = next(iter(directions))
+        process_system = None
+        if (
+            automatic
+            and tool == "search_processes"
+            and (
+                entity_kind == "system"
+                or re.search(
+                    r"отключ|отказ|недоступ|останов", data["query"], re.IGNORECASE
+                )
+            )
+        ):
+            processes.check_reader(c, user)
+            process_system = q
+        if tool in {"calculate_tco", "compare_capabilities"}:
+            if comparison:
+                comparison = [
+                    assistant_local.finance_system(c, user, value)
+                    for value in comparison
+                ]
+                if len(set(comparison)) != len(comparison):
+                    return unknown(user, "Укажите разные системы для сравнения.")
+            if system:
+                system = assistant_local.finance_system(c, user, system)
+                q = system
         answer = execute(
             c,
             user,
@@ -1151,7 +1416,19 @@ def run(user, data):
             environment=environment,
             revision=revision,
             include_routes=automatic,
+            collection=aggregate[1] if aggregate else None,
+            period_days=aggregate[2] if aggregate else None,
+            map_system=automatic
+            and bool(re.search(r"карт[еуы]", data["query"], re.IGNORECASE)),
+            process_system=process_system,
+            other_system=other_system,
             include_objects=data.get("include_objects", False),
+            field_details=tool == "trace_field"
+            and data.get("include_objects", False)
+            and (
+                assistant_local.asks_field_type(data["query"])
+                or re.search(MASTER, data["query"], re.IGNORECASE)
+            ),
             system=system,
             kind=kind,
             comparison=comparison,
@@ -1215,7 +1492,7 @@ def register(api, User, DB):
             current = c.execute("select rev from org").fetchone()
             require(
                 current and question.revision in (None, current["rev"]),
-                "Ревизия изменилась. Повторите подтверждение.",
+                "Данные изменились. Проверьте их ещё раз.",
                 409,
             )
             payload["revision"] = current["rev"]

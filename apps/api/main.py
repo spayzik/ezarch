@@ -17,6 +17,7 @@ from . import (
     comments,
     compatibility,
     contracts,
+    diagram,
     discovery,
     documents,
     edits,
@@ -41,6 +42,7 @@ from . import (
     quality,
     registry_actions,
     scenarios,
+    specifications,
     systems,
     topology,
     views,
@@ -420,6 +422,7 @@ compatibility.register(api, User, DB)
 jobs.register(api, User, DB)
 feeds.register(api, User, DB)
 expenses.register(api, User, DB)
+specifications.register(api, User, DB)
 systems.register(api, User, DB)
 access.register(api, User, DB)
 principal_admin.register(api, User, DB)
@@ -428,6 +431,7 @@ attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
 documents.register(api, User, DB)
+diagram.register(api, User, DB)
 views.register(api, User, DB)
 registry.register(api, User, DB)
 assignments.register(api, User, DB)

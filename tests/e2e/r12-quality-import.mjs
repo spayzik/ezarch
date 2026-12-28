@@ -96,9 +96,9 @@ try {
   await page
     .getByRole("heading", { name: "Качество архитектурных данных" })
     .waitFor();
-  await page.getByRole("link", { name: /^Нет состава полей/ }).click();
+  await page.getByRole("link", { name: /^Не описаны поля/ }).click();
   await page
-    .getByRole("heading", { name: "Нет состава полей", exact: true })
+    .getByRole("heading", { name: "Не описаны поля", exact: true })
     .waitFor();
   for (const [width, height] of [
     [1920, 1080],
@@ -124,7 +124,7 @@ try {
     await page.waitForURL(/\/integrations\/.*[?&]flow=/);
     await page.goBack();
     await page
-      .getByRole("heading", { name: "Нет состава полей", exact: true })
+      .getByRole("heading", { name: "Не описаны поля", exact: true })
       .waitFor();
   }
   console.log(

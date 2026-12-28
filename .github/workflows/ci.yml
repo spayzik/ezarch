@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
+      - run: python scripts/r13-copy.py
       - run: npm test
       - run: python -m unittest scripts.check_pilot
       - run: npx playwright install --with-deps chromium
@@ -111,7 +112,7 @@ jobs:
           packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
           git diff --exit-code -- packages/contracts
   r12-performance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -128,9 +129,9 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Compare R12.1 and R12.2 on this runner
+      - name: Compare R12.2 and R13 on this runner
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r12-base" 3fd0cef59bf14841557ba9e349f4e1689b9b5643
+          git worktree add --detach "$RUNNER_TEMP/r12-base" 49fa2a07f0b81085dbf46123c1f4dba1209eeee5
           scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r12-base"
       - name: Record measurements and failed attempts
         if: always()
@@ -162,7 +163,7 @@ jobs:
           path: ${{ runner.temp }}/r12-measurements/
           if-no-files-found: warn
   core-path:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -206,7 +207,7 @@ jobs:
           name: r121-core
           path: ${{ runner.temp }}/core
   clean-delivery:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -226,13 +227,13 @@ jobs:
             powershell.exe -NoProfile -File scripts/ezarch.ps1 -Mode $mode -Action Check
             if ($LASTEXITCODE -ne 0) { throw "Check failed for $mode" }
           }
-          foreach ($action in 'START','STOP','STATUS','BACKUP') {
+          foreach ($action in 'START','STOP','STATUS','BACKUP','RESTORE') {
             if (!(Test-Path "$action-EZARCH.bat")) { throw "Missing $action" }
           }
           powershell.exe -NoProfile -File scripts/r122-windows-check.ps1 2> "$env:RUNNER_TEMP\windows-errors.txt"
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\windows-errors.txt" -First 4 | ForEach-Object { Write-Host "::error title=Windows::$_" }; throw "Launcher command test failed" }
   ai-diagnostics:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r122-final-release-candidate'
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -250,3 +251,44 @@ jobs:
         with:
           name: r122-ai-diagnostics
           path: ${{ runner.temp }}/ai-evidence/
+  standalone-path:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: python -m pip install -r requirements.txt
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - name: Local lifecycle and browser acceptance on separate PostgreSQL instances
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          command -v initdb
+          R13_AUTH_ONLY=1 scripts/r13-core.sh "$RUNNER_TEMP/r13-auth"
+          scripts/r13-core.sh "$RUNNER_TEMP/r13-core" || {
+            if test -f "$RUNNER_TEMP/r13-core/route.json"; then
+              python - "$RUNNER_TEMP/r13-core/route.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          print("::error title=Standalone browser::Last completed step "+str(len(r.get("steps",[]))))
+          PY
+            fi
+            exit 1
+          }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: r13-standalone-proof
+          path: |
+            ${{ runner.temp }}/r13-auth
+            ${{ runner.temp }}/r13-core

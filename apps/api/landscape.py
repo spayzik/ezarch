@@ -13,7 +13,12 @@ def register(api, User, DB):
         systems = c.execute(
             """select id,data->>'name' name,data->>'domain' domain,
             data->>'department' department,data->>'criticality' criticality,
-            nullif(trim(data->>'owner_group'),'') owner
+            nullif(trim(data->>'owner_group'),'') owner,
+            data->>'technology_status' technology_status, data->>'support_until' support_until,
+            coalesce(nullif(data->>'support_until','')<=to_char(current_date+90,'YYYY-MM-DD'),false) support_due,
+            coalesce(nullif(data->>'support_until','')<to_char(current_date,'YYYY-MM-DD'),false) support_ended,
+            not exists(select 1 from attestations a where a.system_id=systems.id) unverified,
+            exists(select 1 from due_reviews d where d.kind='system' and d.target=systems.id and d.overdue) overdue
             from systems where data->>'lifecycle' is distinct from 'archived'
             and (%s::text[] is null or data->>'domain'=any(%s))
             and (%s='' or data->>'domain'=%s) order by data->>'name',id""",
