@@ -17,6 +17,7 @@ from . import (
     comments,
     compatibility,
     contracts,
+    diagram,
     discovery,
     documents,
     edits,
@@ -430,6 +431,7 @@ attestation.register(api, User, DB)
 licenses.register(api, User, DB)
 scenarios.register(api, User, DB)
 documents.register(api, User, DB)
+diagram.register(api, User, DB)
 views.register(api, User, DB)
 registry.register(api, User, DB)
 assignments.register(api, User, DB)

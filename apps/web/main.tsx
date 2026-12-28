@@ -1792,6 +1792,7 @@ function App() {
                       onEdgeClick={(_, e) => activate(e.id)}
                     >
                       <MapViews
+                        revision={s.org.rev}
                         flow={active.external_id}
                         move={move}
                         cameraKey={cameraKey}

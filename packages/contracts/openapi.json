@@ -694,6 +694,40 @@
         "title": "Dependency",
         "type": "object"
       },
+      "Diagram": {
+        "additionalProperties": false,
+        "properties": {
+          "flows": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 150,
+            "title": "Flows",
+            "type": "array"
+          },
+          "layout": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Position"
+            },
+            "maxProperties": 80,
+            "minProperties": 1,
+            "title": "Layout",
+            "type": "object"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "layout",
+          "flows"
+        ],
+        "title": "Diagram",
+        "type": "object"
+      },
       "Disruption": {
         "additionalProperties": false,
         "properties": {
@@ -11574,6 +11608,52 @@
           }
         },
         "summary": "Save"
+      }
+    },
+    "/api/v1/views/diagram": {
+      "post": {
+        "operationId": "export_map_api_v1_views_diagram_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Diagram"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Export Map"
       }
     },
     "/api/v1/views/{id}": {
