@@ -623,7 +623,10 @@ async function incident(page){phase="observations";
 const key = "r12-esb-" + Date.now().toString(36);
 const sheet = () => page.locator("dialog[open]");
 const click = (name) => page.getByRole("button", { name, exact: true }).click();
-const when = Math.floor(Date.now() / 1000) * 1000 - 3000;
+// Timestamps in the UI have second precision. The process must already exist
+// at the instant of the failure, even on a fast CI runner.
+const when = Math.ceil(Date.now() / 1000) * 1000;
+await sleep(Math.max(0,when-Date.now()+100));
 async function setup(env) {
   await page.goto("monitoring?env=" + env);
   await click("Настроить экземпляр");
@@ -706,6 +709,7 @@ async function signal(up, at, env = "PROD") {
     .waitFor();
   await page.goto("monitoring?env=PROD");
   await page.locator(".instance").filter({ hasText: key }).waitFor();
+  await sleep(Math.max(0,when+2100-Date.now()));
   await signal(1, when + 2000);
   await interval
     .getByText("R12-UI-1 · 2 с по наблюдениям", { exact: false })

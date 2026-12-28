@@ -166,13 +166,18 @@ try {
       .locator(".inspector .primary")
       .evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight),
   );
+  await page.route("**/auth/methods", (r) =>
+    r.fulfill({ json: { mode: "enterprise", bootstrap: false } }),
+  );
   await page.route("**/auth/session", (r) =>
     r.fulfill({ status: 401, body: "" }),
   );
   await page.goto(base);
-  await page.getByRole("link", { name: "Войти через организацию" }).waitFor();
+  await page.getByRole("link", { name: "Корпоративный вход" }).waitFor();
   assert.equal(
-    await page.locator(".setup a").getAttribute("href"),
+    await page
+      .getByRole("link", { name: "Корпоративный вход" })
+      .getAttribute("href"),
     "/auth/login",
   );
   console.log("R6 workspace OK");
