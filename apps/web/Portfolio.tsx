@@ -1,5 +1,5 @@
 import Landscape from "./Landscape";
-import CostStructure, {costTitle, type Structure} from "./CostStructure";
+import CostStructure, { costTitle, type Structure } from "./CostStructure";
 import { Feeds } from "./Feeds";
 import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
@@ -33,8 +33,16 @@ type Line = {
   posted_on?: string;
 };
 type Data = {
-  structure:Structure;
-  prior_adjustments:{period:number;reference:string;correction_of:string;vendor:string;primary_document:string;posted_on:string;signed_net:string}[];
+  structure: Structure;
+  prior_adjustments: {
+    period: number;
+    reference: string;
+    correction_of: string;
+    vendor: string;
+    primary_document: string;
+    posted_on: string;
+    signed_net: string;
+  }[];
   comparison: {
     year: number;
     kind: string;
@@ -74,12 +82,12 @@ type Data = {
     vat_percent: string;
     contract?: string;
     included: boolean;
-    posted_on?:string;
-    correction_of?:string;
-    primary_document?:string;
-    frequency?:string;
-    attribution?:string;
-    category?:string;
+    posted_on?: string;
+    correction_of?: string;
+    primary_document?: string;
+    frequency?: string;
+    attribution?: string;
+    category?: string;
   }[];
   estimate: {
     inactive: number;
@@ -102,10 +110,10 @@ type Data = {
     system: string;
     review_by?: string;
     renewal?: string;
-    as_of?:string;
-    inactive_units?:number;
-    used_units?:number;
-    paid_units:number;
+    as_of?: string;
+    inactive_units?: number;
+    used_units?: number;
+    paid_units: number;
     owner: string;
     potential: string | null;
     document?: string;
@@ -177,13 +185,13 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       active = false;
     };
   }, [year, kind, min, domain, tick, simulation]);
-  useEffect(()=>{
-    if(data && detail){
-      const section=document.getElementById("cost-source");
-      section?.focus({preventScroll:true});
-      section?.scrollIntoView({block:"start"});
+  useEffect(() => {
+    if (data && detail) {
+      const section = document.getElementById("cost-source");
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start" });
     }
-  },[detail,Boolean(data)]);
+  }, [detail, Boolean(data)]);
   if (error && !data)
     return (
       <Feedback
@@ -306,7 +314,8 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       )}
       {data.baseline_coverage < rows.length && (
         <p>
-          Годовые расходы указаны для {data.baseline_coverage} из {rows.length} систем. В итог входят известные дополнительные расходы.
+          Годовые расходы указаны для {data.baseline_coverage} из {rows.length}{" "}
+          систем. В итог входят известные дополнительные расходы.
         </p>
       )}
       {data.initiatives.some((x) => x.conflict) && (
@@ -317,11 +326,13 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       )}
       <section className="metrics">
         <div>
-          Карточки систем<h2><a href="#cost-systems">{rows.length}</a></h2>
+          Карточки систем
+          <h2>
+            <a href="#cost-systems">{rows.length}</a>
+          </h2>
         </div>
         <div>
-          Расходы · суммы известны для {full} из{" "}
-          {rows.length}
+          Расходы · суммы известны для {full} из {rows.length}
           <h2>
             <button onClick={() => open("*")}>{money(total)}</button>
           </h2>
@@ -334,7 +345,9 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
         </div>
         <div>
           План экономии
-          <h2><a href="#portfolio-decisions">{money(data.exact_approved)}</a></h2>
+          <h2>
+            <a href="#portfolio-decisions">{money(data.exact_approved)}</a>
+          </h2>
         </div>
         <div>
           Подтверждённая экономия
@@ -351,18 +364,34 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           showSources={() => open("*")}
         />
       )}
-      {data.prior_adjustments.length>0&&<section aria-label="Корректировки прошлых лет">
-        <h2>Корректировки прошлых лет</h2>
-        <p>Проводки за {year} год. Суммы учтены в периоде исходного счёта и не добавлены повторно.</p>
-        <ul className="qualityResults">
-          {data.prior_adjustments.map(item=><li key={item.period+":"+item.reference}>
-            <Link to={"/portfolio?period="+item.period+"&kind=actual&system=*#cost-source"}>
-              {item.posted_on} · {item.primary_document} · к статье {item.correction_of} за {item.period}
-            </Link>
-            <span>{item.vendor} · {money(item.signed_net)}</span>
-          </li>)}
-        </ul>
-      </section>}
+      {data.prior_adjustments.length > 0 && (
+        <section aria-label="Корректировки прошлых лет">
+          <h2>Корректировки прошлых лет</h2>
+          <p>
+            Проводки за {year} год. Суммы учтены в периоде исходного счёта и не
+            добавлены повторно.
+          </p>
+          <ul className="qualityResults">
+            {data.prior_adjustments.map((item) => (
+              <li key={item.period + ":" + item.reference}>
+                <Link
+                  to={
+                    "/portfolio?period=" +
+                    item.period +
+                    "&kind=actual&system=*#cost-source"
+                  }
+                >
+                  {item.posted_on} · {item.primary_document} · к статье{" "}
+                  {item.correction_of} за {item.period}
+                </Link>
+                <span>
+                  {item.vendor} · {money(item.signed_net)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {role === "director" && <Landscape key={domain} domain={domain} />}
       <div className="toolbar" id="portfolio-decisions">
         <Initiatives
@@ -400,9 +429,21 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
                 </Link>
               </h3>
               <p>
-                {r.review_by ? "Решить до "+r.review_by:"Срок решения не указан"} · {r.renewal?"Продление "+r.renewal:"Дата продления не указана"} · {r.owner || "Нет владельца"}
+                {r.review_by
+                  ? "Решить до " + r.review_by
+                  : "Срок решения не указан"}{" "}
+                ·{" "}
+                {r.renewal
+                  ? "Продление " + r.renewal
+                  : "Дата продления не указана"}{" "}
+                · {r.owner || "Нет владельца"}
               </p>
-              {r.inactive_units!=null&&<p>Использовано {r.used_units} из {r.paid_units} · свободно {r.inactive_units} на {r.as_of}</p>}
+              {r.inactive_units != null && (
+                <p>
+                  Использовано {r.used_units} из {r.paid_units} · свободно{" "}
+                  {r.inactive_units} на {r.as_of}
+                </p>
+              )}
               <p>
                 {r.reason ||
                   (r.needs_review
@@ -446,7 +487,8 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
         {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
-              Доля в известных расходах за {year} год. Расходы без указания поставщика учитываются только в общей сумме.
+              Доля в известных расходах за {year} год. Расходы без указания
+              поставщика учитываются только в общей сумме.
             </p>
             {!data.vendors.length && <Empty>Нет статей с поставщиками</Empty>}
             {data.vendors.map((v) => (
@@ -467,7 +509,13 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           </Sheet>
         )}
       </div>
-      <CostStructure structure={data.structure} rows={rows} period={year} kind={kind} domain={domain}/>
+      <CostStructure
+        structure={data.structure}
+        rows={rows}
+        period={year}
+        kind={kind}
+        domain={domain}
+      />
       <div
         className="money"
         style={e ? undefined : { gridTemplateColumns: "minmax(0,1fr)" }}
@@ -561,7 +609,11 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
         )}
       </div>
       {detail && (
-        <section id="cost-source" tabIndex={-1} aria-label="Расшифровка расходов">
+        <section
+          id="cost-source"
+          tabIndex={-1}
+          aria-label="Расшифровка расходов"
+        >
           {detail !== "*" && !rows.some((x) => x.id === detail) && (
             <p>Система недоступна при этих фильтрах.</p>
           )}
@@ -585,9 +637,16 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
                     {l.source} · {l.share != null && l.share + "% · "}
                     {money(l.amount)}
                     {l.vendor && " · " + l.vendor}
-                    {[l.account,l.category,l.frequency,l.attribution].filter(Boolean).map((key,i)=><span key={i}> · {costTitle(key)}</span>)}
-                    {l.correction_of && (l.adjustment==="credit"?" · возврат к ":" · доначисление к ")+l.correction_of}
-                    {l.posted_on && " · проводка "+l.posted_on}
+                    {[l.account, l.category, l.frequency, l.attribution]
+                      .filter(Boolean)
+                      .map((key, i) => (
+                        <span key={i}> · {costTitle(key)}</span>
+                      ))}
+                    {l.correction_of &&
+                      (l.adjustment === "credit"
+                        ? " · возврат к "
+                        : " · доначисление к ") + l.correction_of}
+                    {l.posted_on && " · проводка " + l.posted_on}
                     {l.contract && (
                       <>
                         {" "}
@@ -644,8 +703,18 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
                       {x.reference} · {x.vendor} · {x.account}
                       {x.included && " · В составе годовой суммы"}
                       {x.contract && " · " + x.contract}
-                      {x.primary_document && <p>Документ {x.primary_document}{x.posted_on&&" · "+x.posted_on}{x.correction_of&&" · к статье "+x.correction_of}</p>}
-                      {[x.category,x.attribution,x.frequency].filter(Boolean).map((key,i)=><span key={i}> · {costTitle(key)}</span>)}
+                      {x.primary_document && (
+                        <p>
+                          Документ {x.primary_document}
+                          {x.posted_on && " · " + x.posted_on}
+                          {x.correction_of && " · к статье " + x.correction_of}
+                        </p>
+                      )}
+                      {[x.category, x.attribution, x.frequency]
+                        .filter(Boolean)
+                        .map((key, i) => (
+                          <span key={i}> · {costTitle(key)}</span>
+                        ))}
                     </td>
                     <td>
                       {x.exact_amount} {x.currency} · {x.vat_percent}%
@@ -771,8 +840,8 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           title={
             <>
               {" "}
-              Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} ·
-              версия {r.base} {r.overlap && " · Пересечение"}
+              Вариант № {r.id} · {r.plan.system} → {r.plan.replacement} · версия{" "}
+              {r.base} {r.overlap && " · Пересечение"}
               {r.plan.inputs?.due && " · до " + r.plan.inputs.due}{" "}
               {r.base !== data.revision ? "· Нужна повторная сверка" : ""}{" "}
             </>
@@ -811,16 +880,20 @@ function PortfolioAttention({
   showSources: () => void;
 }) {
   const attention = data.renewals
-    .filter((r) => r.needs_review || r.can_reduce == null || (r.inactive_units || 0)>0)
+    .filter(
+      (r) =>
+        r.needs_review || r.can_reduce == null || (r.inactive_units || 0) > 0,
+    )
     .sort(
       (a, b) =>
-        Number(b.needs_review)-Number(a.needs_review) ||
-        (a.review_by||"").localeCompare(b.review_by||"") ||
+        Number(b.needs_review) - Number(a.needs_review) ||
+        (a.review_by || "").localeCompare(b.review_by || "") ||
         a.contract.localeCompare(b.contract),
     );
   const alternatives = data.initiatives.filter((item) => item.conflict).length;
   const uncovered = data.rows.length - data.baseline_coverage;
-  const active = alternatives || uncovered || attention.length || data.overlaps.length;
+  const active =
+    alternatives || uncovered || attention.length || data.overlaps.length;
   return (
     <section aria-labelledby="portfolio-attention">
       <h2 id="portfolio-attention">Требует внимания</h2>
@@ -835,7 +908,14 @@ function PortfolioAttention({
               <span>{alternatives}</span>
             </li>
           )}
-          {!!data.overlaps.length && <li><a href="#function-overlaps">Сравнить системы с похожими функциями</a><span>Функций · {data.overlaps.length}</span></li>}
+          {!!data.overlaps.length && (
+            <li>
+              <a href="#function-overlaps">
+                Сравнить системы с похожими функциями
+              </a>
+              <span>Функций · {data.overlaps.length}</span>
+            </li>
+          )}
           {!!uncovered && (
             <li>
               <button type="button" onClick={showSources}>
@@ -853,10 +933,22 @@ function PortfolioAttention({
                   licenseUrl + "&contract=" + encodeURIComponent(item.contract)
                 }
               >
-                {item.needs_review?"Проверить расчёт":item.can_reduce==null?"Уточнить условия":"Проверить загрузку"} · {item.contract}
+                {item.needs_review
+                  ? "Проверить расчёт"
+                  : item.can_reduce == null
+                    ? "Уточнить условия"
+                    : "Проверить загрузку"}{" "}
+                · {item.contract}
               </Link>
               <span>
-                {item.system}{item.inactive_units!=null&&" · свободно "+item.inactive_units+" из "+item.paid_units}{item.review_by&&" · до "+item.review_by} · {item.owner||"Нет владельца"}
+                {item.system}
+                {item.inactive_units != null &&
+                  " · свободно " +
+                    item.inactive_units +
+                    " из " +
+                    item.paid_units}
+                {item.review_by && " · до " + item.review_by} ·{" "}
+                {item.owner || "Нет владельца"}
               </span>
             </li>
           ))}

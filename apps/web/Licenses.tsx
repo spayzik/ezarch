@@ -378,12 +378,18 @@ function LicenseView() {
       ) : !rows ? (
         <Feedback kind="loading" text="Загрузка договоров…" />
       ) : (
-        !rows.some((x) => (!filter || x.terms.contract === filter) && (!systemFilter || x.terms.system===systemFilter)) && (
-          <Empty>Нет договоров на выбранный год</Empty>
-        )
+        !rows.some(
+          (x) =>
+            (!filter || x.terms.contract === filter) &&
+            (!systemFilter || x.terms.system === systemFilter),
+        ) && <Empty>Нет договоров на выбранный год</Empty>
       )}
       {rows
-        ?.filter((x) => (!filter || x.terms.contract === filter) && (!systemFilter || x.terms.system===systemFilter))
+        ?.filter(
+          (x) =>
+            (!filter || x.terms.contract === filter) &&
+            (!systemFilter || x.terms.system === systemFilter),
+        )
         .map(({ terms: t, estimate: e, ...r }) => (
           <section key={t.contract}>
             <h2>

@@ -175,6 +175,10 @@ try {
   await accounts.logout(admin);
   assert.deepEqual(errors, []);
   result("logout, no Demo headers, no unhandled browser errors");
+ } catch(error) {
+ console.error("::error title=Local auth::After "+checks.length+" checks ("+error.name+")");
+ for(const line of error.stack?.split("\n").filter(line=>line.includes("r13-")).slice(-4)||[])console.error("::error title=Local trace::"+line.trim());
+ throw error;
 } finally {
   await writeFile(
     dir + "/result.json",

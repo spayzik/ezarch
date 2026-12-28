@@ -1,3 +1,5 @@
+import FilePicker from "./FilePicker";
+import { FieldGroup } from "./RegistryFields";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sheet } from "./Workspace";
@@ -77,16 +79,13 @@ function SchemaReview({ code }: { code: string }) {
           OpenAPI. Сравнение учитывает имена, типы, обязательность и допуск
           null. Реестр останется без изменений.
         </p>
-        <label>
-          Схема в формате JSON
-          <input
-            name="schema"
-            type="file"
-            accept=".json,application/json"
-            required
-            onChange={() => set(undefined)}
-          />
-        </label>
+        <FilePicker
+          name="schema"
+          aria-label="Выбрать схему JSON"
+          accept=".json,application/json"
+          required
+          onChange={() => set(undefined)}
+        />
         <label>
           Имя компонента для OpenAPI
           <input
@@ -153,6 +152,7 @@ export default function Specification({
       <div className="toolbar">
         {role === "analyst" && (
           <Sheet
+            wide
             title={kind === "flows" ? "Описать условия обмена" : "Описать поле"}
           >
             <WorkspaceForm
@@ -170,35 +170,59 @@ export default function Specification({
                 navigate("/changes/" + r.id);
               }}
             >
-              {entries.map(([key, title]) => (
-                <label key={key}>
-                  {title}
-                  {options[key] ? (
-                    <select name={key} defaultValue={row[key] || ""}>
-                      <option value="">Не указано</option>
-                      {Object.entries(options[key]).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : [
-                      "constraints",
-                      "retry_policy",
-                      "error_handling",
-                      "comment",
-                    ].includes(key) ? (
-                    <textarea
-                      name={key}
-                      maxLength={1500}
-                      rows={3}
-                      defaultValue={row[key]}
-                    />
-                  ) : (
-                    <input name={key} maxLength={180} defaultValue={row[key]} />
-                  )}
-                </label>
-              ))}
+              <FieldGroup
+                title={
+                  kind === "flows"
+                    ? "Передача и обработка"
+                    : "Значение и формат"
+                }
+              >
+                {entries.map(([key, title]) => (
+                  <label
+                    key={key}
+                    className={
+                      [
+                        "constraints",
+                        "retry_policy",
+                        "error_handling",
+                        "comment",
+                      ].includes(key)
+                        ? "fullField"
+                        : undefined
+                    }
+                  >
+                    {title}
+                    {options[key] ? (
+                      <select name={key} defaultValue={row[key] || ""}>
+                        <option value="">Не указано</option>
+                        {Object.entries(options[key]).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : [
+                        "constraints",
+                        "retry_policy",
+                        "error_handling",
+                        "comment",
+                      ].includes(key) ? (
+                      <textarea
+                        name={key}
+                        maxLength={1500}
+                        rows={3}
+                        defaultValue={row[key]}
+                      />
+                    ) : (
+                      <input
+                        name={key}
+                        maxLength={180}
+                        defaultValue={row[key]}
+                      />
+                    )}
+                  </label>
+                ))}
+              </FieldGroup>
               <button className="primary">Создать проект</button>
             </WorkspaceForm>
           </Sheet>

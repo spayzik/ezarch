@@ -21,6 +21,10 @@ assert(R13_PRIVATE && process.argv[2]);
 const evidence=resolve(process.argv[2]);
 const accounts=localSession(baseURL);
 const steps=[],changes=[],contexts=[],errors=[];
+function revision(){
+ try{return execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim();}catch{return null;}
+}
+const sha=revision();
 const expected=38;
 let phase="startup", browser;
 const children=[];
@@ -72,14 +76,14 @@ async function record(number,page,action,ids={}){
     item.screen=String(number).padStart(2,"0")+".jpg";
     item.path=new URL(page.url()).pathname;
     await page.evaluate(()=>document.fonts.ready);
-    await page.screenshot({path:resolve(evidence,item.screen),quality:82,mask:[page.locator('input[type=password],input[name=token]')]});
+    await page.screenshot({path:resolve(evidence,item.screen),quality:82,mask:[page.locator('input[type=password]:not(:placeholder-shown),input[name=token]')],maskColor:"#edf1f8"});
  }
  steps.push(item);
  console.log("PASS",number,action);
  await flush();
 }
 async function flush(){
- await writeFile(resolve(evidence,"route.json"),JSON.stringify({mode,steps,changes,errors,phase,complete:steps.length===expected&&!errors.length},null,2));
+ await writeFile(resolve(evidence,"route.json"),JSON.stringify({mode,sha,steps,changes,errors,phase,complete:steps.length===expected&&!errors.length},null,2));
 }
 async function signed(author,roles,mark=false){
  await author.waitForURL(/\/changes\/\d+$/);
@@ -396,6 +400,7 @@ async function main(){
  phase="complete";
  assert.equal(steps.length,expected);
  assert.deepEqual(errors,[]);
+ console.log("::notice title=Standalone browser::"+mode+" "+steps.length+"/38, "+changes.length+" independent approvals and publications");
 }
 const code="R13-CRM-001", suffix="R13", y=2024;
 async function finance(page){
@@ -830,8 +835,10 @@ print(json.dumps(dict(tables=len(first['tables']), sequences=len(first['sequence
 
 try{await main()}catch(e){
  errors.push({phase,last:steps.length,reason:e.name});
+ console.error("::error title=Local "+mode+"::Phase "+phase+" after step "+steps.length+" ("+e.name+")");
  console.error("Failed phase",phase,"after",steps.length,e.message.split("\n")[0].slice(0,128));
- console.error(e.stack?.split("\n").filter(x=>x.includes("r13-")).slice(-4).join("\n"));
+ const where=e.stack?.split("\n").filter(x=>x.includes("r13-")).slice(-4)||[];
+ for(const line of where)console.error("::error title=Local trace::"+line.trim());
  for (const ctx of contexts)for(const page of ctx.pages()){
    const alerts=await page.locator('[role=alert]').allTextContents().catch(()=>[]);
    if(alerts.length)console.error("Alerts",new URL(page.url()).pathname,alerts.map(a=>a.slice(0,120)));

@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
+      - run: python scripts/r13-copy.py
       - run: npm test
       - run: python -m unittest scripts.check_pilot
       - run: npx playwright install --with-deps chromium
@@ -275,8 +276,8 @@ jobs:
           command -v initdb
           R13_AUTH_ONLY=1 scripts/r13-core.sh "$RUNNER_TEMP/r13-auth"
           scripts/r13-core.sh "$RUNNER_TEMP/r13-core" || {
-            if test -f "$RUNNER_TEMP/r13-core/result.json"; then
-              python - "$RUNNER_TEMP/r13-core/result.json" <<'PY'
+            if test -f "$RUNNER_TEMP/r13-core/route.json"; then
+              python - "$RUNNER_TEMP/r13-core/route.json" <<'PY'
           import json,sys
           r=json.load(open(sys.argv[1]))
           print("::error title=Standalone browser::Last completed step "+str(len(r.get("steps",[]))))

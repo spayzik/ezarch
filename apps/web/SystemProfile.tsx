@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { FieldGroup } from "./RegistryFields";
 import { Link } from "react-router-dom";
 import { api } from "./main";
 import { Sheet } from "./Workspace";
@@ -144,7 +145,20 @@ function Fields({
   data: Row;
 }) {
   return Object.entries(fields).map(([field, label]) => (
-    <label key={field}>
+    <label
+      key={field}
+      className={
+        [
+          "description",
+          "capabilities",
+          "infrastructure",
+          "decision_basis",
+          "business_processes",
+        ].includes(field)
+          ? "fullField"
+          : undefined
+      }
+    >
       {label}
       {values[field] ? (
         <select name={field} defaultValue={data[field] ?? ""}>
@@ -215,13 +229,57 @@ function EditProfile({
   ctx: Context;
 }) {
   return (
-    <Sheet title={title}>
+    <Sheet wide title={title}>
       <WorkspaceForm
         draft={JSON.stringify(["system-profile", title, ctx.code, ctx.base])}
         closeOnSuccess
         onSubmit={(e) => submitProfile(e, ctx.path, ctx.base)}
       >
-        <Fields fields={fields} data={ctx.data} />
+        {fields === operation ? (
+          <>
+            {[
+              [
+                "Продукт и поддержка",
+                [
+                  "product_version",
+                  "technologies",
+                  "technology_status",
+                  "support_until",
+                  "decision_basis",
+                ],
+              ],
+              [
+                "Среды и инфраструктура",
+                [
+                  "dev_environment",
+                  "test_environment",
+                  "preprod_environment",
+                  "prod_environment",
+                  "infrastructure",
+                  "hosting",
+                  "operation_status",
+                ],
+              ],
+              [
+                "Восстановление и доступ",
+                ["rto_minutes", "rpo_minutes", "data_classification"],
+              ],
+            ].map(([label, keys]) => (
+              <FieldGroup key={String(label)} title={String(label)}>
+                <Fields
+                  fields={Object.fromEntries(
+                    (keys as string[]).map((k) => [k, fields[k]]),
+                  )}
+                  data={ctx.data}
+                />
+              </FieldGroup>
+            ))}
+          </>
+        ) : (
+          <FieldGroup title="Описание и ответственность">
+            <Fields fields={fields} data={ctx.data} />
+          </FieldGroup>
+        )}
         <button className="primary">Создать проект</button>
       </WorkspaceForm>
     </Sheet>

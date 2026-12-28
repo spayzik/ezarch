@@ -26,7 +26,7 @@ export default function CostEntry({
     selectCategory("infra");
     showAdvanced(false);
     setSplits([]);
-    restored.current=false;
+    restored.current = false;
   }
   return (
     <>
@@ -36,18 +36,29 @@ export default function CostEntry({
           onRestore={(values) => {
             change(String(values.get("currency") || "RUB"));
             selectCategory(String(values.get("category") || "infra"));
-            if(!restored.current){
-              restored.current=true;
-              const ids=new Set<number>();
-              for(const key of values.keys()){
-                const match=/^contract_(?:part|amount)_(\d+)$/.exec(key);
-                if(match)ids.add(Number(match[1]));
+            if (!restored.current) {
+              restored.current = true;
+              const ids = new Set<number>();
+              for (const key of values.keys()) {
+                const match = /^contract_(?:part|amount)_(\d+)$/.exec(key);
+                if (match) ids.add(Number(match[1]));
               }
-              if(ids.size){
+              if (ids.size) {
                 setSplits([...ids]);
-                nextSplit.current=Math.max(...ids)+1;
+                nextSplit.current = Math.max(...ids) + 1;
               }
-              if(ids.size || ["posted_on","billing_start","billing_end","primary_document","adjustment","correction_of"].some(k=>values.get(k)))showAdvanced(true);
+              if (
+                ids.size ||
+                [
+                  "posted_on",
+                  "billing_start",
+                  "billing_end",
+                  "primary_document",
+                  "adjustment",
+                  "correction_of",
+                ].some((k) => values.get(k))
+              )
+                showAdvanced(true);
             }
           }}
           onReset={reset}
@@ -101,8 +112,8 @@ export default function CostEntry({
               kind,
               period: Number(year),
               category: body.category,
-              frequency:body.frequency||null,
-              attribution:body.attribution||null,
+              frequency: body.frequency || null,
+              attribution: body.attribution || null,
               vendor: body.vendor,
               account: body.account,
               currency,
@@ -288,9 +299,18 @@ export default function CostEntry({
                 </label>
                 <label>
                   Дата проводки
-                  <input name="posted_on" type="date" min={year+"-01-01"} max="2100-12-31"/>
+                  <input
+                    name="posted_on"
+                    type="date"
+                    min={year + "-01-01"}
+                    max="2100-12-31"
+                  />
                 </label>
-                <p>Для корректировки прошлых лет выберите год исходного счёта в портфеле и укажите фактическую дату проводки. Расход изменится только за исходный год.</p>
+                <p>
+                  Для корректировки прошлых лет выберите год исходного счёта в
+                  портфеле и укажите фактическую дату проводки. Расход изменится
+                  только за исходный год.
+                </p>
                 {splits.map((id, i) => (
                   <fieldset key={id}>
                     <legend>Доля договора {i + 1}</legend>
@@ -315,11 +335,18 @@ export default function CostEntry({
                     <button
                       type="button"
                       onClick={(event) => {
-                        for(const input of event.currentTarget.closest("fieldset")?.querySelectorAll("input")||[]){
-                          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")?.set?.call(input,"");
-                          input.dispatchEvent(new Event("input",{bubbles:true}));
+                        for (const input of event.currentTarget
+                          .closest("fieldset")
+                          ?.querySelectorAll("input") || []) {
+                          Object.getOwnPropertyDescriptor(
+                            HTMLInputElement.prototype,
+                            "value",
+                          )?.set?.call(input, "");
+                          input.dispatchEvent(
+                            new Event("input", { bubbles: true }),
+                          );
                         }
-                        setSplits(splits.filter((value) => value !== id))
+                        setSplits(splits.filter((value) => value !== id));
                       }}
                     >
                       Убрать долю {i + 1}
