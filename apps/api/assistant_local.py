@@ -105,24 +105,59 @@ def authorize_question(text):
 
 
 def field_in_flow(c, user, terms, environment):
-    """Disambiguate a field and step only when exactly one visible pair matches."""
+    """Match the field only against a visible step or one of its two systems."""
     rows = c.execute(
         f"""select p.id from {visible(user, "fields")} p join {visible(user, "flows")} f on f.id=p.flow
-      where (((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver))
-        or ((p.data->>'path'=%s or p.id=%s) and %s in (f.id,f.data->>'local_code',f.sender,f.receiver)))
-      and (%s::text is null or f.data->>'environment'=%s) limit 2""",
-        (
-            terms[0],
-            terms[0],
-            terms[1],
-            terms[1],
-            terms[1],
-            terms[0],
-            environment,
-            environment,
-        ),
+        join {visible(user, "systems")} sender on sender.id=f.sender
+        join {visible(user, "systems")} receiver on receiver.id=f.receiver
+        where exists(
+            select 1 from (values (%s::text,%s::text),(%s,%s)) as hint(field,context)
+            where hint.field in (p.id,p.data->>'path')
+              and hint.context in (f.id,f.data->>'local_code',f.sender,f.receiver,
+                                    sender.data->>'name',receiver.data->>'name'))
+        and (%s::text is null or f.data->>'environment'=%s) limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
     ).fetchall()
     return rows[0]["id"] if len(rows) == 1 else None
+
+
+def flow_and_system(c, user, terms, environment):
+    """A suggested endpoint is a hypothesis, never a filter on the actual route."""
+    rows = c.execute(
+        f"""select f.id from {visible(user, "flows")} f
+       where (%s::text is null or f.data->>'environment'=%s) and exists (
+        select 1 from (values (%s::text,%s::text),(%s,%s)) hint(step,system)
+        join {visible(user, "systems")} s on hint.system in (s.id,s.data->>'name')
+        where hint.step in (f.id,f.data->>'local_code')) limit 2""",
+        (environment, environment, terms[0], terms[1], terms[1], terms[0]),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+def system_by_name(c, user, text):
+    # Only an exact visible name in the object position can supply an ID.
+    name = re.search(
+        r"(?i:\b(?:систем[аыуеой]*|ИС))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
+        text.strip(),
+    )
+    if not name:
+        return None
+    rows = c.execute(
+        f"""select id from {visible(user, "systems")}
+      where lower(data->>'name')=lower(%s) limit 2""",
+        (name[1].rstrip(" ."),),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
+def asks_field_type(text):
+    return bool(
+        re.search(
+            r"\bтип(?:а|у|е|ом|ы)?\b|\bформат(?:а|у|е|ом)?\b|\bdata type\b",
+            text,
+            re.IGNORECASE,
+        )
+    )
 
 
 def flow_in_exchange(c, user, terms, environment):
@@ -137,7 +172,7 @@ def flow_in_exchange(c, user, terms, environment):
 
 def marker(text):
     match = re.search(
-        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|запросу|проект(?:а|е|у|ом)?)\s+([\w.-]+)',
+        r'[«"]([^»"]+)[»"]|(?:маркер\w*|слов\w*|фраз\w*|термин\w*|запросу|проект(?:а|е|у|ом)?)\s+([\w.-]+)',
         text,
         re.IGNORECASE,
     )
@@ -159,7 +194,7 @@ def resolve(
         if not keyword:
             # A single title, possibly following a preposition or colon.
             title = re.search(
-                r"\bдокумент\w*\s*:?\s+(?:(?:про|о|об)\s+)?([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
+                r"(?i:\b(?:документ\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
                 text,
             )
             if title:
@@ -225,7 +260,9 @@ def resolve(
         or (not entity_kind and re.search(r"[a-z][A-Z]", arg))
     ):
         upstream, downstream = directions
-        if not downstream and has(r"трассиров|прослед|отслед|путь"):
+        if not downstream and (
+            asks_field_type(t) or has(r"трассиров|прослед|отслед|путь")
+        ):
             return "trace_field", arg
         if upstream and downstream:
             return None

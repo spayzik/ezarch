@@ -5,7 +5,7 @@ from datetime import timedelta
 import httpx
 import pytest
 from test_assistant_hybrid import ask
-from test_core import client
+from test_core import client, post
 
 from apps.api.assistant import select_local_intent
 from apps.api.core import tx
@@ -183,3 +183,89 @@ def test_retry_provider_only_on_short_temporary_rejection(
             call()
     assert len(sent) == 1 + retries
     assert sent[0]["json"]["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_field_schema_and_route_roles_are_not_interchangeable():
+    with tx() as c:
+        seed(c, include_routes=True)
+    for question in [
+        "Уточните тип данных для Price на шаге A3",
+        "Какой тип у поля Price по контракту?",
+    ]:
+        answer = ask("analyst", question, include_objects=True)
+        assert answer["tool"] == "trace_field"
+        assert any(
+            "Decimal(18,2)" in fact and link.startswith("/data/FLD-31?")
+            for fact, link in answer["facts"]
+        )
+    answer = ask("analyst", "Покажи происхождение effectiveDate", include_objects=True)
+    assert answer["facts"][0][1] == "/contracts?flow=F-A4&revision=1"
+    assert any(
+        "PriceDate" in fact and link == "/contracts?flow=F-A3&revision=1"
+        for fact, link in answer["facts"]
+    )
+    linked = ask(
+        "analyst",
+        "Какие изменения затронет переименование Currency на стороне источника?",
+    )
+    assert linked["tool"] == "impact_analysis" and any(
+        "currencyCode" in x for x, _ in linked["facts"]
+    )
+    assert (
+        ask("analyst", "Куда передают значение quantity из F-A1?")["resolved_argument"]
+        == "FLD-12"
+    )
+    assert (
+        ask("analyst", "Куда передают значение quantity из F-B1?")["outcome"]
+        == "clarify"
+    )
+    assert (
+        ask("analyst", "Откуда приходит значение effectiveDate в DealSystem?")[
+            "resolved_argument"
+        ]
+        == "FLD-43"
+    )
+    assert (
+        ask("analyst", "Какие поля передаются на шаге A1 или A2?")["outcome"]
+        == "clarify"
+    )
+    route = ask("analyst", "Поток A3 направлен в DealSystem? Покажи концы потока.")
+    assert route["tool"] == "describe_flow" and "ERP → ESB" in route["facts"][0][0]
+    assert (
+        ask("sales_reader", "Поток A3 направлен в DealSystem? Покажи концы потока.")[
+            "facts"
+        ]
+        == []
+    )
+
+
+def test_named_system_and_missing_document_marker(monkeypatch):
+    with tx() as c:
+        seed(c, include_routes=True)
+    assert post(
+        "documents",
+        "analyst",
+        {
+            "system_id": "ERP",
+            "title": "Порядок",
+            "source": "DEMO",
+            "body": "Запрос Иней направляется группе поддержки.",
+        },
+    ).is_success
+    monkeypatch.setenv("LLM_URL", "http://127.0.0.1:8888/v1")
+    monkeypatch.setenv("LLM_MODEL", "controlled")
+    monkeypatch.setattr(
+        httpx, "post", lambda *a, **kw: pytest.fail("Unnecessary model generation")
+    )
+    assert (
+        ask("analyst", "Найдите нужный фрагмент в документах")["outcome"] == "clarify"
+    )
+    docs = ask("analyst", "Что сказано в инструкции про Иней?")
+    assert any(
+        "Иней" in fact and href.startswith("/documents/")
+        for fact, href in docs["facts"]
+    )
+    assert (
+        ask("reader", "Кто отвечает за систему Склад?")["facts"][0][1] == "/systems/WMS"
+    )
+    assert not ask("sales_reader", "Кто отвечает за систему Склад?")["facts"]

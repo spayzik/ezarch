@@ -100,7 +100,7 @@ SUBJECTS = {
 }
 SOURCE_DIRECTION = r"откуда|источник|исходн\w*|происхожден|происходит|первоначальн|из какого|от какого|родословн|поступа|приш[её]|приход|upstream|origin"
 MASTER = r"\bмастер"
-DOWNSTREAM = r"получател|потребител|потребля|следующ|получающ|правке|меня[ею]|сменит|замен|задет|влияет|после\b|дальше|дальнейш|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
+DOWNSTREAM = r"получател|потребител|потребля|следующ|получающ|правке|меня[ею]|поменя|переимен|сменит|замен|задет|влияет|после\b|дальше|дальнейш|далее|\bкуда|повлия|влияни|затрон|слом|измен|использу|переда[ёе]тся|завис|смен[аеыу]|downstream|impact"
 TRANSFORMATION = r"правил|преобразован|маппинг|мэппинг|transform"
 CATALOG_REFERENCE = r"каталог|реестр|карточк|catalog|registry"
 OWNERSHIP = r"владел|ответствен|закрепл|\bowner\b"
@@ -115,7 +115,11 @@ SERVICE_EFFECT = r"затрон|последств|влияни|завис|impac
 
 
 def field_directions(text):
-    source = bool(re.search(SOURCE_DIRECTION, text, re.IGNORECASE))
+    # "На стороне источника" locates a change. It does not ask for origin.
+    direction_text = re.sub(
+        r"на стороне (?:системы[- ])?источника", "", text, flags=re.IGNORECASE
+    )
+    source = bool(re.search(SOURCE_DIRECTION, direction_text, re.IGNORECASE))
     downstream = bool(re.search(DOWNSTREAM, text, re.IGNORECASE))
     master = bool(re.search(MASTER, text, re.IGNORECASE))
     # A request for the next transform can include its master. The mapping
@@ -487,6 +491,7 @@ def execute(
     period_days=None,
     map_system=False,
     process_system=None,
+    field_details=False,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -735,6 +740,7 @@ def execute(
         truncated = len(hits) > 10
         participants = {}
         objects = {}
+        upstream_contracts = {}
         for hit in hits[:10]:
             paths = walk(
                 c,
@@ -763,8 +769,44 @@ def execute(
                         link,
                     ]
                 )
+                if (
+                    include_routes
+                    and tool == "trace_field"
+                    and a["flow_id"] != b["flow_id"]
+                ):
+                    upstream_contracts[a["external_id"]] = a
                 if include_objects and not historical:
                     objects.setdefault(b["external_id"], (a, b))
+        # The transformation belongs to the destination contract. Cite the
+        # producer's own version separately; keep the original action first.
+        for source in upstream_contracts.values():
+            facts.append(
+                [
+                    f"Исходное поле · {source['path']} · {source['type']} · {source['flow_id']} · v{source['contract_version']}",
+                    "/contracts?"
+                    + urlencode({"flow": source["flow_id"], "revision": rev}),
+                ]
+            )
+        if field_details and not historical and hits:
+            details = c.execute(
+                f"""select p.id,p.data from {visible(user, "fields")} p
+                join {visible(user, "flows")} f on f.id=p.flow
+                join {visible(user, "systems")} s on s.id=p.master
+                where p.id=any(%s) order by p.id=%s desc,p.data->>'path'=%s desc,p.id""",
+                ([hit["id"] for hit in hits[:10]], q, q),
+            ).fetchall()
+            for row in details:
+                info = row["data"]
+                facts.append(
+                    [
+                        f"Тип поля · {info['path']} · {info['type']} · {info['flow_id']} · v{info['contract_version']}",
+                        "/data/"
+                        + quote(row["id"], safe="")
+                        + "?"
+                        + urlencode({"flow": info["flow_id"], "revision": rev}),
+                    ]
+                )
+                objects.pop(row["id"], None)
         if objects:
             # The current field is a second destination. Keep the historical
             # contract first and recheck all three visible resources.
@@ -824,7 +866,11 @@ def execute(
                 else "Нет подтверждённых преобразований поля."
             )
         else:
-            gap = "Показаны опубликованные правила. Проверьте, сможет ли получатель принять новый формат."
+            gap = (
+                "Типы приведены по опубликованным контрактам."
+                if field_details
+                else "Показаны опубликованные правила. Проверьте, сможет ли получатель принять новый формат."
+            )
         if truncated or len(facts) > 20:
             gap = "Показана часть пути. " + gap
         facts = facts[:20]
@@ -994,7 +1040,12 @@ def run(user, data):
         and len(terms) == 2
         and not data.get("revision")
         and subjects <= {"describe_flow"}
-        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+        and (
+            re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+            or any(field_directions(q))
+            or assistant_local.asks_field_type(q)
+            or re.search(r"значени", q, re.IGNORECASE)
+        )
     ):
         with tx() as c:
             field = assistant_local.field_in_flow(c, user, terms, environment)
@@ -1011,9 +1062,27 @@ def run(user, data):
     ):
         with tx() as c:
             flow = assistant_local.flow_in_exchange(c, user, terms, environment)
+            if (
+                not flow
+                and subjects == {"describe_flow"}
+                and re.search(r"\b(?:поток|шаг|маршрут)\w*\s+[-\w.]+", q, re.IGNORECASE)
+            ):
+                flow = assistant_local.flow_and_system(c, user, terms, environment)
         if flow:
             terms = [flow]
             entity_kind = "flow"
+    if (
+        automatic
+        and routing != "model"
+        and not entity
+        and not terms
+        and subjects <= {"search_catalog"}
+    ):
+        with tx() as c:
+            code = assistant_local.system_by_name(c, user, q)
+        if code:
+            terms = [code]
+            entity_kind = "system"
     aggregate = (
         assistant_local.collection(q, subjects)
         if automatic and routing != "model" and not entity and not terms
@@ -1051,6 +1120,13 @@ def run(user, data):
                         entity_kind,
                         field_directions(assistant_local.normalize(q)),
                     )
+            if (
+                not local
+                and "search_documents" in subjects
+                and not terms
+                and not entity
+            ):
+                return unknown(user, "Укажите название документа или фразу для поиска.")
             if local:
                 require(local[0] in tools(user), "Запрос недоступен для этой роли")
             if not local and (
@@ -1256,6 +1332,9 @@ def run(user, data):
             and bool(re.search(r"карт[еуы]", data["query"], re.IGNORECASE)),
             process_system=process_system,
             include_objects=data.get("include_objects", False),
+            field_details=tool == "trace_field"
+            and data.get("include_objects", False)
+            and assistant_local.asks_field_type(data["query"]),
             system=system,
             kind=kind,
             comparison=comparison,
