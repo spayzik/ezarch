@@ -78,6 +78,15 @@ $env:EZ_FEEDS='[]'
 $env:EZ_DATASET='enterprise'
 $env:EZ_FACTORY_DEMO='1'
 $env:LLM_URL=$null
+$env:LLM_MODEL=$null
+if ($env:EZARCH_MODEL_ENV -and $Action -in 'Start','Doctor') {
+    foreach ($line in Get-Content -LiteralPath $env:EZARCH_MODEL_ENV) {
+        if (!$line -or $line.StartsWith('#')) { continue }
+        if ($line -notmatch '^(LLM_URL|LLM_MODEL|LLM_FORMAT|LLM_TIMEOUT_SECONDS)=(.+)$') { throw 'Проверьте параметры модели' }
+        [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process')
+    }
+    if ($env:LLM_URL -notmatch '^https://[a-zA-Z0-9._-]+(:[0-9]+)?/v1$' -or !$env:LLM_MODEL) { throw 'Проверьте HTTPS-адрес и название модели' }
+}
 $env:PROMETHEUS_URL=$null
 $env:GRAFANA_URL=$null
 $dc=@('compose','-p',$project)

@@ -36,6 +36,18 @@ if [[ ! -e "$conf" ]]; then
 fi
 unset DB_PASSWORD SESSION_SECRET EZ_SETUP_TOKEN COMPOSE_PROFILES
 export EZ_PORT=$port EZ_PG_PORT=56594 EZ_IMAGE="$project:local" EZ_DATASET=enterprise EZ_FACTORY_DEMO=1 EZ_FEEDS='[]' PROMETHEUS_URL='' GRAFANA_URL='' LLM_URL='' LLM_MODEL=''
+if [[ -n ${EZARCH_MODEL_ENV:-} && ( "$action" == start || "$action" == doctor ) ]]; then
+  [[ -f "$EZARCH_MODEL_ENV" && -r "$EZARCH_MODEL_ENV" ]] || { echo 'Файл параметров модели недоступен'; exit 1; }
+  unset LLM_URL LLM_MODEL LLM_FORMAT LLM_TIMEOUT_SECONDS
+  while IFS= read -r line || [[ -n $line ]]; do
+    [[ -z "$line" || "$line" == '#'* ]] && continue
+    case "$line" in
+      LLM_URL=*|LLM_MODEL=*|LLM_FORMAT=*|LLM_TIMEOUT_SECONDS=*) export "$line" ;;
+      *) echo 'Недопустимый параметр модели';exit 1;;
+    esac
+  done < "$EZARCH_MODEL_ENV"
+  [[ ${LLM_URL:-} =~ ^https://[a-zA-Z0-9._-]+(:[0-9]+)?/v1$ && -n ${LLM_MODEL:-} ]] || { echo 'Проверьте HTTPS-адрес модели и её название'; exit 1; }
+fi
 dc=(docker compose -p "$project" "${args[@]}" -f compose.limits.yaml --env-file "$conf")
 "${dc[@]}" config --quiet
 base="http://127.0.0.1:$port"
