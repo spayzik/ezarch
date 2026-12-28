@@ -45,8 +45,8 @@ export default function Access() {
   const { domains, hidden } = policy;
   return (
     <>
-      {!session.demo && session.local && <PrincipalAccess />}
-      <h1>Права аудитора</h1>
+      {!session.demo && session.local && <><h1>Пользователи и роли</h1><PrincipalAccess /></>}
+      {!session.demo && session.local ? <h2>Права аудитора</h2> : <h1>Права аудитора</h1>}
       <p>
         Область доступа · версия {policy.version}. Без выбранных доменов доступ
         к реестру закрыт. Поток виден только при доступе к обеим сторонам.
