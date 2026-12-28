@@ -332,7 +332,7 @@ export function MapLayer({
                       back: mapLink(params.toString(), active.external_id),
                     }}
                   >
-                    Контракт {data.contract.version} · рев.{" "}
+                    Контракт {data.contract.version} · версия{" "}
                     {data.contract.revision}
                   </Link>
                   <label>

@@ -172,7 +172,11 @@ def context(c, user, flow, environment, revision, at, layer, period, field):
             (result["revision"], flow, user in roles[1:5], flow),
         ).fetchall()
     if layer != "architecture" and not result["items"]:
-        result["gap"] = "По выбранным условиям нет данных"
+        result["gap"] = (
+            "В журнале обеих систем нет событий"
+            if layer == "state"
+            else "По выбранным условиям нет данных"
+        )
     if len(result["items"]) > 25:
         result.update(truncated=True, items=result["items"][:25])
     return result

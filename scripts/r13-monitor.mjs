@@ -216,6 +216,14 @@ try {
     );
     assert.equal(recovered.incident_episode.recovery_event, log.recovery);
     log.seconds = recovered.incident_episode.observed_seconds;
+    await page
+      .locator("#impact")
+      .getByText("Возможное влияние на процесс")
+      .first()
+      .waitFor();
+    await page
+      .getByRole("region", { name: "Интервал по наблюдениям" })
+      .scrollIntoViewIfNeeded();
     await shot("closed");
     await page.goto("/monitoring?env=PROD&event=" + event);
     await link.waitFor();

@@ -451,7 +451,7 @@ export default function Monitoring() {
           {e.instance} · {e.fact} · {e.team}
           {e.source && (
             <small>
-              {e.source} · рев. {e.revision}
+              {e.source} · версия {e.revision}
             </small>
           )}
           {e.classification !== "Факт" && e.source && (
