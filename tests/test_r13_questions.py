@@ -269,3 +269,56 @@ def test_named_system_and_missing_document_marker(monkeypatch):
         ask("reader", "Кто отвечает за систему Склад?")["facts"][0][1] == "/systems/WMS"
     )
     assert not ask("sales_reader", "Кто отвечает за систему Склад?")["facts"]
+
+
+def test_object_questions_preserve_field_scope_and_selected_endpoints():
+    with tx() as c:
+        seed(c, include_routes=True)
+        c.execute(
+            "update systems set data=data || jsonb_build_object('name','QuoteDesk') where id='CPQ'"
+        )
+    answer = ask("analyst", "Кто мастер поля PriceDate из F-A3?", include_objects=True)
+    assert any(
+        "ERP" in line and url.startswith("/data/FLD-33?")
+        for line, url in answer["facts"]
+    )
+    impact = ask(
+        "analyst",
+        "Что затронет смена формата у выбранного поля?",
+        entity_kind="field",
+        entity="FLD-32",
+    )
+    assert any(
+        "currencyCode" in line and url.startswith("/contracts?flow=F-A3&")
+        for line, url in impact["facts"]
+    )
+    assert (
+        ask("analyst", "Какой тип поля absentKey в потоке F-A3?")["outcome"]
+        == "no_data"
+    )
+    assert ask("reader", "Какой тип поля Currency в потоке F-A3?").get("error")
+    # The auditor starts with no granted domain. This must not change for demos.
+    masked = ask("auditor", "Кто мастер у PriceDate?", include_objects=True)
+    assert not masked["facts"]
+    flows = ask(
+        "reader", "Назови исходящие потоки в ERP", entity="ESB", entity_kind="system"
+    )
+    assert flows["facts"] and all("ESB → ERP" in line for line, _ in flows["facts"])
+    assert (
+        ask("reader", "Кто отвечает за шаг а3 в INT-142?")["resolved_argument"]
+        == "F-A3"
+    )
+    assert (
+        ask("finance", "Посчитай TCO конкретной системы без кода")["outcome"]
+        == "clarify"
+    )
+    assert ask("finance", "Плановые расходы на QuoteDesk")["resolved_argument"] == "CPQ"
+    assert ask("director", "Сравни возможности CRM и CPQ")["outcome"] == "answer"
+    service = ask("ops", "Какие сервисы затронул инцидент erp-01?", environment="PROD")
+    assert any(
+        "Закупочная цена" in line and url.startswith("/monitoring?env=PROD&")
+        for line, url in service["facts"]
+    )
+    assert not ask(
+        "ops", "Какие сервисы затронул инцидент erp-01?", environment="TEST"
+    )["facts"]

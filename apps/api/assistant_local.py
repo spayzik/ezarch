@@ -104,6 +104,44 @@ def authorize_question(text):
     )
 
 
+def qualified_missing_field(c, user, terms, environment):
+    """Distinguish a missing name from a field that belongs to a different step."""
+    rows = c.execute(
+        f"""select hint.field from (values (%s::text,%s::text),(%s,%s)) hint(field,step)
+       join {visible(user, "flows")} f on hint.step in (f.id,f.data->>'local_code')
+       where (%s::text is null or f.data->>'environment'=%s)
+       and not exists(select 1 from {visible(user, "fields")} x
+         where x.id=hint.field or lower(x.data->>'path')=lower(hint.field))
+       and not exists(select 1 from {visible(user, "flows")} other
+         where hint.field in (other.id,other.data->>'local_code'))
+       limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
+    ).fetchall()
+    return rows[0]["field"] if len(rows) == 1 else None
+
+
+def step_code(text):
+    # Normalize lookalike Cyrillic letters only in an explicitly named local step.
+    m = re.search(r"\bшаг\w*\s+([авсекмнортху]\d{1,5})\b", text, re.IGNORECASE)
+    return (
+        m[1].upper().translate(str.maketrans("АВСЕКМНОРТХУ", "ABCEKMHOPTXY"))
+        if m
+        else None
+    )
+
+
+def finance_system(c, user, name):
+    # Resolve exact visible names only. A shortened or ambiguous name must not
+    # expand the request to the entire portfolio.
+    domains = allowed_domains(c, user)
+    rows = c.execute(
+        """select id from systems where (id=%s or lower(data->>'name')=lower(%s))
+        and (%s::text[] is null or data->>'domain'=any(%s)) order by id=%s desc limit 2""",
+        (name, name, domains, domains, name),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 or rows and rows[0]["id"] == name else name
+
+
 def field_in_flow(c, user, terms, environment):
     """Match the field only against a visible step or one of its two systems."""
     rows = c.execute(
@@ -260,6 +298,10 @@ def resolve(
         or (not entity_kind and re.search(r"[a-z][A-Z]", arg))
     ):
         upstream, downstream = directions
+        if has(r"преобразован|маппинг|мэппинг") and not has(
+            r"куда|дальше|смен[ае]|измен|потребител|влия|затрон"
+        ):
+            return "trace_field", arg
         if not downstream and (
             asks_field_type(t) or has(r"трассиров|прослед|отслед|путь")
         ):
@@ -291,7 +333,7 @@ def resolve(
             else "trace_field"
         ), arg
     if "incident_timeline" in subjects:
-        if has(r"влияни|завис|затрон") and not has(r"доказ|причин"):
+        if has(r"влия|завис|затрон|пострада") and not has(r"доказ|причин"):
             return "service_impact", arg
         return ("incident_timeline", environment) if environment else None
     if (
@@ -320,7 +362,7 @@ def resolve(
     if has(r"зависим|зависит|затрон|depends|dependenc"):
         return ("dependencies", arg) if environment else None
     if (
-        has(r"систем|карточк|владел|назначен|команд|каталог|owner|system")
+        has(r"систем|карточк|владел|назначен|команд|каталог|домен|owner|system|domain")
         or entity_kind == "system"
     ):
         if has(r"интеграц|обмен|поток|interfac|flows") and not has(

@@ -255,6 +255,7 @@ def service_evidence(c, system):
             result.append(
                 {
                     "label": path["process"],
+                    "service": path["service"],
                     "status": "Подтверждено" if path["id"] in confirmed else "Возможно",
                     "evidence": confirmed.get(path["id"], path["evidence"]),
                     "instance": incident["instance"],

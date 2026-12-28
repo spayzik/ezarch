@@ -95,7 +95,7 @@ SUBJECTS = {
     "review_links": r"неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
     "incident_timeline": r"инцидент|сбо[йяеию]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
     "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|\bмест[ао]?\b|\b(license|renewal)s?\b",
-    "compare_capabilities": r"функци|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
+    "compare_capabilities": r"функци|(?:сопостав|сравн)\w*[^?]{0,20}возможност|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
     "calculate_tco": r"фактическ\w* (расход|затрат)|расход(?!ят|ил)|бюджет|затрат|тратим|потрачен|стоимост|смет[аеыу]|запланир|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
 SOURCE_DIRECTION = r"откуда|источник|исходн\w*|происхожден|происходит|первоначальн|из какого|от какого|родословн|поступа|приш[её]|приход|upstream|origin"
@@ -491,6 +491,7 @@ def execute(
     period_days=None,
     map_system=False,
     process_system=None,
+    other_system=None,
     field_details=False,
 ):
     require(tool in tools(user))
@@ -576,8 +577,9 @@ def execute(
     elif tool == "system_flows":
         rows = c.execute(
             f"""select id,data from {visible(user, "flows")} where (sender=%s or receiver=%s)
+            and (%s::text is null or (sender=%s and receiver=%s))
             and (%s::text is null or data->>'environment'=%s) order by id limit 21""",
-            (q, q, environment, environment),
+            (q, q, other_system, q, other_system, environment, environment),
         ).fetchall()
         facts = [
             [
@@ -741,6 +743,7 @@ def execute(
         participants = {}
         objects = {}
         upstream_contracts = {}
+        source_impacts = {}
         for hit in hits[:10]:
             paths = walk(
                 c,
@@ -775,6 +778,12 @@ def execute(
                     and a["flow_id"] != b["flow_id"]
                 ):
                     upstream_contracts[a["external_id"]] = a
+                if (
+                    include_routes
+                    and tool == "impact_analysis"
+                    and a["flow_id"] != b["flow_id"]
+                ):
+                    source_impacts[key] = (a, b)
                 if include_objects and not historical:
                     objects.setdefault(b["external_id"], (a, b))
         # The transformation belongs to the destination contract. Cite the
@@ -783,6 +792,14 @@ def execute(
             facts.append(
                 [
                     f"Исходное поле · {source['path']} · {source['type']} · {source['flow_id']} · v{source['contract_version']}",
+                    "/contracts?"
+                    + urlencode({"flow": source["flow_id"], "revision": rev}),
+                ]
+            )
+        for source, target in source_impacts.values():
+            facts.append(
+                [
+                    f"Изменение {source['path']} в {source['flow_id']} затронет правило передачи в {target['flow_id']} · {target['path']}",
                     "/contracts?"
                     + urlencode({"flow": source["flow_id"], "revision": rev}),
                 ]
@@ -799,7 +816,7 @@ def execute(
                 info = row["data"]
                 facts.append(
                     [
-                        f"Тип поля · {info['path']} · {info['type']} · {info['flow_id']} · v{info['contract_version']}",
+                        f"{info['path']} · {info['type']} · мастер {info['master_id']} · {info['flow_id']} · v{info['contract_version']}",
                         "/data/"
                         + quote(row["id"], safe="")
                         + "?"
@@ -891,14 +908,21 @@ def execute(
             period_days=period_days,
         )
     elif tool == "service_impact":
+        match = c.execute(
+            """select distinct system from instances where id=%s
+                        and (%s::text is null or environment=%s) limit 2""",
+            (q, environment, environment),
+        ).fetchall()
+        service_system = match[0]["system"] if len(match) == 1 else q
         facts = [
             [
-                f"{x['status']} · {x['occurred']} · {x['environment']} · {x['label']} · {x['evidence']}",
+                f"{x['status']} · {x['occurred']} · {x['environment']} · {x['service']} · {x['label']} · {x['evidence']}",
                 "/monitoring?"
                 + urlencode({"env": x["environment"], "event": x["event"]}),
             ]
-            for x in service_evidence(c, q)
-            if not environment or x["environment"] == environment
+            for x in service_evidence(c, service_system)
+            if (not environment or x["environment"] == environment)
+            and (not match or x["instance"] == q)
         ]
         gap = (
             "Оценка относится к зафиксированному инциденту. Текущее состояние проверяется отдельно."
@@ -987,6 +1011,7 @@ def run(user, data):
     if not tool and data.get("routing", "model") != "model":
         terms = assistant_local.arguments(terms)
     automatic = not tool
+    other_system = None
     routing = data.get("routing", "model")
     local = None
     fallback = False
@@ -1034,6 +1059,40 @@ def run(user, data):
         require(tool in tools(user))
     if (
         automatic
+        and user not in field_roles
+        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+        and subjects <= {"describe_flow"}
+    ):
+        require(False, "Запрос недоступен для этой роли")
+    if automatic and routing != "model":
+        if (
+            subjects == {"calculate_tco"}
+            and not terms
+            and not entity
+            and re.search(
+                r"одн(?:ой|у)\s+(?:\w+\s+)?систем|код[^.?!]{0,20}не указ|конкретн\w* систем",
+                q,
+                re.IGNORECASE,
+            )
+        ):
+            return unknown(user, "Укажите код или название системы для расчёта.")
+        if subjects == {"describe_flow"}:
+            step = assistant_local.step_code(q)
+            if step and step not in terms:
+                terms.append(step)
+            if (
+                entity_kind == "system"
+                and entity
+                and len(terms) == 1
+                and terms[0] != entity
+                and re.search(
+                    r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE
+                )
+            ):
+                other_system = terms[0]
+                terms = []
+    if (
+        automatic
         and routing != "model"
         and user in field_roles
         and not entity
@@ -1042,6 +1101,7 @@ def run(user, data):
         and subjects <= {"describe_flow"}
         and (
             re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+            or re.search(TRANSFORMATION, q, re.IGNORECASE)
             or any(field_directions(q))
             or assistant_local.asks_field_type(q)
             or re.search(r"значени", q, re.IGNORECASE)
@@ -1049,6 +1109,17 @@ def run(user, data):
     ):
         with tx() as c:
             field = assistant_local.field_in_flow(c, user, terms, environment)
+            if (
+                not field
+                and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
+                and (
+                    assistant_local.asks_field_type(q)
+                    or re.search(EXISTENCE, q, re.IGNORECASE)
+                )
+            ):
+                field = assistant_local.qualified_missing_field(
+                    c, user, terms, environment
+                )
         if field:
             terms = [field]
             entity_kind = "field"
@@ -1317,6 +1388,17 @@ def run(user, data):
         ):
             processes.check_reader(c, user)
             process_system = q
+        if tool in {"calculate_tco", "compare_capabilities"}:
+            if comparison:
+                comparison = [
+                    assistant_local.finance_system(c, user, value)
+                    for value in comparison
+                ]
+                if len(set(comparison)) != len(comparison):
+                    return unknown(user, "Укажите разные системы для сравнения.")
+            if system:
+                system = assistant_local.finance_system(c, user, system)
+                q = system
         answer = execute(
             c,
             user,
@@ -1331,10 +1413,14 @@ def run(user, data):
             map_system=automatic
             and bool(re.search(r"карт[еуы]", data["query"], re.IGNORECASE)),
             process_system=process_system,
+            other_system=other_system,
             include_objects=data.get("include_objects", False),
             field_details=tool == "trace_field"
             and data.get("include_objects", False)
-            and assistant_local.asks_field_type(data["query"]),
+            and (
+                assistant_local.asks_field_type(data["query"])
+                or re.search(MASTER, data["query"], re.IGNORECASE)
+            ),
             system=system,
             kind=kind,
             comparison=comparison,
