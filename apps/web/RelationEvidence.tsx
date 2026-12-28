@@ -88,10 +88,10 @@ function Pairs() {
               className="row"
             >
               <div>
-                <strong>
+                <b>
                   {r.sender || "Отправитель неизвестен"} →{" "}
                   {r.receiver || "Получатель неизвестен"}
-                </strong>
+                </b>
                 <p>
                   {labels[r.state]}
                   {r.observed &&

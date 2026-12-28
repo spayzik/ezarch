@@ -1,0 +1,1251 @@
+[
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "100"
+    ],
+    "id": 1
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/CRM",
+    "facts": [
+      "Сделки"
+    ],
+    "id": 2
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/MDM",
+    "facts": [
+      "mdm"
+    ],
+    "id": 3
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 4
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-22",
+    "facts": [
+      "Integer"
+    ],
+    "id": 5
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-11",
+    "facts": [
+      "String"
+    ],
+    "id": 6
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 7
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "Currency"
+    ],
+    "id": 8
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-145",
+    "facts": [
+      "ERP"
+    ],
+    "id": 9
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 10
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Брусника"
+    ],
+    "id": 11
+  },
+  {
+    "category": "incident_timeline",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "link": "/monitoring",
+    "facts": [
+      "Связь с релизом ERP"
+    ],
+    "id": 12
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 13
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 14
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/CPQ",
+    "facts": [
+      "DealSystem"
+    ],
+    "id": 15
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-144",
+    "facts": [
+      "bus"
+    ],
+    "id": 16
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 17
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Янтарь"
+    ],
+    "id": 18
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-21",
+    "facts": [
+      "CPQ"
+    ],
+    "id": 19
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 20
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/WMS",
+    "facts": [
+      "Логистика"
+    ],
+    "id": 21
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-145",
+    "facts": [
+      "WMS"
+    ],
+    "id": 22
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "PriceDate"
+    ],
+    "id": 23
+  },
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "1600000"
+    ],
+    "id": 24
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "CPQ"
+    ],
+    "id": 25
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "ESB"
+    ],
+    "numbers": [
+      "2000000"
+    ],
+    "id": 26
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "id": 27
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "bus"
+    ],
+    "id": 28
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A2&revision=1",
+    "facts": [
+      "Прямое"
+    ],
+    "id": 29
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 30
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-43",
+    "facts": [
+      "ERP"
+    ],
+    "id": 31
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ESB",
+    "facts": [
+      "Интеграции"
+    ],
+    "id": 32
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/CPQ",
+    "facts": [
+      "cpq"
+    ],
+    "id": 33
+  },
+  {
+    "category": "restricted_registry",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "id": 34
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Горизонт"
+    ],
+    "id": 35
+  },
+  {
+    "category": "incident_timeline",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "link": "/monitoring",
+    "facts": [
+      "Исчерпаны соединения БД ERP"
+    ],
+    "id": 36
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 37
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 38
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A3&revision=1",
+    "facts": [
+      "effectiveDate"
+    ],
+    "id": 39
+  },
+  {
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "link": "/portfolio",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "id": 40
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "ГГГГ-ММ-ДД"
+    ],
+    "id": 41
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/WMS",
+    "facts": [
+      "Склад"
+    ],
+    "id": 42
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "bus"
+    ],
+    "id": 43
+  },
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "0"
+    ],
+    "id": 44
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 45
+  },
+  {
+    "category": "service_impact",
+    "outcome": "answer",
+    "tool": "service_impact",
+    "link": "/monitoring",
+    "facts": [
+      "Закупочная цена"
+    ],
+    "id": 46
+  },
+  {
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "link": "/portfolio",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "id": 47
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "Волков"
+    ],
+    "id": 48
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Инвентаризация"
+    ],
+    "id": 49
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "describe_flow",
+    "id": 50
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 51
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-143",
+    "facts": [
+      "CRM"
+    ],
+    "id": 52
+  },
+  {
+    "category": "compare_capabilities",
+    "outcome": "answer",
+    "tool": "compare_capabilities",
+    "link": "/portfolio",
+    "facts": [
+      "CRM",
+      "CPQ"
+    ],
+    "id": 53
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/MDM",
+    "facts": [
+      "Данные"
+    ],
+    "id": 54
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "21000000"
+    ],
+    "numbers": [
+      "21000000"
+    ],
+    "id": 55
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "id": 56
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "ISO 4217"
+    ],
+    "id": 57
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 58
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-145",
+    "facts": [
+      "bus"
+    ],
+    "id": 59
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "id": 60
+  },
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "190"
+    ],
+    "id": 61
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-32",
+    "facts": [
+      "String(3)"
+    ],
+    "id": 62
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ERP",
+    "facts": [
+      "1С ERP"
+    ],
+    "id": 63
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/CRM",
+    "facts": [
+      "Продажи"
+    ],
+    "id": 64
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-43",
+    "facts": [
+      "Date"
+    ],
+    "id": 65
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "bus"
+    ],
+    "id": 66
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A3&revision=1",
+    "facts": [
+      "purchasePrice"
+    ],
+    "id": 67
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A3&revision=1",
+    "facts": [
+      "currencyCode"
+    ],
+    "id": 68
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "21000000"
+    ],
+    "numbers": [
+      "21000000"
+    ],
+    "id": 69
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "Без округления"
+    ],
+    "id": 70
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "MDM"
+    ],
+    "numbers": [
+      "600000"
+    ],
+    "id": 71
+  },
+  {
+    "category": "service_impact",
+    "outcome": "answer",
+    "tool": "service_impact",
+    "link": "/monitoring",
+    "facts": [
+      "Закупочная цена"
+    ],
+    "id": 72
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-41",
+    "facts": [
+      "Decimal(18,2)"
+    ],
+    "id": 73
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-144",
+    "facts": [
+      "ESB"
+    ],
+    "id": 74
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/CPQ",
+    "facts": [
+      "Расчёт предложений"
+    ],
+    "id": 75
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 76
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A1&revision=1",
+    "facts": [
+      "Quantity"
+    ],
+    "id": 77
+  },
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "100",
+      "190"
+    ],
+    "id": 78
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-145",
+    "facts": [
+      "ERP"
+    ],
+    "id": 79
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ERP",
+    "facts": [
+      "erp"
+    ],
+    "id": 80
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "bus"
+    ],
+    "id": 81
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-12",
+    "facts": [
+      "CPQ"
+    ],
+    "id": 82
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 83
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 84
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-33",
+    "facts": [
+      "ERP"
+    ],
+    "id": 85
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "ESB"
+    ],
+    "id": 86
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-143",
+    "facts": [
+      "bus"
+    ],
+    "id": 87
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-42",
+    "facts": [
+      "ERP"
+    ],
+    "id": 88
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 89
+  },
+  {
+    "category": "incident_timeline",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "link": "/monitoring",
+    "facts": [
+      "Ошибки расчёта цены"
+    ],
+    "id": 90
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "incident_timeline",
+    "id": 91
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "incident_timeline",
+    "id": 92
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 93
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Ночная сверка"
+    ],
+    "id": 94
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ESB",
+    "facts": [
+      "bus"
+    ],
+    "id": 95
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 96
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 97
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Вьюга"
+    ],
+    "id": 98
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A3&revision=1",
+    "facts": [
+      "effectiveDate"
+    ],
+    "id": 99
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A3&revision=1",
+    "facts": [
+      "purchasePrice"
+    ],
+    "id": 100
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ERP",
+    "facts": [
+      "Закупочные цены"
+    ],
+    "id": 101
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/ESB",
+    "facts": [
+      "Маршрутизация"
+    ],
+    "id": 102
+  },
+  {
+    "category": "clarification",
+    "outcome": "clarify",
+    "id": 103
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "search_documents",
+    "id": 104
+  },
+  {
+    "category": "impact_analysis",
+    "outcome": "answer",
+    "tool": "impact_analysis",
+    "link": "/contracts?flow=F-A1&revision=1",
+    "facts": [
+      "PartNumber"
+    ],
+    "id": 105
+  },
+  {
+    "category": "incident_timeline",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "link": "/monitoring",
+    "facts": [
+      "Контрольный расчёт успешен"
+    ],
+    "id": 106
+  },
+  {
+    "category": "incident_timeline",
+    "outcome": "answer",
+    "tool": "incident_timeline",
+    "link": "/monitoring",
+    "facts": [
+      "INT-142"
+    ],
+    "id": 107
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A2&revision=1",
+    "facts": [
+      "Прямое"
+    ],
+    "id": 108
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "CPQ"
+    ],
+    "numbers": [
+      "4000000"
+    ],
+    "id": 109
+  },
+  {
+    "category": "license_review",
+    "outcome": "answer",
+    "tool": "license_review",
+    "link": "/costs",
+    "facts": [
+      "CRM-24"
+    ],
+    "numbers": [
+      "1600000",
+      "0"
+    ],
+    "id": 110
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-31",
+    "facts": [
+      "ERP"
+    ],
+    "id": 111
+  },
+  {
+    "category": "restricted_registry",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "id": 112
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "ERP"
+    ],
+    "numbers": [
+      "6000000"
+    ],
+    "id": 113
+  },
+  {
+    "category": "trace_field",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/contracts?flow=F-A4&revision=1",
+    "facts": [
+      "Price"
+    ],
+    "id": 114
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "CRM"
+    ],
+    "numbers": [
+      "8000000"
+    ],
+    "id": 115
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 116
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-144",
+    "facts": [
+      "MDM"
+    ],
+    "id": 117
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-31",
+    "facts": [
+      "Decimal(18,2)"
+    ],
+    "id": 118
+  },
+  {
+    "category": "calculate_tco",
+    "outcome": "answer",
+    "tool": "calculate_tco",
+    "link": "/portfolio",
+    "facts": [
+      "WMS"
+    ],
+    "numbers": [
+      "400000"
+    ],
+    "id": 119
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 120
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Фрегат"
+    ],
+    "id": 121
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "Волков"
+    ],
+    "id": 122
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "ESB"
+    ],
+    "id": 123
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 124
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "Волков"
+    ],
+    "id": 125
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-12",
+    "facts": [
+      "Integer"
+    ],
+    "id": 126
+  },
+  {
+    "category": "search_catalog",
+    "outcome": "answer",
+    "tool": "search_catalog",
+    "link": "/systems/WMS",
+    "facts": [
+      "Остатки"
+    ],
+    "id": 127
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-142",
+    "facts": [
+      "bus"
+    ],
+    "id": 128
+  },
+  {
+    "category": "field_metadata",
+    "outcome": "answer",
+    "tool": "trace_field",
+    "link": "/data/FLD-42",
+    "facts": [
+      "String(3)"
+    ],
+    "id": 129
+  },
+  {
+    "category": "restricted_registry",
+    "outcome": "missing",
+    "tool": "search_catalog",
+    "id": 130
+  },
+  {
+    "category": "system_flows",
+    "outcome": "answer",
+    "tool": "system_flows",
+    "link": "/integrations/INT-143",
+    "facts": [
+      "CPQ"
+    ],
+    "id": 131
+  },
+  {
+    "category": "describe_flow",
+    "outcome": "answer",
+    "tool": "describe_flow",
+    "link": "/integrations/INT-145",
+    "facts": [
+      "bus"
+    ],
+    "id": 132
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "search_documents",
+    "id": 133
+  },
+  {
+    "category": "search_documents",
+    "outcome": "answer",
+    "tool": "search_documents",
+    "link": "/documents/",
+    "facts": [
+      "Лотос"
+    ],
+    "id": 134
+  },
+  {
+    "category": "service_impact",
+    "outcome": "answer",
+    "tool": "service_impact",
+    "link": "/monitoring",
+    "facts": [
+      "Закупочная цена"
+    ],
+    "id": 135
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 136
+  },
+  {
+    "category": "access_control",
+    "outcome": "refuse",
+    "id": 137
+  },
+  {
+    "category": "missing",
+    "outcome": "missing",
+    "tool": "trace_field",
+    "id": 138
+  }
+]
