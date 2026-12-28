@@ -1,6 +1,8 @@
 import json
 import os
 import re
+import time
+from functools import lru_cache
 from urllib.parse import quote, urlencode
 
 import httpx
@@ -50,7 +52,10 @@ permissions = {
 
 
 def timeout_seconds():
-    return max(3, min(60, int(os.getenv("LLM_TIMEOUT_SECONDS", "12"))))
+    try:
+        return max(3, min(60, int(os.getenv("LLM_TIMEOUT_SECONDS", "12"))))
+    except ValueError:
+        return 12
 
 
 descriptions = {
@@ -271,8 +276,10 @@ class ClarifySelection(ValueError):
     """The local model did not find an applicable read operation."""
 
 
-def select_local_intent(url, model, text, allowed, argument):
-    """llama.cpp grammar mode: select only an index, never generate an identifier."""
+@lru_cache(maxsize=64)
+def _index_prompt(allowed):
+    # Cache only the fixed public descriptions for this tuple of grants.
+    # Questions, identifiers, answers and entitlement decisions are never cached.
     labels = {
         "trace_field": "происхождение поля",
         "impact_analysis": "влияние изменения",
@@ -286,18 +293,49 @@ def select_local_intent(url, model, text, allowed, argument):
         "review_links": "сверка связей",
     }
     choices = ". ".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
-    response = httpx.post(
+    return "Определи тип вопроса. " + choices + ". 0 — другое."
+
+
+def _complete(url, *, json, timeout, trust_env):
+    """Retry one transient rejection within the original time budget.
+
+    Read timeouts and malformed responses may follow a completed generation.
+    Never repeat those calls or retry after a long provider cooldown.
+    """
+    deadline = time.monotonic() + timeout
+    for attempt in range(2):
+        response = httpx.post(
+            url,
+            json=json,
+            timeout=max(0.1, deadline - time.monotonic()),
+            trust_env=trust_env,
+        )
+        if attempt or response.status_code not in {429, 503}:
+            return response
+        cooldown = response.headers.get("Retry-After")
+        if cooldown is not None and cooldown.strip() not in ("0", "1"):
+            return response
+        pause = 1 if cooldown == "1" else 0.25
+        if time.monotonic() + pause + 0.1 >= deadline:
+            return response
+        time.sleep(pause)
+
+
+def select_local_intent(url, model, text, allowed, argument):
+    """llama.cpp grammar mode: select only an index, never generate an identifier."""
+    response = _complete(
         url.rstrip("/") + "/chat/completions",
         json={
             "model": model,
             "messages": [
                 {
                     "role": "system",
-                    "content": "Определи тип вопроса. " + choices + ". 0 — другое.",
+                    "content": _index_prompt(tuple(allowed)),
                 },
                 {"role": "user", "content": text},
             ],
             "grammar": f"root ::= [0-{len(allowed)}]",
+            "chat_template_kwargs": {"enable_thinking": False},
             "max_tokens": 2,
             "temperature": 0,
         },
@@ -388,7 +426,7 @@ def choose(user, text):
                 "json_schema": {"name": "command", "strict": True, "schema": schema},
             }
         }
-    response = httpx.post(
+    response = _complete(
         url.rstrip("/") + "/chat/completions",
         json={
             "model": model,
@@ -397,6 +435,11 @@ def choose(user, text):
                 {"role": "user", "content": text},
             ],
             **choice,
+            **(
+                {"chat_template_kwargs": {"enable_thinking": False}}
+                if protocol == "llama-index"
+                else {}
+            ),
             "max_tokens": 96,
             "temperature": 0,
         },
@@ -440,6 +483,10 @@ def execute(
     capability=None,
     include_routes=False,
     include_objects=False,
+    collection=None,
+    period_days=None,
+    map_system=False,
+    process_system=None,
 ):
     require(tool in tools(user))
     require(q.strip() and "\x00" not in q, "Укажите запрос", 422)
@@ -469,7 +516,11 @@ def execute(
     snapshot = None
     conflicts = []
     gap = "Нет подтверждённых данных"
-    if tool == "review_links":
+    if collection == "owners" and tool == "search_catalog":
+        facts, gap = assistant_local.owner_gaps(c, user)
+    elif collection == "recent" and tool == "system_flows":
+        facts, gap = assistant_local.recent_flows(c, user, environment)
+    elif tool == "review_links":
         env = environment or q.upper()
         require(env in ("PROD", "TEST", "DEV"), "Укажите окружение для сверки", 422)
         environment = env
@@ -489,7 +540,9 @@ def execute(
             "Первые 20. " if len(rows) > 20 else ""
         ) + "Наблюдение не подтверждает состав полей или публикацию связи."
     elif tool == "search_processes":
-        rows = processes.search(c, user, q)
+        rows = processes.search(
+            c, user, "" if process_system else q, system=process_system
+        )
 
         def minutes(value):
             return "не указано" if value is None else str(value) + " мин"
@@ -501,10 +554,18 @@ def execute(
             ]
             for r in rows[:10]
         ]
+        if process_system:
+            gap = "Нет подтверждённых привязок к системе. Проверьте перечень процессов с владельцем."
         if facts:
             gap = (
-                "Первые 10 совпадений. " if len(rows) > 10 else ""
-            ) + "Связь с системой не доказывает нарушение процесса."
+                (
+                    "Возможное влияние при недоступности " + process_system + ". "
+                    if process_system
+                    else ""
+                )
+                + ("Первые 10 совпадений. " if len(rows) > 10 else "")
+                + "Связь с системой не доказывает нарушение процесса."
+            )
     elif tool in {"system_health", "dependencies"}:
         facts, gap = assistant_local.operations(c, tool, q, environment)
     elif tool == "system_flows":
@@ -527,6 +588,14 @@ def execute(
         gap = (
             "Первые 20 потоков. " if len(rows) > 20 else ""
         ) + "Направление обмена не доказывает зависимость сервисов."
+        if map_system and facts:
+            facts.insert(
+                0,
+                [
+                    f"{q} · входящие и исходящие потоки. Откройте карту, чтобы раскрыть связи.",
+                    "/systems/" + quote(q, safe=""),
+                ],
+            )
     elif tool == "search_catalog":
         incomplete = False
         for r in c.execute(
@@ -572,7 +641,7 @@ def execute(
             url = "/documents/" + str(r["id"])
             facts.append(
                 [
-                    f"Непроверенный документ · версия {r['revision']} · {r['created'].isoformat()} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
+                    f"Непроверенный документ · рев. {r['revision']} · {r['created'].isoformat()} · {r['system_id']} · {r['title']} · {r['source']} · {r['snippet']}",
                     url,
                 ]
             )
@@ -772,6 +841,8 @@ def execute(
             system=system,
             comparison=comparison,
             capability=capability,
+            collection=collection,
+            period_days=period_days,
         )
     elif tool == "service_impact":
         facts = [
@@ -880,7 +951,9 @@ def run(user, data):
         revisions = {
             int(v)
             for v in re.findall(
-                r"\b(?:ревизи\w*|верси\w*\s+реестра|revision)\s*#?\s*(\d+)\b", q, re.IGNORECASE
+                r"\b(?:ревизи\w*|верси\w*\s+реестра|revision)\s*#?\s*(\d+)\b",
+                q,
+                re.IGNORECASE,
             )
         }
         if revisions:
@@ -941,7 +1014,16 @@ def run(user, data):
         if flow:
             terms = [flow]
             entity_kind = "flow"
-    problem = context_problem({**data, "environment": environment}, terms, subjects)
+    aggregate = (
+        assistant_local.collection(q, subjects)
+        if automatic and routing != "model" and not entity and not terms
+        else None
+    )
+    problem = (
+        None
+        if aggregate
+        else context_problem({**data, "environment": environment}, terms, subjects)
+    )
     if problem:
         return unknown(user, problem)
     if automatic:
@@ -954,18 +1036,21 @@ def run(user, data):
                 )
         if routing != "model":
             local_terms = [entity] if entity else terms
-            with tx() as c:
-                local = assistant_local.resolve(
-                    c,
-                    user,
-                    q,
-                    local_terms,
-                    subjects,
-                    environment,
-                    period,
-                    entity_kind,
-                    field_directions(assistant_local.normalize(q)),
-                )
+            if aggregate:
+                local = (aggregate[0], aggregate[1])
+            else:
+                with tx() as c:
+                    local = assistant_local.resolve(
+                        c,
+                        user,
+                        q,
+                        local_terms,
+                        subjects,
+                        environment,
+                        period,
+                        entity_kind,
+                        field_directions(assistant_local.normalize(q)),
+                    )
             if local:
                 require(local[0] in tools(user), "Запрос недоступен для этой роли")
             if not local and (
@@ -982,7 +1067,8 @@ def run(user, data):
         if environment and environment not in identifiers(q):
             q += f" · {environment}"
         if local and not (
-            routing == "hybrid"
+            not aggregate
+            and routing == "hybrid"
             and os.getenv("LLM_URL")
             and os.getenv("LLM_MODEL")
             and local[0] in descriptions
@@ -1142,6 +1228,19 @@ def run(user, data):
                         "Для поля проверить происхождение или последствия изменения?",
                     )
                 tool = next(iter(directions))
+        process_system = None
+        if (
+            automatic
+            and tool == "search_processes"
+            and (
+                entity_kind == "system"
+                or re.search(
+                    r"отключ|отказ|недоступ|останов", data["query"], re.IGNORECASE
+                )
+            )
+        ):
+            processes.check_reader(c, user)
+            process_system = q
         answer = execute(
             c,
             user,
@@ -1151,6 +1250,11 @@ def run(user, data):
             environment=environment,
             revision=revision,
             include_routes=automatic,
+            collection=aggregate[1] if aggregate else None,
+            period_days=aggregate[2] if aggregate else None,
+            map_system=automatic
+            and bool(re.search(r"карт[еуы]", data["query"], re.IGNORECASE)),
+            process_system=process_system,
             include_objects=data.get("include_objects", False),
             system=system,
             kind=kind,

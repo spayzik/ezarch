@@ -139,6 +139,121 @@ def license_facts(c, user, period, q):
     return facts, gap, refs, details
 
 
+def renewal_calendar(c, user, days):
+    from datetime import timedelta
+
+    today = c.execute("select current_date today").fetchone()["today"]
+    end = today + timedelta(days=days)
+    domains = allowed_domains(c, user)
+    # The license register carries a renewal date, not a contractual expiry.
+    rows = c.execute(
+        """
+    select l.contract,l.system, l.terms->>'renewal' renewal, l.terms->>'review_by' review_by,
+           left(l.terms->>'as_of',4) period
+    from licenses l join systems s on s.id=l.system
+    where (%s::text[] is null or s.data->>'domain'=any(%s))
+      and l.terms->>'renewal' between %s and %s
+    order by renewal,l.contract limit 21""",
+        (domains, domains, today.isoformat(), end.isoformat()),
+    ).fetchall()
+    facts = []
+    details = []
+    for row in rows[:20]:
+        facts.append(
+            [
+                f"{row['system']} · договор {row['contract']} · продление {row['renewal']} · уведомить до {row['review_by'] or 'не задано'}",
+                "/costs?"
+                + urlencode({"period": row["period"], "contract": row["contract"]}),
+            ]
+        )
+        details.append(
+            {
+                "system": row["system"],
+                "reference": row["contract"],
+                "basis": "Плановая дата продления " + row["renewal"],
+            }
+        )
+    gap = f"С {today.isoformat()} по {end.isoformat()} включительно. Дата продления лицензии не подтверждает окончание договора."
+    if not rows:
+        gap = "В этом интервале нет доступных продлений лицензий. " + gap
+    if len(rows) > 20:
+        gap = "Первые 20 продлений. " + gap
+    return facts, gap, {x["system"] for x in details}, details
+
+
+def savings_report(c, user, period):
+    data = report(c, period, "plan", user=user)
+    link = "/portfolio?" + urlencode({"period": period, "kind": "plan"})
+    confirmed = data["exact_confirmed"]
+    potential = data["exact_potential"]
+    if confirmed is None and potential is None:
+        return (
+            [],
+            f"За {period} год нет доступных оценок или подтверждённых сумм.",
+            set(),
+            [],
+        )
+
+    def money(amount):
+        return "нет данных" if amount is None else str(amount) + " ₽"
+
+    facts = [
+        [
+            f"За {period} год · подтверждено {money(confirmed)} · потенциал {money(potential)}",
+            link,
+        ]
+    ]
+    details = []
+    for item in data["renewals"]:
+        amount = item["potential"]
+        proof = item["document"]
+        details.append(
+            {
+                "system": item["system"],
+                "reference": item["contract"],
+                "amount": amount,
+                "proof": proof,
+                "basis": f"Лицензии · подтверждено {money(item['confirmed'])}",
+            }
+        )
+        if len(facts) < 20:
+            facts.append(
+                [
+                    f"{item['system']} · {item['contract']} · потенциал {money(amount)} · подтверждено {money(item['confirmed'])} · "
+                    + (proof or "нет документа"),
+                    "/costs?"
+                    + urlencode({"period": period, "contract": item["contract"]}),
+                ]
+            )
+    for item in data["initiatives"]:
+        if item["conflict"]:
+            continue
+        realized = item["realization"]
+        if not realized and not (
+            item["status"] == "candidate" and not item["contract"]
+        ):
+            continue
+        amount = realized["net"] if realized else item["amount"]
+        label = "Подтверждённый эффект" if realized else "Потенциал"
+        details.append(
+            {
+                "system": item["system"],
+                "reference": item["source"],
+                "amount": str(amount),
+                "proof": realized["document"] if realized else None,
+                "basis": label,
+            }
+        )
+        if len(facts) < 20:
+            facts.append(
+                [f"{item['system']} · {item['source']} · {label} {money(amount)}", link]
+            )
+    gap = "В расчёте только доступные записи. Потенциал не входит в подтверждённую сумму. Для подтверждения нужны фактические расходы и документ."
+    if len(details) > 19:
+        gap += " Показаны первые 19 оснований."
+    return facts, gap, {d["system"] for d in details}, details
+
+
 def financial_answer(
     c,
     user,
@@ -152,8 +267,14 @@ def financial_answer(
     system=None,
     comparison=None,
     capability=None,
+    collection=None,
+    period_days=None,
 ):
-    if tool == "license_review":
+    if tool == "license_review" and collection == "savings":
+        facts, gap, refs, details = savings_report(c, user, period)
+    elif tool == "license_review" and collection == "renewals":
+        facts, gap, refs, details = renewal_calendar(c, user, period_days)
+    elif tool == "license_review":
         facts, gap, refs, details = license_facts(c, user, period, argument)
     else:
         d = report(c, period, kind, user=user)

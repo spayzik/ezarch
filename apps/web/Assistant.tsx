@@ -530,7 +530,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               }
               const primary = (
                 <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
-                  {fact} <br />
+                  {fact.replace(/^Непроверенный документ · рев\. /, "Непроверенный документ · версия ")} <br />
                   {url.startsWith("/contracts?")
                     ? "Показать путь"
                     : url.startsWith("/data/")

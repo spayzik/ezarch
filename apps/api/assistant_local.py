@@ -2,6 +2,7 @@
 
 import re
 from difflib import get_close_matches
+from urllib.parse import quote, urlencode
 
 from .core import field_roles, require, visible
 from .initiatives import allowed_domains
@@ -273,6 +274,12 @@ def resolve(
         return "describe_flow", arg
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):
         return ("system_health", arg) if environment else None
+    if entity_kind == "system" and (
+        has(r"связан|связывает|взаимодейств|обменива")
+        or has(r"карт[уеы]")
+        and has(r"зависим|поток|связ")
+    ):
+        return "system_flows", arg
     if has(r"зависим|зависит|затрон|depends|dependenc"):
         return ("dependencies", arg) if environment else None
     if (
@@ -342,3 +349,86 @@ def operations(c, tool, q, env):
     if len(rows) > 10:
         gap = "Первые 10 экземпляров. " + gap
     return facts, gap
+
+
+def collection(text, subjects):
+    """Recognize unscoped questions that can be answered without an entity ID."""
+    t = normalize(text)
+    if subjects == {"license_review"}:
+        days = re.search(r"\b(\d{1,3})\s*(?:дней|дня|день|суток)\b", t)
+        if days and re.search(r"заканч|заверш|истека|истеч|продл|оканч|оконч", t):
+            return "license_review", "renewals", int(days[1])
+        if re.search(r"сэконом|экономи|сокра[тщ]", t) and not re.search(
+            r"\b(договор|лиценз|мест)", t
+        ):
+            return "license_review", "savings", None
+    if (
+        (not subjects or subjects == {"search_catalog"})
+        and re.search(r"систем|\bис\b|карточ", t)
+        and re.search(
+            r"(?:нет|без|отсутств\w*|не назнач\w*|не указан\w*)\s+(?:ответствен|владель|команд)",
+            t,
+        )
+    ):
+        return "search_catalog", "owners", None
+    if (
+        subjects == {"describe_flow"}
+        and re.search(r"измен|обнов|добав", t)
+        and re.search(r"за\s+(?:последн\w*\s+)?месяц\b", t)
+    ):
+        return "system_flows", "recent", None
+    return None
+
+
+def owner_gaps(c, user):
+    rows = c.execute(f"""select id,data->>'name' as name from {visible(user, "systems")} s
+                where s.data->>'lifecycle' is distinct from 'archived'
+                and nullif(btrim(s.data->>'owner_group'),'') is null
+                order by name,id limit 21""").fetchall()
+    facts = [
+        [
+            f"{x['name']} · не назначена команда владельца",
+            "/systems/" + quote(x["id"], safe=""),
+        ]
+        for x in rows[:20]
+    ]
+    gap = "Проверены команды владельцев действующих систем. Персональные назначения учитываются отдельно."
+    if not facts:
+        gap = "Среди доступных действующих систем карточек без команды владельца не найдено."
+    return facts, ("Первые 20 систем. " if len(rows) > 20 else "") + gap
+
+
+def recent_flows(c, user, environment):
+    # A contract snapshot alone is not evidence that the route changed.
+    require(user in ("analyst", "architect", "sender", "receiver"))
+    rows = c.execute(
+        f"""
+        with edits as (
+            select d->1->>'external_id' id, max(ch.published_at) changed
+            from changes ch cross join lateral jsonb_array_elements(ch.body) d
+            where ch.status='published' and ch.published_at between now()-interval '1 month' and now()
+              and d->>0='flows' group by 1
+        )
+        select f.id, f.data, e.changed from edits e join {visible(user, "flows")} f on f.id=e.id
+        where (%s::text is null or f.data->>'environment'=%s)
+        order by e.changed desc,f.id limit 21""",
+        (environment, environment),
+    ).fetchall()
+    facts = []
+    for row in rows[:20]:
+        flow = row["data"]
+        facts.append(
+            [
+                f"{flow['interaction_name']} · {flow['sender']} → {flow['receiver']} · {flow['environment']} · {row['changed'].isoformat()}",
+                "/integrations/"
+                + quote(flow["interaction_id"], safe="")
+                + "?"
+                + urlencode({"flow": row["id"]}),
+            ]
+        )
+    gap = "Публикации за месяц до даты ответа, включая новые потоки. Изменения только состава полей не включены."
+    if not facts:
+        gap = (
+            "За последний месяц не найдено опубликованных изменений доступных потоков."
+        )
+    return facts, ("Первые 20 потоков. " if len(rows) > 20 else "") + gap
