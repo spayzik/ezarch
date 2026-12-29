@@ -19,6 +19,7 @@ from .assistant_intents import (
     authorize_subject,
     context_problem,
     object_tokens,
+    requests_lineage,
     unknown,
 )
 from .core import event, field_roles, require, roles, tx, visible
@@ -137,6 +138,12 @@ def field_directions(text):
     ):
         return True, False
     source = bool(re.search(SOURCE_DIRECTION, direction_text, re.IGNORECASE))
+    if (
+        source
+        and re.search(r"\bот\b.+?\bдо\s+(?:получател|потребител)", text, re.IGNORECASE)
+        and re.search(r"цепочк|пут[ьи]|маршрут", text, re.IGNORECASE)
+    ):
+        return True, False
     # In "which rule is used" the predicate refers to the transformation.
     # Preserve all independent clues about consumers, changes and next steps.
     dependency_text = re.sub(
@@ -216,15 +223,20 @@ def subjects_for(user, text):
             text,
             re.IGNORECASE,
         )
-        and not re.search(FIELD_REFERENCE, text, re.IGNORECASE)
+        and not requests_lineage(text)
     ):
         subjects.add("review_links")
-    if "search_processes" in subjects and subjects <= {
-        "search_processes",
-        "describe_flow",
-        "incident_timeline",
-    }:
-        subjects = {"search_processes"}
+    if "search_processes" in subjects:
+        # A business process may be named after contracts or licenses.
+        # Neither the title nor a second domain in a compound request
+        # can grant access to the process or its links.
+        require("search_processes" in tools(user), "Запрос недоступен для этой роли")
+        if not re.search(
+            r"бюджет|расход|экономи|стоимост|потенциал|затрат|сумм[аеыу]|\bTCO\b",
+            text,
+            re.IGNORECASE,
+        ):
+            subjects = {"search_processes"}
     if "search_documents" in subjects and not subjects.intersection(
         {"license_review", "calculate_tco"}
     ):
@@ -1167,7 +1179,7 @@ def _run(user, data, mapping):
         if (
             re.search(FIELD_REFERENCE, q, re.IGNORECASE)
             and re.search(
-                r"(?:имя|наименовани\w*|названи\w*)\s+(?:пока\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню))|(?:одн\w*|один) из (?:полей|атрибутов|реквизитов)",
+                r"(?:имя|код|наименовани\w*|названи\w*)\s+(?:(?:поля|атрибута|реквизита)\s+)?(?:(?:пока|ещ[её])\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню|определ\w*))|(?:одн\w*|один) из (?:полей|атрибутов|реквизитов)",
                 q,
                 re.IGNORECASE,
             )

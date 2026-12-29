@@ -260,7 +260,7 @@ def resolve(
         if not keyword:
             # A single title, possibly following a preposition or colon.
             title = re.search(
-                r"(?i:\b(?:документ\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
+                r"(?i:\b(?:документ\w*|материал\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
                 text,
             )
             if title:
@@ -287,6 +287,13 @@ def resolve(
             )
             name = match[1].strip(" .?!") if match else None
         return ("search_processes", name) if name else None
+    if (
+        user in field_roles
+        and arg
+        and has(r"пут[ьи] данных|цепочк\w* преобразован")
+        and not subjects
+    ):
+        return ("impact_analysis" if directions[1] else "trace_field"), arg
     if not subjects and has(r"\b(?:выделен|ассигнован|заложен|профинансир)"):
         return "calculate_tco", arg or str(period)
     if arg and user in ("finance", "director") and not subjects:

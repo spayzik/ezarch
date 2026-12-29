@@ -224,3 +224,24 @@ def test_field_forms_and_value_paths_keep_role_boundary():
     assert subjects_for(
         "finance", "Укажи основание и значение стоимости по договору"
     ) == {"license_review"}
+
+
+def test_process_named_for_a_contract_has_independent_permissions():
+    from apps.api.assistant import subjects_for
+
+    for question in (
+        "Стадии процесса заключения договоров",
+        "Кто владелец бизнес-процесса «Продление лицензий»?",
+        "Какой SLA процесса запуска нового договора?",
+    ):
+        with pytest.raises(HTTPException) as exc:
+            subjects_for("finance", question)
+        assert exc.value.status_code == 403
+        assert subjects_for("ops", question) == {"search_processes"}
+    assert "review_links" not in subjects_for(
+        "sender", "Покажи происхождение totalCost, не сверил название"
+    )
+    assert subjects_for("analyst", "Что сверять в TEST?") == {"review_links"}
+    assert subjects_for("finance", "Стоимость лицензий по договору") == {
+        "license_review"
+    }
