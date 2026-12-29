@@ -213,12 +213,17 @@ def external_references(c, removed):
         union select system_id from documents union select system from instances
         union select system from costs union select system from licenses union select system from functions
         union select system from initiatives union select system from allocations
+        union select jsonb_object_keys(layout) from saved_views
+        union select plan->>'system' from scenarios union select plan->>'replacement' from scenarios
         union select target from schedules where kind='system' union select system_code from owner_requests""",
         ),
         (
             "flows",
             """select flow id from incident_paths union select flow from operational_links
         union select flow from route_links union select flow from saved_views
+        union select f->>'external_id' from scenarios cross join lateral
+          jsonb_array_elements(case when jsonb_typeof(plan->'affected')='array'
+              then plan->'affected' else '[]'::jsonb end) f
         union select f.id from flows f join assignments a on f.data->>'interaction_id'=a.interaction""",
         ),
     ):
@@ -575,7 +580,7 @@ def prepare_publication(c, row):
         # Re-evaluate the preview under locks, including references created
         # after signing that do not advance the architecture revision.
         c.execute("""lock table systems,flows,fields,mapping,events,owner_requests,
-                     assignments,schedules in share row exclusive mode""")
+                     assignments,schedules,saved_views,scenarios in share row exclusive mode""")
         for kind in columns:
             ids = [
                 key.split(":", 1)[1]

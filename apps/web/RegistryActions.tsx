@@ -592,7 +592,11 @@ export default function RegistryActions({
               reset();
             }}
           >
-            Вернуть в список · {x}
+            Вернуть в список ·{" "}
+            {x.replace(
+              /^(flows|fields|systems|mapping):/,
+              (_, kind) => labels[kind] + " · ",
+            )}
           </button>
         ))}
         <button

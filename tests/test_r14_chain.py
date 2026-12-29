@@ -195,3 +195,20 @@ def test_undo_preserves_later_edits_and_rejects_overlapping_ones(monkeypatch):
         ).status_code
         == 409
     )
+
+
+def test_preserve_layout_only_member_and_do_not_disclose_view_owner():
+    plan = chain()
+    post(
+        "views",
+        "architect",
+        {
+            "title": "Закрытая раскладка",
+            "flow": "S",
+            "layout": {k: {"x": x, "y": 0} for x, k in enumerate("ABC")},
+            "viewport": {"x": 0, "y": 0, "zoom": 1},
+        },
+    ).raise_for_status()
+    r = preview(plan)
+    assert r["withdrawn"] == []
+    assert "systems:C" in r["protected"] and "Закрытая раскладка" not in str(r)
