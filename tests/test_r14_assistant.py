@@ -26,3 +26,38 @@ def test_scope_and_object_class():
     assert ask("director", "Экономия на лицензиях за 2026 год")["facts"]
     assert ask("director", "Поиск процессов «Сверка отчётов»")["outcome"] == "no_data"
     assert ask("analyst", "Куда идёт поток INT-142?")["outcome"] == "clarify"
+
+
+def test_explicit_model_requires_a_real_choice_even_for_a_collection(monkeypatch):
+    from apps.api import assistant
+    import httpx
+
+    post(
+        "setup",
+        data={"name": "Test", "domain": "D", "dataset": "enterprise", "demo": True},
+    ).raise_for_status()
+    monkeypatch.setenv("LLM_URL", "http://localhost")
+    monkeypatch.setenv("LLM_FORMAT", "llama-index")
+    monkeypatch.setenv("LLM_MODEL", "controlled")
+    calls = []
+
+    def other(url, **kwargs):
+        calls.append(kwargs["json"])
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"choices": [{"message": {"content": "0"}}]},
+        )
+
+    monkeypatch.setattr(assistant, "_complete", other)
+    for question in (
+        "Где повторяются функции?",
+        "Сколько можно сэкономить на лицензиях?",
+        "Какие связи сейчас на проверке?",
+    ):
+        result = run(
+            "architect" if "связи" in question else "director",
+            {"query": question, "routing": "model", "tool": ""},
+        )
+        assert result["outcome"] == "clarify" and not result["facts"]
+    assert len(calls) == 3

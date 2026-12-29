@@ -130,6 +130,10 @@ def field_directions(text):
         text,
         flags=re.IGNORECASE,
     )
+    if source:
+        dependency_text = re.sub(
+            r"\bполучател\w*\s+получа\w*", "", dependency_text, flags=re.IGNORECASE
+        )
     downstream = bool(re.search(DOWNSTREAM, dependency_text, re.IGNORECASE))
     master = bool(re.search(MASTER, text, re.IGNORECASE))
     # A request for the next transform can include its master. The mapping
@@ -230,6 +234,16 @@ def subjects_for(user, text):
 def candidates(user, values, text):
     # No catalog, documents, observations or membership data leave the server.
     subjects = subjects_for(user, text)
+    if (
+        subjects == {"describe_flow"}
+        and len(values) == 1
+        and not assistant_local.step_code(text)
+    ):
+        with tx() as c:
+            if c.execute(
+                f"select 1 from {visible(user, 'systems')} where id=%s", (values[0],)
+            ).fetchone():
+                return {"system_flows"}
     if len(subjects) == 1 and "incident_timeline" not in subjects:
         return subjects
     with tx() as c:
@@ -312,7 +326,11 @@ def _index_prompt(allowed):
         "review_links": "сверка связей",
     }
     choices = ". ".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
-    return "Определи тип вопроса. " + choices + ". 0 — другое."
+    return (
+        "Выбери номер наиболее подходящего действия по смыслу вопроса, без ответа на него. "
+        + choices
+        + ". 0 — если ни одно действие не подходит."
+    )
 
 
 def _complete(url, *, json, timeout, trust_env):
@@ -371,6 +389,9 @@ def select_local_intent(url, model, text, allowed, argument):
     if index > len(allowed):
         raise ValueError("Недопустимый выбор")
     tool = allowed[index - 1]
+    if argument is None:
+        # The server binds a collection, never a model-generated object ID.
+        return tool, None
     return tool, model_argument(tool, argument, text, [argument])
 
 
@@ -403,6 +424,23 @@ def choose(user, text):
     allowed = [item["function"]["name"] for item in definitions]
     if not allowed:
         raise ClarifySelection
+    if protocol == "llama-index" and not values and matched:
+        groups = {"license_review", "calculate_tco", "compare_capabilities"}
+        if matched <= groups or matched == {"review_links"}:
+            choices = [
+                name
+                for name in tools(user)
+                if name
+                in (
+                    groups
+                    if matched <= groups
+                    else {"review_links", "describe_flow", "system_flows"}
+                )
+            ]
+            selected, _ = select_local_intent(url, model, text, choices, None)
+            if selected not in matched:
+                raise ClarifySelection
+            return selected, ""
     if (
         protocol == "llama-index"
         and len(allowed) == 1
@@ -1229,7 +1267,7 @@ def _run(user, data, mapping):
             entity_kind = "system"
     aggregate = (
         assistant_local.collection(q, subjects)
-        if automatic and routing != "model" and not entity and not terms
+        if automatic and not entity and not terms
         else None
     )
     if aggregate and aggregate[1] == "pending" and environment:
@@ -1302,7 +1340,12 @@ def _run(user, data, mapping):
             )
         ):
             tool, q = local
-        elif subjects == {"compare_capabilities"} and not terms and not entity:
+        elif (
+            subjects == {"compare_capabilities"}
+            and not terms
+            and not entity
+            and data.get("routing") != "model"
+        ):
             # The entire visible portfolio is the comparison scope when the
             # question requests overlapping functions without naming any system.
             tool, q = "compare_capabilities", str(period)
@@ -1311,6 +1354,10 @@ def _run(user, data, mapping):
                 tool, q = choose(user, q)
                 require(tool in descriptions and tool in tools(user))
                 called_model = True
+                if aggregate:
+                    if tool != aggregate[0]:
+                        raise ClarifySelection
+                    q = aggregate[1]
                 if local and (tool, q) != local:
                     tool, q = local
                     fallback = True

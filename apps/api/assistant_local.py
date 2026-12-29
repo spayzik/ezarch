@@ -175,7 +175,7 @@ def flow_and_system(c, user, terms, environment):
 def system_by_name(c, user, text):
     # Only an exact visible name in the object position can supply an ID.
     name = re.search(
-        r"(?i:\b(?:систем[аыуеой]*|ИС))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
+        r"(?i:\b(?:систем[аыуеой]*|ИС|покажи|найти|посмотреть|найди))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
         text.strip(),
     )
     if not name:
@@ -237,6 +237,11 @@ def resolve(
             )
             if title:
                 keyword = title[1]
+        if not keyword:
+            topic = re.search(
+                r"(?i:\b(?:про|об?)\s+)([А-ЯЁA-Z][\w-]+)(?=\s+в\s+|[?.!]|$)", text
+            )
+            keyword = topic[1] if topic else None
         if keyword:
             return "search_documents", keyword
         return None
@@ -442,9 +447,9 @@ def collection(text, subjects):
         days = re.search(r"\b(\d{1,3})\s*(?:дней|дня|день|суток)\b", t)
         if days and re.search(r"заканч|заверш|истека|истеч|продл|оканч|оконч", t):
             return "license_review", "renewals", int(days[1])
-        if re.search(r"сэконом|экономи|сокра[тщ]", t) and not re.search(
-            r"\b(договор|мест|лицензи(?:я|ю|ей|и по))\b", t
-        ):
+        if re.search(
+            r"сэконом|экономи|сокра[тщ]|резерв\w*.*лиценз", t
+        ) and not re.search(r"\b(договор|мест|лицензи(?:я|ю|ей|и по))\b", t):
             return "license_review", "savings", None
     if (
         (not subjects or subjects == {"search_catalog"})
