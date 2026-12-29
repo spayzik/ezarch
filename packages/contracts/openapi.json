@@ -1162,6 +1162,55 @@
         "title": "FieldChange",
         "type": "object"
       },
+      "FieldProposal": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Depth",
+            "type": "integer"
+          },
+          "field": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          },
+          "offset": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "target_type": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Target Type",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "target_type",
+          "revision",
+          "version"
+        ],
+        "title": "FieldProposal",
+        "type": "object"
+      },
       "Files": {
         "properties": {
           "delimiter": {
@@ -1920,6 +1969,23 @@
               }
             ],
             "title": "Target"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "items": {
+                  "exclusiveMinimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 500,
+                "minItems": 2,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targets"
           }
         },
         "required": [
@@ -2935,6 +3001,34 @@
             "title": "Component",
             "type": "string"
           },
+          "direction": {
+            "default": "conservative",
+            "enum": [
+              "request",
+              "response",
+              "conservative"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "reference_component": {
+            "default": "",
+            "maxLength": 180,
+            "title": "Reference Component",
+            "type": "string"
+          },
+          "reference_text": {
+            "anyOf": [
+              {
+                "maxLength": 1048576,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Text"
+          },
           "text": {
             "maxLength": 1048576,
             "minLength": 2,
@@ -2986,6 +3080,54 @@
           "domain"
         ],
         "title": "Setup",
+        "type": "object"
+      },
+      "Transfer": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Environment",
+            "type": "string"
+          },
+          "replacement": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Replacement",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "system": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "System",
+            "type": "string"
+          },
+          "transfer": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 150,
+            "minItems": 1,
+            "title": "Transfer",
+            "type": "array"
+          }
+        },
+        "required": [
+          "system",
+          "replacement",
+          "revision",
+          "transfer",
+          "environment"
+        ],
+        "title": "Transfer",
         "type": "object"
       },
       "Upload": {
@@ -5526,6 +5668,54 @@
         "summary": "Details"
       }
     },
+    "/api/v1/downloads/{id}": {
+      "get": {
+        "operationId": "download_api_v1_downloads__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Download"
+      }
+    },
     "/api/v1/feed-files": {
       "get": {
         "operationId": "uploads_api_v1_feed_files_get",
@@ -6957,6 +7147,75 @@
         "summary": "Save"
       }
     },
+    "/api/v1/impact/changes": {
+      "get": {
+        "operationId": "changes_api_v1_impact_changes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "older",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Older",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "newer",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Newer",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Changes"
+      }
+    },
     "/api/v1/impact/field": {
       "post": {
         "operationId": "preview_api_v1_impact_field_post",
@@ -7001,6 +7260,150 @@
           }
         },
         "summary": "Preview"
+      }
+    },
+    "/api/v1/impact/field/propose": {
+      "post": {
+        "operationId": "propose_api_v1_impact_field_propose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Propose"
+      }
+    },
+    "/api/v1/impact/options": {
+      "get": {
+        "operationId": "options_api_v1_impact_options_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "title": "Revision",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "system",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "System",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flow",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Flow",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Environment",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "After",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Options"
       }
     },
     "/api/v1/impact/preview": {
@@ -7104,6 +7507,52 @@
           }
         },
         "summary": "Impact"
+      }
+    },
+    "/api/v1/impact/transfer/propose": {
+      "post": {
+        "operationId": "propose_transfer_api_v1_impact_transfer_propose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transfer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Propose Transfer"
       }
     },
     "/api/v1/import-profiles": {
@@ -9458,6 +9907,92 @@
           }
         },
         "summary": "Portfolio"
+      }
+    },
+    "/api/v1/portfolio/download": {
+      "post": {
+        "operationId": "prepare_download_api_v1_portfolio_download_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": 2026,
+              "title": "Period",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "plan",
+              "enum": [
+                "plan",
+                "actual"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Prepare Download"
       }
     },
     "/api/v1/portfolio/export": {

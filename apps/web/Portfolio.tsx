@@ -1,3 +1,4 @@
+import WhatChanges from "./WhatChanges";
 import Landscape from "./Landscape";
 import CostStructure, { costTitle, type Structure } from "./CostStructure";
 import { Feeds } from "./Feeds";
@@ -5,7 +6,7 @@ import { Sheet, Feedback, Empty } from "./Workspace";
 import FinanceImport from "./FinanceImport";
 import { Link, useLocation } from "react-router-dom";
 
-import { role, headers } from "./auth";
+import { role, headers, session } from "./auth";
 import CostEntry from "./CostEntry";
 import { useEffect, useState } from "react";
 import { api } from "./main";
@@ -139,6 +140,8 @@ export default function Portfolio() {
 function PortfolioView({ params }: { params: URLSearchParams }) {
   const [simulation, selectContract] = useState("");
   const [pending, wait] = useState(false);
+  const [downloadPath, rememberDownload] = useState("");
+  const [downloading, exporting] = useState(false);
   const [exportError, failExport] = useState("");
   const [data, set] = useState<Data>(),
     [domain, scope] = useState(params.get("domain") || ""),
@@ -213,16 +216,17 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
     limit("");
     selectContract("");
     failExport("");
+    rememberDownload("");
     set(undefined);
   };
   async function download(format: "csv" | "xlsx") {
+    if(downloading)return; exporting(true); rememberDownload("");
     failExport("");
     try {
-      const response = await fetch(
-        "/api/v1/portfolio/export?" +
-          new URLSearchParams({ period: year, domain, kind, format }),
-        { headers, cache: "no-store" },
-      );
+      const query=new URLSearchParams({ period: year, domain, kind, format });
+      const path=session.demo ? "/api/v1/portfolio/export?"+query : "/api/v1/downloads/"+(await api("portfolio/download?"+query,{})).id;
+      const response=await fetch(path,{headers, cache:"no-store"});
+      if(!session.demo && response.ok)rememberDownload(path);
       if (!response.ok) throw Error();
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await response.blob());
@@ -231,7 +235,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch {
       failExport("Выгрузка недоступна. Проверьте права или повторите запрос.");
-    }
+    }finally{exporting(false)}
   }
 
   const full = rows.filter((r) => r.exact_amount !== null).length;
@@ -482,8 +486,9 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
             </p>
           ))}
         </Sheet>
-        <button onClick={() => void download("csv")}>Выгрузить CSV</button>
-        <button onClick={() => void download("xlsx")}>Скачать XLSX</button>
+        <button disabled={downloading} onClick={() => void download("csv")}>Выгрузить CSV</button>
+        <button disabled={downloading} onClick={() => void download("xlsx")}>Скачать XLSX</button>
+        {downloadPath&&<a href={downloadPath} download>Скачать ещё раз · 10 минут</a>}
         {!domain && !data.restricted && (
           <Sheet title="Доли поставщиков">
             <p>
@@ -812,6 +817,7 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           <button>Подготовить сценарий</button>
         </form>
       )}
+      {pair && <WhatChanges revision={data.revision} system={pair[0]} replacement={pair[1]} />}
       {pair && (
         <Scenario
           key={JSON.stringify([pair, year, data.revision])}

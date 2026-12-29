@@ -3,58 +3,10 @@ from typing import Literal
 from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from .core import field_roles, require, visible
-
-
-def walk(c, field_id, revision, direction, user, offset=0, environment=None, depth=8):
-    source = "scoped_contracts" if user == "auditor" else "contract_versions"
-    # Traverse only field mappings captured in the same registry revision.
-    c.execute("set local statement_timeout='2s'")
-    rows = c.execute(
-        f"""
-    with recursive versions as (
-      select distinct on (flow) flow,mappings from {source}
-      where revision<=%s order by flow,revision desc
-    ), edges as (
-      select m->'source'->>'external_id' src,m->'target'->>'external_id' dst,m
-      from versions cross join lateral jsonb_array_elements(mappings) m
-      where m->>'origin'=flow and (%s::text is null or (
-         exists(select 1 from {visible(user, "flows")} x where x.id=m->>'origin' and x.data->>'environment'=%s)
-         and exists(select 1 from {visible(user, "flows")} y where y.id=m->>'destination' and y.data->>'environment'=%s)
-      ))
-    ), walk(node,dir,visited,steps) as (
-      select %s::text,dir,array[%s::text],array[]::jsonb[] from unnest(%s::text[]) dir
-      union all
-      select e.next_id,w.dir,w.visited||e.next_id,w.steps||array[e.m]
-      from walk w
-      cross join lateral (
-        select case when w.dir='upstream' then src else dst end next_id,m
-        from edges where case when w.dir='upstream' then dst else src end=w.node
-      ) e
-      where not e.next_id=any(w.visited) and cardinality(w.steps)<=%s
-    )
-    select dir,visited,steps from walk where cardinality(steps)>0 order by cardinality(steps),dir,visited,steps limit 101 offset %s
-    """,
-        (
-            revision,
-            environment,
-            environment,
-            environment,
-            field_id,
-            field_id,
-            ["upstream", "downstream"] if direction == "both" else [direction],
-            depth,
-            offset,
-        ),
-    ).fetchall()
-    return {
-        "revision": revision,
-        "depth": depth,
-        "deeper": any(len(x["steps"]) > depth for x in rows),
-        "more": len(rows) > 100 and len(rows[100]["steps"]) <= depth,
-        "truncated": len(rows) > 100 or any(len(x["steps"]) > depth for x in rows),
-        "paths": [r for r in rows[:100] if len(r["steps"]) <= depth],
-    }
+from . import impact_options
+from .core import draft, field_roles, require, roles, visible
+from .identity import lock_current_role
+from .impact_graph import walk
 
 
 class FieldChange(BaseModel):
@@ -66,7 +18,30 @@ class FieldChange(BaseModel):
     depth: int = Field(8, ge=1, le=32)
 
 
+class FieldProposal(FieldChange):
+    version: str = Field(min_length=1, max_length=96)
+
+
 def register(api, User, DB):
+    impact_options.register(api, User, DB)
+
+    @api.post("/impact/field/propose")
+    def propose(data: FieldProposal, user=User, c=DB):
+        require(user == "analyst")
+        lock_current_role(c, user)
+        impact_options.require_version(c, data.revision, True)
+        row = c.execute("select data from fields where id=%s", (data.field,)).fetchone()
+        require(row, "Поле недоступно", 404)
+        item = row["data"]
+        require(
+            data.target_type != item["type"]
+            and data.version != item["contract_version"],
+            "Укажите новый тип и версию контракта",
+            422,
+        )
+        item.update(type=data.target_type, contract_version=data.version)
+        return draft(c, user, [["fields", item]], data.revision)
+
     @api.post("/impact/field")
     def preview(data: FieldChange, user=User, c=DB):
         require(user in field_roles)
@@ -104,6 +79,15 @@ def register(api, User, DB):
                 f"select id,data from {visible(user, 'flows')} where id=any(%s)", (ids,)
             )
         }
+        links = impact_options.business(c, user, set(ids))
+        people = {}
+        if user in roles[1:5]:
+            for person in c.execute(
+                """select a.interaction,a.duty,p.display_name,p.team from assignments a
+              join active_people p on a.person=p.id where a.interaction=any(%s) and a.valid_until is null order by a.duty desc""",
+                ([f.get("interaction_id") for f in flow_info.values()],),
+            ):
+                people.setdefault(person["interaction"], []).append(person)
         processes = {}
         if user == "architect":
             for item in c.execute(
@@ -119,6 +103,15 @@ def register(api, User, DB):
                     owner=flow_info[flow].get("owner_group") or None,
                     consumer=flow_info[flow]["receiver"],
                     processes=processes.get(flow, []),
+                    sender=flow_info[flow]["sender"],
+                    assignments=people.get(flow_info[flow].get("interaction_id"), []),
+                    process_links=links.get(flow, []),
+                    risk=(
+                        "Типы различаются. Проверьте преобразование и приём."
+                        if step["source"]["external_id"] == data.field
+                        and data.target_type != step["target"]["type"]
+                        else "Проверьте совместимость на образцах данных."
+                    ),
                 )
         return {
             **report,

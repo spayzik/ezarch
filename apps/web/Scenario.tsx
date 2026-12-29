@@ -1,3 +1,5 @@
+import ImpactDiagram, { mapRoute } from "./ImpactDiagram";
+import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { api } from "./main";
 type Inputs = Record<string, string>;
@@ -14,6 +16,7 @@ export type Plan = {
     next_sender: string;
     next_receiver: string;
     fields: number;
+    unmapped?: number;
     interaction_name: string;
     environment?: string;
     move?: boolean;
@@ -25,6 +28,19 @@ export type Plan = {
   partial?: boolean;
   base: number;
   costs?: Record<string, string | null>;
+  projection?: {
+    year: number;
+    keep: string;
+    transfer: string;
+    net: string;
+    cumulative: string;
+  }[];
+  deadlines?: {
+    system: string;
+    contract: string;
+    renewal: string | null;
+    review_by: string | null;
+  }[];
   owners: Record<string, string>;
   before: string | null;
   after: string | null;
@@ -123,6 +139,81 @@ function Comparison({ plan }: { plan: Plan }) {
             : plan.economics.months + " мес."}
         </p>
       )}
+      <ImpactDiagram
+        revision={plan.base}
+        environment={plan.inputs.environment || ""}
+        rows={plan.affected.map((f) => ({
+          id: f.external_id,
+          title: f.local_code + " · " + f.interaction_name,
+          before: [f.sender, f.receiver],
+          after: [f.next_sender, f.next_receiver],
+          owner: f.owner_group,
+          reason: f.rationale || "Требуется проверка",
+          links: [
+            {
+              path: mapRoute(f.external_id, plan.base, f.environment || "PROD"),
+              label: "На карте · версия " + plan.base,
+            },
+          ],
+        }))}
+      />
+      {plan.deadlines?.length ? (
+        <>
+          <h3>Сроки договоров</h3>
+          {plan.deadlines.map((d) => (
+            <p key={d.system + "-" + d.contract}>
+              <Link
+                to={
+                  "/costs?" +
+                  new URLSearchParams({
+                    period: plan.inputs!.period,
+                    contract: d.contract,
+                  })
+                }
+              >
+                {d.system} · {d.contract}
+              </Link>
+              {" · решение до " +
+                (d.review_by || "уточнить") +
+                " · продление " +
+                (d.renewal || "уточнить")}
+            </p>
+          ))}
+        </>
+      ) : null}
+      {plan.projection?.length ? (
+        <div className="impactYears">
+          <h3>Прогноз по годам</h3>
+          <p>
+            План и ставки приняты постоянными. Переходные расходы учтены в
+            первый год.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Год</th>
+                <th>Сохранение</th>
+                <th>Перенос</th>
+                <th>Разница с начала</th>
+              </tr>
+            </thead>
+            <tbody>
+              {plan.projection.map((pt) => (
+                <tr key={pt.year}>
+                  <td data-label="Год">{pt.year}</td>
+                  <td data-label="Сохранение">{rub(pt.keep)}</td>
+                  <td data-label="Перенос">{rub(pt.transfer)}</td>
+                  <td data-label="Разница с начала">
+                    {pt.year === plan.projection![0].year
+                      ? "См. разницу за первый год"
+                      : rub(pt.cumulative)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       <div
         className="tableFrame scenarioTable"
         tabIndex={0}
@@ -173,7 +264,10 @@ function Comparison({ plan }: { plan: Plan }) {
                       ? "Проверить внутреннюю операцию"
                       : " + " + f.next_sender + " → " + f.next_receiver}
                 </td>
-                <td data-label="Поля">{f.fields || "Не описаны"}</td>
+                <td data-label="Поля">
+                  {f.fields || "Не описаны"}
+                  {f.unmapped ? " · без сопоставления: " + f.unmapped : ""}
+                </td>
                 <td data-label="Команда">
                   {f.owner_group?.trim() || "Владелец не назначен"}
                 </td>
@@ -211,6 +305,7 @@ export default function Scenario({
   year,
   saved,
   onSave,
+  environment,
 }: {
   system: string;
   replacement: string;
@@ -218,6 +313,7 @@ export default function Scenario({
   year: string;
   saved?: Plan;
   onSave?: () => void;
+  environment?: string;
 }) {
   const [plan, set] = useState<Plan | undefined>(saved);
   const [error, warn] = useState("");
@@ -237,7 +333,7 @@ export default function Scenario({
     const controller = new AbortController();
     api(
       url + "&after=" + encodeURIComponent(cursor),
-      { period: Number(year) },
+      { period: Number(year), environment },
       "",
       undefined,
       undefined,
@@ -248,7 +344,7 @@ export default function Scenario({
         if (!controller.signal.aborted) warn(e.message);
       });
     return () => controller.abort();
-  }, [partial, url, year, cursor, retry]);
+  }, [partial, url, year, cursor, retry, environment]);
   function showPage(index: number, after?: string) {
     if (after) setPages((previous) => [...previous.slice(0, index), after]);
     load(undefined);
@@ -294,6 +390,7 @@ export default function Scenario({
           try {
             const result = await api(url + "&save=" + save, {
               ...input,
+              environment,
               transfer: partial ? [...selected].sort() : null,
               due: input.due || null,
               period: Number(year),

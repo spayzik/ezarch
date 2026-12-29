@@ -1,0 +1,211 @@
+.impactComparison {
+  margin: 16px 0 20px;
+  min-width: 0;
+}
+.impactCompareHead,
+.impactCompareHead [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.impactCompareHead {
+  justify-content: space-between;
+  margin: 12px 0;
+  gap: 8px;
+  color: var(--muted);
+}
+.impactCompareHead [role="group"] {
+  padding: 4px;
+  background: var(--wash);
+  border-radius: 11px;
+}
+.impactCompareHead button {
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+  padding: 6px 9px;
+}
+.impactCompareHead button[aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 5px #1630521a;
+}
+.impactSideBySide {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.impactDiagrams,
+.impactExplanation {
+  max-height: 52vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.impactDiagrams {
+  display: grid;
+  gap: 8px;
+  padding: 4px;
+}
+.impactPair {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  gap: 6px;
+  border-color: var(--line);
+}
+.impactPair[aria-pressed="true"] {
+  border-color: #3e79cd;
+  background: #f4f8ff;
+}
+.impactPair small {
+  color: var(--muted);
+}
+.impactRoute {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.impactRoute > span {
+  padding: 9px 7px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
+}
+.impactRoute i {
+  border-top: 2px solid #6d849e;
+  position: relative;
+}
+.impactRoute i:after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  position: absolute;
+  right: 0;
+  top: -5px;
+  transform: rotate(45deg);
+}
+.impactRoute.forecastRoute {
+  color: #1654ad;
+}
+.forecastRoute i {
+  border-top: 2px dashed #2367c4;
+}
+.forecastRoute > span {
+  border-color: #88afe0;
+  background: var(--tint);
+}
+.impactExplanation {
+  padding: 14px 16px;
+  background: var(--wash);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.impactExplanation h3:first-of-type {
+  margin-top: 0;
+}
+.impactDecision {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.impactDecisionLink {
+  display: block;
+  margin-top: 8px;
+}
+.impactBack {
+  display: none;
+}
+.impactToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.impactToolbar label {
+  flex: 1 1 180px;
+}
+.impactToolbar select {
+  width: 100%;
+}
+.impactChoiceList {
+  display: grid;
+  gap: 4px;
+  max-height: 230px;
+  overflow: auto;
+  padding: 3px;
+}
+.impactChoiceList label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.impactChoiceList input {
+  flex-shrink: 0;
+}
+.impactPair,
+.impactExplanation,
+.impactCompareHead button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.impactYears {
+  padding: 8px 0;
+  overflow: auto;
+}
+.impactYears table {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .impactSideBySide {
+    grid-template-columns: 1fr;
+  }
+  .impactExplanation {
+    display: none;
+    max-height: none;
+  }
+  .impactExplanation.isOpen {
+    display: block;
+  }
+  .impactSideBySide:has(.isOpen) .impactDiagrams {
+    display: none;
+  }
+  .impactBack {
+    display: flex;
+    margin-bottom: 12px;
+  }
+  .impactCompareHead button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .impactYears tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .impactYears thead {
+    display: none;
+  }
+  .impactYears td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 7px;
+  }
+  .impactYears td:before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+  }
+}

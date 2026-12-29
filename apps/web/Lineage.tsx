@@ -1,3 +1,4 @@
+import WhatChanges from "./WhatChanges";
 import FieldPreview from "./FieldPreview";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMapData, PathPages } from "./MapContext";
@@ -9,9 +10,11 @@ type Path = {
 };
 export default function Lineage({
   field,
+  flow,
   environment,
 }: {
   field: string;
+  flow?: string;
   environment?: string;
 }) {
   const [params, change] = useSearchParams();
@@ -30,6 +33,8 @@ export default function Lineage({
     revision: number;
     depth: number;
     deeper: boolean;
+    cycles?: boolean;
+    edge_limit?: boolean;
     more: boolean;
   }>("lineage?" + query);
   function update(page: number, limit: number, dir = direction) {
@@ -42,6 +47,14 @@ export default function Lineage({
   return (
     <section>
       <h2>Путь поля</h2>
+      {flow && result && (
+        <WhatChanges
+          revision={result.revision}
+          environment={environment}
+          field={field}
+          flow={flow}
+        />
+      )}
       {result && (
         <FieldPreview
           key={field + ":" + result.revision}
@@ -63,6 +76,10 @@ export default function Lineage({
         <p>
           {environment} · версия {result.revision}
         </p>
+      )}
+      {result?.cycles && <p>Путь содержит цикл. Повторный обход остановлен.</p>}
+      {result?.edge_limit && (
+        <p>Объём связей превышает предел анализа. Результат неполный.</p>
       )}
       {result?.paths.map((path, i) => (
         <div className="lineageStep" key={i}>

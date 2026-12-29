@@ -1,3 +1,4 @@
+import WhatChanges from "./WhatChanges";
 import { FieldGroup } from "./RegistryFields";
 import RegistryActions from "./RegistryActions";
 import SystemProfile, { type ProfileData } from "./SystemProfile";
@@ -81,6 +82,7 @@ export default function SystemCard({
           {card.data.name}
         </h1>
         <div className="spacer" />{" "}
+        {!archived && <WhatChanges system={code} revision={card.base} />}
         {author && (
           <>
             <Sheet wide title={<> Изменить или скопировать карточку </>}>
