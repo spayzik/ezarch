@@ -1,13 +1,13 @@
 name: R13 OIDC
 on:
   pull_request:
-    branches: ['feature/r122-final-release-candidate']
+    branches: ['feature/r122-final-release-candidate', 'feature/r13-final-product']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   keycloak-browser:
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
