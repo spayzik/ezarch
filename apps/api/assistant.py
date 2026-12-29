@@ -94,7 +94,7 @@ SUBJECTS = {
     "search_processes": r"\bпроцесс(?:а|ов|ы|у|е|ом|ами|ах|ам)?\b|\bprocess(?:es)?\b",
     "search_documents": r"документ|регламент|цитат|инструкци|\bdocuments?\b",
     "describe_flow": r"поток|шаг|интеграц|маршрут|обмен|\bflows?\b",
-    "review_links": r"связ\w*[^?.!]{0,45}проверк|проверк\w*\s+связ|неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
+    "review_links": r"связ\w*[^?.!]{0,45}проверк|проверк\w*[^?.!]{0,40}\bсвяз|неподтвержд\w* связ|подтвердить связ|подтвержден\w* связ|связ\w* [^?]*подтвержд|\breview\b",
     "incident_timeline": r"инцидент|сбо[йяеию]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
     "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|\bмест[ао]?\b|\b(license|renewal)s?\b",
     "compare_capabilities": r"функци|(?:сопостав|сравн)\w*[^?]{0,20}возможност|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
@@ -325,11 +325,10 @@ def _index_prompt(allowed):
         "compare_capabilities": "дубли функций",
         "review_links": "сверка связей",
     }
-    choices = ". ".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
+    choices = "\n".join(f"{i} — {labels[tool]}" for i, tool in enumerate(allowed, 1))
     return (
-        "Выбери номер наиболее подходящего действия по смыслу вопроса, без ответа на него. "
+        "Классифицируй запрос. Верни одну цифру — номер категории.\n0 — вне тем списка\n"
         + choices
-        + ". 0 — если ни одно действие не подходит."
     )
 
 
@@ -1145,6 +1144,17 @@ def _run(user, data, mapping):
                     user,
                     "Укажите систему или договор и год. Для общего итога выберите весь портфель. Разбивка по другим признакам в этом ответе недоступна.",
                 )
+        if (
+            re.search(FIELD_REFERENCE + r"|\bполей\b", q, re.IGNORECASE)
+            and re.search(
+                r"(?:имя|наименовани\w*|названи\w*)\s+(?:пока\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню))|одн\w* из полей",
+                q,
+                re.IGNORECASE,
+            )
+            and not entity
+            and len(terms) <= 1
+        ):
+            return unknown(user, "Укажите имя поля и шаг для проверки происхождения.")
         if subjects == {"describe_flow"} and len(terms) == 1 and not entity:
             with tx() as c:
                 exchange = c.execute(

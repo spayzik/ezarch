@@ -175,7 +175,7 @@ def flow_and_system(c, user, terms, environment):
 def system_by_name(c, user, text):
     # Only an exact visible name in the object position can supply an ID.
     name = re.search(
-        r"(?i:\b(?:систем[аыуеой]*|ИС|покажи|найти|посмотреть|найди))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
+        r"(?i:\b(?:систем[аыуеой]*|ИС|приложени[еяю]|покажи|найти|посмотреть|найди))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149}?)(?=\s+(?i:из каталога|из реестра|в справочнике)|[?,!.]*$)",
         text.strip(),
     )
     if not name:
@@ -369,7 +369,7 @@ def resolve(
         return ("dependencies", arg) if environment else None
     if (
         has(
-            r"систем|паспорт|карточк|владел|назначен|команд|каталог|домен|owner|system|domain"
+            r"систем|справочник|паспорт|карточк|владел|назначен|команд|каталог|домен|owner|system|domain"
         )
         or entity_kind == "system"
     ):

@@ -149,6 +149,16 @@ def authorize_subject(text, allowed, subjects):
         re.IGNORECASE,
     ):
         require(False, "Запрос недоступен для этой роли")
+    # A path to the origin of a value is a lineage operation even when
+    # a caller only has a code. Do not query object existence to classify it.
+    if re.search(
+        r"\b(?:пут(?:ь|и|ём|ем|ю)|цепочк\w*|lineage|upstream)\b", text, re.IGNORECASE
+    ) and re.search(
+        r"\b(?:(?:перво)?источник\w*|происхожден\w*|откуда|исходн\w*|origin|upstream)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        require("trace_field" in allowed, "Запрос недоступен для этой роли")
     if subjects:
         require(bool(subjects.intersection(allowed)), "Запрос недоступен для этой роли")
     if re.search(FIELD_REFERENCE, text, re.IGNORECASE) and not subjects:

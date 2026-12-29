@@ -103,3 +103,33 @@ def test_budget_coverage_and_contract_identifiers():
         assert not answer["facts"] and "Нет доступного договора" in answer["gap"]
     answer = ask("Что известно про зависимость от подрядчика по договору CRM-24?")
     assert not answer["facts"] and "зависимост" in answer["gap"]
+
+
+def test_data_path_permission_precedes_lookup_and_selection(monkeypatch):
+    def no_call(*args, **kwargs):
+        pytest.fail("A denied path must not reach model selection")
+
+    monkeypatch.setattr("apps.api.assistant.choose", no_call)
+    for role in ["director", "finance", "reader"]:
+        for question in [
+            "Как проследить путь данных до источника ITEM-5?",
+            "Покажи происхождение реквизита MissingAmount",
+            "Как узнать первоисточник по цепочке REF-123?",
+        ]:
+            for mode in ("local", "hybrid", "model"):
+                with pytest.raises(HTTPException) as exc:
+                    run(role, {"tool": "", "query": question, "routing": mode})
+                assert exc.value.status_code == 403
+
+
+def test_step_is_not_the_name_of_an_unspecified_attribute():
+    result = run(
+        "analyst",
+        {
+            "tool": "",
+            "routing": "local",
+            "query": "Определи происхождение одного из полей потока Z6.",
+        },
+    )
+    assert result["outcome"] == "clarify"
+    assert not result["facts"]
