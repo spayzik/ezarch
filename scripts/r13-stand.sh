@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keep each profile on its own volume. Never replace or delete an existing DB.
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 action=${1:-start}
@@ -60,15 +60,31 @@ fi
 case "$action" in
   doctor) docker info --format 'CPU {{.NCPU}} RAM {{.MemTotal}}'; df -h "$state";;
   start)
+    # Report only the local profile, stage and service state. Never dump
+    # environment, connection strings or application logs on failure.
+    stage=port
+    report_failure() {
+      local code=$?
+      trap - ERR
+      echo "::error title=Local launcher::$mode / $stage / exit $code" >&2
+      "${dc[@]}" ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' >&2 || true
+      exit "$code"
+    }
+    trap report_failure ERR
     if [[ -z $("${dc[@]}" ps -q api) ]]; then
-      python3 -c 'import socket,sys; s=socket.socket();s.bind(("127.0.0.1",int(sys.argv[1])))' "$port" || { echo 'Порт занят'; exit 1; }
+      python3 -c 'import socket,sys; s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);s.bind(("127.0.0.1",int(sys.argv[1])))' "$port" || { echo 'Порт занят'; exit 1; }
     fi
+    stage=image
     if [[ ${EZARCH_OFFLINE:-0} == 1 ]]; then
       docker image inspect "$EZ_IMAGE" postgres:16-alpine >/dev/null
     else
       docker build -t "$EZ_IMAGE" .
     fi
+    stage=database
+    "${dc[@]}" up -d --no-build --wait --wait-timeout 90 db
+    stage=services
     "${dc[@]}" up -d --no-build --wait --wait-timeout 240
+    stage=readiness
     curl -fsS --noproxy '*' "${ca[@]}" --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 "$base/api/v1/ready" >/dev/null
     echo "$base/login"
     if [[ "$mode" == local ]]; then echo "Для первого входа возьмите значение EZ_SETUP_TOKEN из $conf"; fi

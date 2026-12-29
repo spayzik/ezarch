@@ -81,3 +81,25 @@ def test_unresolved_financial_scope_never_falls_back_to_all(routing):
     ]:
         answer = run("director", {"tool": "", "routing": routing, "query": question})
         assert answer.get("outcome") == "clarify" and not answer["facts"], question
+
+
+def test_budget_coverage_and_contract_identifiers():
+    post(
+        "setup",
+        data={"name": "Test", "domain": "D", "dataset": "enterprise", "demo": True},
+    ).raise_for_status()
+
+    def ask(query):
+        return run("director", {"query": query, "tool": "", "routing": "local"})
+
+    for text in ["План на 2026 год", "Расходы по всем приложениям в 2026"]:
+        assert ask(text)["facts"]
+    for query in [
+        "Оценка лицензий по договору VENDOR-90",
+        "Зависимость от подрядчика из договора B-789",
+    ]:
+        answer = ask(query)
+        assert answer["outcome"] == "no_data"
+        assert not answer["facts"] and "Нет доступного договора" in answer["gap"]
+    answer = ask("Что известно про зависимость от подрядчика по договору CRM-24?")
+    assert not answer["facts"] and "зависимост" in answer["gap"]

@@ -523,6 +523,13 @@ def recent_flows(c, user, environment):
     return facts, ("Первые 20 потоков. " if len(rows) > 20 else "") + gap
 
 
+def contractor_question(text):
+    return bool(
+        re.search(r"зависим|зависит|зависи[мт]|dependen", text, re.IGNORECASE)
+        and re.search(r"подрядчик|поставщик|contractor|vendor\b", text, re.IGNORECASE)
+    )
+
+
 def needs_finance_scope(text, subject, has_object):
     """A missing selector must never become an all-portfolio calculation.
 
@@ -530,6 +537,10 @@ def needs_finance_scope(text, subject, has_object):
     unsupported dimension cannot be silently discarded, even with a valid ID.
     """
     t = text.casefold().replace("ё", "е")
+    # A hyphenated external code is a selector, not a financial dimension.
+    t = re.sub(r"\b[a-z][a-z0-9]*(?:[-._][a-z0-9]+)+\b", "", t)
+    if subject == "license_review" and has_object and contractor_question(text):
+        return False
     if re.search(
         r"\b(?:подразделен|департамент|отдел(?:а|у|е|ом)?\b|бизнес[- ]единиц|домен|"
         r"поставщик|подрядчик|филиал|проект\w*\b|регион|квартал|полугод|месяц|"
@@ -549,8 +560,37 @@ def needs_finance_scope(text, subject, has_object):
         return True
     if subject != "calculate_tco":
         return False
+    # Legacy clients send a bare metric and the selected year. Only accept
+    # a closed vocabulary here, never strip a possible missing object name.
+    words = re.findall(r"[а-яa-z0-9]+", t)
+    if re.search(r"\b(?:план|бюджет|расходы|затраты|tco)\b", t) and all(
+        word
+        in {
+            "какой",
+            "каков",
+            "какие",
+            "на",
+            "за",
+            "план",
+            "бюджет",
+            "расходы",
+            "затраты",
+            "tco",
+            "контекст",
+            "год",
+            "году",
+            "годовой",
+            "без",
+            "ндс",
+            "в",
+            "рублях",
+        }
+        or re.fullmatch("20[0-9]{2}", word)
+        for word in words
+    ):
+        return False
     return not re.search(
-        r"\b(?:портфел|совокупн|всех\b|все\b|всего\b|общ(?:ая|ие|ий|ую|их|ему|его)\b|"
+        r"\b(?:портфел|совокупн|всех\b|всем\b|все\b|всего\b|общ(?:ая|ие|ий|ую|их|ему|его)\b|"
         r"суммарн|целиком|итого\b|всему\b|весь\b|бюджет ит\b|total\b|portfolio\b)",
         t,
     )

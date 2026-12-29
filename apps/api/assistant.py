@@ -1181,9 +1181,7 @@ def _run(user, data, mapping):
             and entity
             and len(terms) == 1
             and terms[0] != entity
-            and re.search(
-                r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE
-            )
+            and re.search(r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE)
         ):
             other_system = terms[0]
             terms = []
@@ -1526,7 +1524,14 @@ def _run(user, data, mapping):
             revision=revision,
             include_routes=automatic,
             explanation_input=mapping,
-            collection=aggregate[1] if aggregate else None,
+            collection=(
+                "dependency"
+                if tool == "license_review"
+                and assistant_local.contractor_question(data["query"])
+                else aggregate[1]
+                if aggregate
+                else None
+            ),
             period_days=aggregate[2] if aggregate else None,
             map_system=automatic
             and bool(re.search(r"карт[еуы]", data["query"], re.IGNORECASE)),
