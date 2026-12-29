@@ -240,6 +240,17 @@ def lock_current_role(c, user):
         403,
     )
 
+    if hasattr(user, "sid"):
+        require(
+            c.execute(
+                """select 1 from web_sessions where sid=%s and principal=%s
+                   and expires>clock_timestamp() for share""",
+                (user.sid, UUID(user.actor)),
+            ).fetchone(),
+            "Сеанс завершён",
+            401,
+        )
+
 
 def worker_actor(actor):
     if DEMO:

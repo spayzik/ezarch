@@ -934,7 +934,7 @@ try{await main()}catch(e){
  errors.push({phase,last:steps.length,reason:e.name});
  console.error("::error title=Local "+mode+"::Phase "+phase+" after step "+steps.length+" ("+e.name+")");
  console.error("Failed phase",phase,"after",steps.length,e.message.split("\n")[0].slice(0,128));
- const where=e.stack?.split("\n").filter(x=>(x.includes("r13-")||x.includes("r14-"))).slice(-4)||[];
+ const where=e.stack?.split("\n").filter(x=>(x.includes("r13-")||x.includes("r14-"))).slice(-8)||[];
  for(const line of where)console.error("::error title=Local trace::"+line.trim());
  for (const ctx of contexts)for(const page of ctx.pages()){
    const alerts=await page.locator('[role=alert]').allTextContents().catch(()=>[]);

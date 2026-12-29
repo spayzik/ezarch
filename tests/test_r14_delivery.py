@@ -59,6 +59,15 @@ def test_private_download_ownership_replacement_expiry_and_isolation(standalone)
     assert admin.post(PREFIX + "users", json={**person, "role": "finance"}).is_success
     client, other = enter(app, person), enter(app, person)
 
+    assert client.post("/api/v1/portfolio/download").status_code == 409
+    analyst = {"login": "setup_analyst", "password": secrets.token_urlsafe(24)}
+    assert admin.post(PREFIX + "users", json={**analyst, "role": "analyst"}).is_success
+    assert (
+        enter(app, analyst)
+        .post("/api/v1/setup", json={"name": "Тест", "domain": "Учёт"})
+        .is_success
+    )
+
     def create():
         response = client.post("/api/v1/portfolio/download")
         assert response.is_success
@@ -88,10 +97,11 @@ def test_private_download_ownership_replacement_expiry_and_isolation(standalone)
 
 def test_stale_grant_cannot_commit_after_session_end(standalone):
     from apps.api.core import tx
+
     app, auth = standalone
     admin = enter(app, auth, first=True)
     person = {"login": "expired_finance", "password": secrets.token_urlsafe(24)}
-    assert admin.post(PREFIX + "users", json={**person,"role":"finance"}).is_success
+    assert admin.post(PREFIX + "users", json={**person, "role": "finance"}).is_success
     client = enter(app, person)
     read, release, recorded = Event(), Event(), Event()
 
@@ -107,11 +117,20 @@ def test_stale_grant_cannot_commit_after_session_end(standalone):
     with ThreadPoolExecutor(max_workers=1) as pool:
         future = pool.submit(client.post, "/api/v1/test-write")
         assert read.wait(5)
-        account = next(x for x in admin.get(PREFIX+"users").json()["rows"] if x["login"]==person["login"])
+        account = next(
+            x
+            for x in admin.get(PREFIX + "users").json()["rows"]
+            if x["login"] == person["login"]
+        )
         try:
-            assert admin.put(PREFIX+"users/"+account["id"],json={
-                "expected":account["version"],"action":"revoke","reason":"Проверка старого сеанса"
-            }).is_success
+            assert admin.put(
+                PREFIX + "users/" + account["id"],
+                json={
+                    "expected": account["version"],
+                    "action": "revoke",
+                    "reason": "Проверка старого сеанса",
+                },
+            ).is_success
         finally:
             release.set()
         result = future.result()

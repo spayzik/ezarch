@@ -35,6 +35,8 @@ def seed(c):
 def report(
     c, period=2026, kind="plan", minimum=None, domain="", user=None, simulation=None
 ):
+    org = c.execute("select rev from org").fetchone()
+    require(org, "Сначала создайте организацию", 409)
     data = breakdown(c, period, kind, domain, user=user)
     ledger = contracts(c, period, domain, user=user)
     # Elapsed and future periods are disjoint. Only the remainder contributes
@@ -196,7 +198,7 @@ def report(
         ).fetchall(),
         "plans": plans[:25],
         "more_plans": len(plans) > 25,
-        "revision": c.execute("select rev from org").fetchone()["rev"],
+        "revision": org["rev"],
     }
 
 

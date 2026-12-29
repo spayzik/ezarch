@@ -93,6 +93,11 @@ try {
         .waitFor();
       await paint(p);
       const filter = performance.now() - t;
+      t = performance.now();
+      await p.goto("http://127.0.0.1:" + port + "/systems/ERP?tab=profile");
+      await p.locator("main .systemProfileRows").first().waitFor();
+      await paint(p);
+      const card = performance.now() - t;
       if (trial > 0)
         records.push({
           trial,
@@ -100,6 +105,7 @@ try {
           load,
           click,
           filter,
+          card,
           size,
           detailBytes,
           nodes,
@@ -170,7 +176,7 @@ const stats = (values) => {
   };
 };
 const summary = Object.fromEntries(
-  ["load", "click", "filter"].map((metric) => {
+  ["load", "click", "filter", "card"].map((metric) => {
     const base = records
       .filter((r) => r.port === ports[0])
       .map((r) => r[metric]);

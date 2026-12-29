@@ -32,8 +32,24 @@ wait_ready() {
 trap finish EXIT
 "${compose[@]}" up -d --wait db
 "${compose[@]}" exec -T db createdb -U postgres ezarch_bench
+(
+  cd "$baseline"
+  DB_NAME=ezarch_bench python -m alembic upgrade head
+  DB_NAME=ezarch_bench python -m scripts.benchmark > "$out/prepare.json"
+)
+fingerprint() {
+  "${compose[@]}" exec -T db psql -U postgres -d ezarch_bench -At -v ON_ERROR_STOP=1 <<'SQL'
+select count(*),md5(string_agg(data::text,'' order by id)) from systems;
+select count(*),md5(string_agg(data::text,'' order by id)) from flows;
+select count(*),md5(string_agg(data::text,'' order by id)) from fields;
+SQL
+}
+fingerprint > "$out/before.txt"
 DB_NAME=ezarch_bench python -m alembic upgrade head
-DB_NAME=ezarch_bench python -m scripts.benchmark > "$out/prepare.json"
+DB_NAME=ezarch_bench python -m alembic upgrade head
+fingerprint > "$out/after.txt"
+cmp "$out/before.txt" "$out/after.txt"
+echo "::notice title=Upgrade::$(tr '\n' ',' < "$out/after.txt")"
 "${compose[@]}" exec -T db psql -U postgres -d ezarch_bench -v ON_ERROR_STOP=1 <<'SQL'
 insert into systems(id,data)
 select 'EX'||i,jsonb_build_object('external_id','EX'||i,'name','Дополнительная ИС '||i,
@@ -97,13 +113,19 @@ worker=$!
 wait_ready 26627 "$api_load" "$out/inventory-api.log"
 folder=$(dirname "$out")/r12-synthetic-landscape
 python scripts/r11-landscape.py "$folder" > "$out/landscape-fixture.json"
+start=$(date +%s%3N)
 python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:26627 --stop-after 8 > "$out/import-first.jsonl"
+echo "::notice title=Import first::$(( $(date +%s%3N) - start )) ms"
 kill -TERM "$worker"
 wait "$worker"
 python -m apps.api.worker >> "$out/inventory-worker.log" 2>&1 &
 worker=$!
+start=$(date +%s%3N)
 python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:26627 > "$out/import-resumed.jsonl"
+echo "::notice title=Import resumed::$(( $(date +%s%3N) - start )) ms"
+start=$(date +%s%3N)
 python scripts/r11-import-landscape.py "$folder/inputs" --url http://127.0.0.1:26627 > "$out/import-repeated.jsonl"
+echo "::notice title=Import repeated::$(( $(date +%s%3N) - start )) ms"
 "${compose[@]}" exec -T db createdb -U postgres ezarch_r122_withdraw
 "${compose[@]}" exec -T db pg_dump -U postgres -Fc "$DB_NAME" | "${compose[@]}" exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d ezarch_r122_withdraw
 python scripts/r11-evaluate-landscape.py "$folder/inputs" "$folder/truth.json" --url http://127.0.0.1:26627 --out "$out/inventory.json"

@@ -60,4 +60,5 @@ if [[ ${R13_AUTH_ONLY:-0} == 1 ]]; then
     node scripts/r13-local.mjs "$EZ_ORIGIN" "$dest"
 else
     node scripts/r13-core.mjs "$dest"
+    node scripts/r14-proof.mjs "$dest" "${R13_MODE:-CORE}" "$(git rev-parse HEAD)"
 fi

@@ -45,4 +45,6 @@ with httpx.Client(
     present = any(item["id"] == group["id"] for item in client.get(url).json())
     if present != (method == "PUT"):
         raise RuntimeError("Test IdP membership differs")
-    (directory / (sys.argv[2] + "-complete")).write_text(str(changed))
+    marker = directory / "changed.tmp"
+    marker.write_text(str(changed))
+    marker.replace(directory / (sys.argv[2] + "-complete"))

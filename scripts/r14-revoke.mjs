@@ -8,7 +8,7 @@ import {setTimeout as sleep} from "node:timers/promises";
 const controls = [
   "read","write","history","document","document-search","search","old-contract",
   "field","svg","csv","xlsx","download","saved-scenario","financial-snapshot",
-  "queue","job-log","assistant-cache","running-job","delayed-download",
+  "queue","job-log","assistant-cache","running-job","delayed-download","delayed-export",
   "active-tabs","block","history-back","fresh-session","old-session","object-narrowed","scope-cache"
 ];
 const root="/api/v1/";
@@ -192,8 +192,9 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
   assert.notEqual(running,done);
   // Re-download the same file. The ASGI test wrapper waits after the
   // protected data are prepared and before the independent release check.
-  const inflight=f.get(href);
-  for(const marker of ["download","assistant"]){
+  const inflight=f.get(href,{timeout:70000});
+  const generated=f.get(root+"portfolio/export?period=2024&kind=actual&format=csv",{timeout:70000});
+  for(const marker of ["download","export","assistant"]){
     for(let i=0;i<500;i++){
       if(await access(internal(marker)).then(()=>true,()=>false))break;
       await sleep(50);
@@ -204,10 +205,12 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
   assert.equal(pending.status,"running");
   const revokedAt=await roleChange("finance","role","reader");
   await writeFile(internal("released"),"");
-  const withheld=await inflight;
-  assert.equal(withheld.status(),401);
-  assert(!withheld.headers()["content-disposition"] && (await withheld.body()).length<300);
-  ok("delayed-download",200,401,revokedAt,{releasedAt:stamp()});
+  for(const [key,pendingFile] of [["delayed-download",inflight],["delayed-export",generated]]){
+    const withheld=await pendingFile;
+    assert.equal(withheld.status(),401);
+    assert(!withheld.headers()["content-disposition"] && (await withheld.body()).length<300);
+    ok(key,200,401,revokedAt,{releasedAt:stamp()});
+  }
   const shutdown=hiddenTabs([finance,financeTab],revokedAt);
   for(const [key,path] of financeChecks)ok(key,200,await after(f,path),revokedAt);
   await after(f,"jobs/"+running);
@@ -226,6 +229,14 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
   // remain closed, including when an administrator re-enables that login.
   const reader=roles.reader;
   const second=await reader.context().newPage();
+  // Both tabs need an actual protected predecessor, not about:blank.
+  for(const tab of [reader,second]){
+    await tab.goto("/systems/CRM");
+    await tab.locator("main h1").first().waitFor();
+    assert.match(await tab.locator("main").innerText(),/CRM/);
+  }
+  await reader.goto("/assistant");
+  await reader.locator("[name=tool]").waitFor();
   await second.goto("/systems");
   await second.getByRole("heading",{name:"Системы",exact:true}).first().waitFor();
   const old=await observe(reader,"reader");
@@ -236,7 +247,8 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
   ok("block",200,await after(old,"state"),at);
   ok("active-tabs","assistant + systems","login",at,{elapsedMs:tabs});
   for(const tab of [reader,second]){
-    await tab.goBack();
+    await tab.goBack({waitUntil:"commit"});
+    assert.notEqual(tab.url(),"about:blank");
     await masked(tab);
   }
   ok("history-back","two open tabs","login",at);
