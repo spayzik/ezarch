@@ -521,3 +521,36 @@ def recent_flows(c, user, environment):
             "За последний месяц не найдено опубликованных изменений доступных потоков."
         )
     return facts, ("Первые 20 потоков. " if len(rows) > 20 else "") + gap
+
+
+def needs_finance_scope(text, subject, has_object):
+    """A missing selector must never become an all-portfolio calculation.
+
+    The finance tool accepts a year and system/contract only. An explicit but
+    unsupported dimension cannot be silently discarded, even with a valid ID.
+    """
+    t = text.casefold().replace("ё", "е")
+    if re.search(
+        r"\b(?:подразделен|департамент|отдел(?:а|у|е|ом)?\b|бизнес[- ]единиц|домен|"
+        r"поставщик|подрядчик|филиал|проект\w*\b|регион|квартал|полугод|месяц|"
+        r"department|supplier|vendor|division|domain|quarter|month)",
+        t,
+    ):
+        return True
+    if has_object:
+        return False
+    if re.search(
+        r"\b(?:одн(?:у|ой|ого|ому|ом|о|а|им)|единственн\w*|конкретн\w*|выбранн\w*|отдельн\w*)\s+"
+        r"(?:\w+\s+){0,2}(?:приложен|систем|ис\b|сервис|договор|контракт|лиценз)|"
+        r"\b(?:код|название|номер)\b.{0,30}(?:не\s+указ|неизвест|позже)|"
+        r"\b(?:не указ\w*|не назва\w*|уточн\w* позже|без названия)\b",
+        t,
+    ):
+        return True
+    if subject != "calculate_tco":
+        return False
+    return not re.search(
+        r"\b(?:портфел|совокупн|всех\b|все\b|всего\b|общ(?:ая|ие|ий|ую|их|ему|его)\b|"
+        r"суммарн|целиком|итого\b|всему\b|весь\b|бюджет ит\b|total\b|portfolio\b)",
+        t,
+    )

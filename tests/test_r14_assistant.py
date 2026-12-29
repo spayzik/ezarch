@@ -61,3 +61,23 @@ def test_explicit_model_requires_a_real_choice_even_for_a_collection(monkeypatch
         )
         assert result["outcome"] == "clarify" and not result["facts"]
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize("routing", ["model", "hybrid", "local"])
+def test_unresolved_financial_scope_never_falls_back_to_all(routing):
+    post(
+        "setup",
+        data={"name": "Test", "domain": "D", "dataset": "enterprise", "demo": True},
+    ).raise_for_status()
+    for question in [
+        "Нужна стоимость сопровождения одного приложения за 2026",
+        "Каковы расходы в бизнес-домене за год?",
+        "Итог по поставщику за 2024 год",
+        "Сколько денег заложено в бюджет конкретного проекта?",
+        "Какой план затрат за квартал?",
+        "По одной ИС сколько запланировано на 2026 год?",
+        "План затрат по системе без названия",
+        "Потенциал экономии по лицензиям одного отдела",
+    ]:
+        answer = run("director", {"tool": "", "routing": routing, "query": question})
+        assert answer.get("outcome") == "clarify" and not answer["facts"], question

@@ -98,7 +98,7 @@ SUBJECTS = {
     "incident_timeline": r"инцидент|сбо[йяеию]|авари|просто[йя]|отказ|\b(incident|outage)s?\b",
     "license_review": r"лиценз|договор|продлен|продлён|экономи|сокра[тщ]|\bмест[ао]?\b|\b(license|renewal)s?\b",
     "compare_capabilities": r"функци|(?:сопостав|сравн)\w*[^?]{0,20}возможност|дубл|пересечен|взаимозамен|\bcapabilit(y|ies)\b",
-    "calculate_tco": r"фактическ\w* (расход|затрат)|расход(?!ят|ил)|бюджет|затрат|тратим|потрачен|стоимост|смет[аеыу]|запланир|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
+    "calculate_tco": r"итог\w* по поставщик|фактическ\w* (расход|затрат)|расход(?!ят|ил)|бюджет|затрат|тратим|потрачен|стоимост|смет[аеыу]|запланир|сколько стоит|\bплан\w*\b|\b(tco|costs?)\b",
 }
 SOURCE_DIRECTION = r"откуда|источник|исходн\w*|происхожден|происходит|первоначальн|из какого|от какого|родословн|поступа|приш[её]|приход|upstream|origin"
 MASTER = r"\bмастер"
@@ -1139,15 +1139,12 @@ def _run(user, data, mapping):
         subjects = subjects_for(user, q)
         if routing != "model":
             subjects = subjects_for(user, assistant_local.normalize(q))
-        if subjects & financial_tools and re.search(
-            r"подразделен|департамент|отдел(?:а|у|е|ом)?\b|бизнес[- ]единиц|\bdepartment\b",
-            q,
-            re.IGNORECASE,
-        ):
-            return unknown(
-                user,
-                "Расчёт по подразделению недоступен. Укажите систему или выберите весь доступный портфель.",
-            )
+        for subject in subjects & {"license_review", "calculate_tco"}:
+            if assistant_local.needs_finance_scope(q, subject, bool(entity or terms)):
+                return unknown(
+                    user,
+                    "Укажите систему или договор и год. Для общего итога выберите весь портфель. Разбивка по другим признакам в этом ответе недоступна.",
+                )
         if subjects == {"describe_flow"} and len(terms) == 1 and not entity:
             with tx() as c:
                 exchange = c.execute(
@@ -1175,33 +1172,21 @@ def _run(user, data, mapping):
         and subjects <= {"describe_flow"}
     ):
         require(False, "Запрос недоступен для этой роли")
-    if automatic and routing != "model":
+    if automatic and routing != "model" and subjects == {"describe_flow"}:
+        step = assistant_local.step_code(q)
+        if step and step not in terms:
+            terms.append(step)
         if (
-            subjects == {"calculate_tco"}
-            and not terms
-            and not entity
+            entity_kind == "system"
+            and entity
+            and len(terms) == 1
+            and terms[0] != entity
             and re.search(
-                r"одн(?:ой|у)\s+(?:\w+\s+)?систем|код[^.?!]{0,20}не указ|конкретн\w* систем",
-                q,
-                re.IGNORECASE,
+                r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE
             )
         ):
-            return unknown(user, "Укажите код или название системы для расчёта.")
-        if subjects == {"describe_flow"}:
-            step = assistant_local.step_code(q)
-            if step and step not in terms:
-                terms.append(step)
-            if (
-                entity_kind == "system"
-                and entity
-                and len(terms) == 1
-                and terms[0] != entity
-                and re.search(
-                    r"исходящ\w*[^?.!]{1,60}\b(?:в|к|для)\s+", q, re.IGNORECASE
-                )
-            ):
-                other_system = terms[0]
-                terms = []
+            other_system = terms[0]
+            terms = []
     if (
         automatic
         and routing != "model"
@@ -1429,6 +1414,16 @@ def _run(user, data, mapping):
         capability = named[1].strip()
     kind = "plan"
     if tool in financial_tools:
+        if (
+            automatic
+            and tool != "compare_capabilities"
+            and assistant_local.needs_finance_scope(
+                data["query"], tool, bool(entity or terms)
+            )
+        ):
+            return unknown(
+                user, "Уточните систему, договор или весь портфель и год расчёта."
+            )
         years = set(re.findall(r"(?<![\w.-])20[0-9]{2}\b", data["query"]))
         if len(years) > 1 or (
             years
