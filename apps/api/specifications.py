@@ -1,6 +1,5 @@
 """Operational metadata and conservative comparison of an explicitly chosen schema."""
 
-import json
 from typing import Annotated, Literal
 
 from fastapi import Header
@@ -8,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .compatibility import assess
 from .core import draft, require, roles
+from .schema_walk import project_schema
 from .systems import current_base
 
 Short = Annotated[str, Field(max_length=180)]
@@ -44,71 +44,13 @@ class Schema(BaseModel):
     text: str = Field(max_length=1048576, min_length=2)
     component: str = Field(default="", max_length=180)
 
+    direction: Literal["request", "response", "conservative"] = "conservative"
+    reference_text: str | None = Field(default=None, max_length=1048576)
+    reference_component: str = Field(default="", max_length=180)
+
 
 def parse_schema(body):
-    def unique(items):
-        data = dict(items)
-        require(len(items) == len(data), "В схеме повторяются ключи", 422)
-        return data
-
-    require(len(body.text.encode()) <= 1048576, "Размер файла превышает 1 МБ", 413)
-    try:
-        schema = json.loads(body.text, object_pairs_hook=unique)
-    except (ValueError, RecursionError):
-        require(False, "Проверьте синтаксис JSON", 422)
-    require(isinstance(schema, dict), "Укажите объект JSON Schema", 422)
-    if "openapi" in schema:
-        components = schema.get("components")
-        available = components.get("schemas") if isinstance(components, dict) else None
-        require(
-            isinstance(available, dict) and body.component in available,
-            "Укажите имя схемы из components.schemas",
-            422,
-        )
-        schema = available[body.component]
-    require(
-        isinstance(schema, dict) and isinstance(schema.get("properties"), dict),
-        "Нужна объектная схема с properties",
-        422,
-    )
-    require(len(schema["properties"]) <= 5000, "Разделите схему на части", 422)
-    required = schema.get("required", [])
-    require(
-        isinstance(required, list)
-        and all(isinstance(k, str) and k in schema["properties"] for k in required),
-        "Проверьте required и имена свойств",
-        422,
-    )
-    items = []
-    for name, p in schema["properties"].items():
-        require(
-            0 < len(name) <= 256 and isinstance(p, dict),
-            "Проверьте названия и описания полей",
-            422,
-        )
-        t = p.get("type")
-        nullable = p.get("nullable", False)
-        if isinstance(t, list) and len(t) == 2 and "null" in t:
-            nullable = True
-            t = next((v for v in t if v != "null"), None)
-        require(
-            t in ("string", "integer", "number", "boolean")
-            and isinstance(nullable, bool)
-            and not set(p).intersection(
-                {"$ref", "anyOf", "oneOf", "allOf", "not", "if", "then", "else"}
-            ),
-            "Выберите плоскую схему с простыми типами без ссылок",
-            422,
-        )
-        items.append(
-            {
-                "path": name,
-                "type": t,
-                "required": name in required,
-                "nullable": nullable,
-            }
-        )
-    return items
+    return project_schema(body.text, body.component, body.direction)[0]
 
 
 def register(api, User, DB):
@@ -144,13 +86,28 @@ def register(api, User, DB):
             "Поток не найден",
             404,
         )
-        fields = parse_schema(body)
+        fields, unknown, blocked = project_schema(
+            body.text, body.component, body.direction
+        )
         old = [
             row["data"]
             for row in c.execute(
                 "select data from fields where flow=%s order by id", (code,)
             )
         ]
+        if body.reference_text is not None:
+            previous, notes, excluded = project_schema(
+                body.reference_text,
+                body.reference_component or body.component,
+                body.direction,
+            )
+            unknown.extend(
+                {**n, "reason": "Исходная схема. " + n["reason"]} for n in notes
+            )
+            blocked.extend(excluded)
+            old = [
+                {**row, "external_id": "original:" + row["path"]} for row in previous
+            ]
         ids = {row["path"]: row["external_id"] for row in old}
         for item in fields:
             item["external_id"] = ids.get(item["path"], None)
@@ -160,9 +117,31 @@ def register(api, User, DB):
                 item["external_id"] = "new:" + item["path"]
                 while item["external_id"] in ids.values():
                     item["external_id"] = "new:" + item["external_id"]
+        hidden = set(blocked)
+
+        def uncertain(path):
+            return (
+                "" in hidden
+                or any(path[:i] in hidden for i, ch in enumerate(path) if ch in ".[")
+                or path in hidden
+            )
+
+        risks = assess(old, fields, body.direction)
         return {
+            "complete": not blocked,
+            "unknown": unknown,
+            "unknown_count": len(blocked),
+            "direction": body.direction,
+            "basis": "file" if body.reference_text is not None else "registry",
             "revision": rev["rev"],
             "incoming": len(fields),
             "added": additions,
-            "risks": assess(old, fields),
+            "risks": [
+                r
+                for r in risks
+                if not (
+                    uncertain(r["path"])
+                    and r["reasons"][0]["code"] in ("removed", "required_added")
+                )
+            ],
         }

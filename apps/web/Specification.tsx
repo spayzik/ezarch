@@ -51,6 +51,11 @@ const options: Record<string, Row> = {
   },
 };
 type Report = {
+  basis:"file"|"registry";
+  complete:boolean;
+  unknown_count:number;
+  unknown:{path:string;reason:string}[];
+
   revision: number;
   incoming: number;
   added: string[];
@@ -65,20 +70,30 @@ function SchemaReview({ code }: { code: string }) {
         onSubmit={async (e) => {
           const form = new FormData(e.currentTarget);
           const file = form.get("schema") as File;
+          const previous=form.get("previous") as File;
+          if(previous.size>1048576)throw Error("Исходный файл больше 1 МБ");
           if (file.size > 1048576) throw Error("Файл больше 1 МБ");
           set(
             await api("flows/" + encodeURIComponent(code) + "/compare-schema", {
               component: form.get("component"),
               text: await file.text(),
+              direction:form.get("direction"),
+              reference_text:previous.size?await previous.text():undefined,
+              reference_component:form.get("reference_component"),
             }),
           );
         }}
       >
         <p>
-          Проверяется верхний уровень свойств JSON Schema или компонента
-          OpenAPI. Сравнение учитывает имена, типы, обязательность и допуск
-          null. Реестр останется без изменений.
+          Загрузите новую схему JSON или компонент OpenAPI. Сравнение не изменяет опубликованные данные.
         </p>
+        <label>Направление сравнения
+          <select name="direction" onChange={()=>set(undefined)}>
+            <option value="conservative">Оба направления</option>
+            <option value="request">Запрос · что принимает сервис</option>
+            <option value="response">Ответ · что получает клиент</option>
+          </select>
+        </label>
         <FilePicker
           name="schema"
           aria-label="Выбрать схему JSON"
@@ -94,11 +109,18 @@ function SchemaReview({ code }: { code: string }) {
             onChange={() => set(undefined)}
           />
         </label>
+        <fieldset className="registryFields"><legend>Основание сравнения</legend>
+        <p className="fullField">По умолчанию используется текущий контракт. Для сравнения двух файлов добавьте исходную схему.</p>
+        <FilePicker aria-label="Исходная схема" name="previous" accept=".json,application/json" onChange={()=>set(undefined)}/>
+        <label>Исходный компонент OpenAPI<input name="reference_component" maxLength={180} onChange={()=>set(undefined)}/></label>
+        </fieldset>
         <button>Сравнить с контрактом</button>
       </WorkspaceForm>
       {report && (
         <section aria-live="polite">
-          <h3>Версия реестра {report.revision}</h3>
+          <h3>{report.basis==="file"?"Сравнение двух файлов":"Версия реестра "+report.revision}</h3>
+          {!report.complete&&<div role="alert"><b>Проверено частично · {report.unknown_count}</b>
+          {report.unknown.map((u,i)=><p key={i}>{u.path} · {u.reason}</p>)}</div>}
           <p>
             Полей в файле · {report.incoming}. Новых · {report.added.length}
           </p>
@@ -113,7 +135,7 @@ function SchemaReview({ code }: { code: string }) {
               ))}
             </>
           ) : (
-            <p>По проверенным признакам несовместимых изменений нет.</p>
+            <p>{report.complete?"По проверенным признакам несовместимых изменений нет.":"Неразобранные участки проверьте вручную."}</p>
           )}
         </section>
       )}
