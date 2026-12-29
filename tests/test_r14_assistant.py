@@ -186,3 +186,41 @@ def test_lineage_with_step_on_the_other_end_of_the_mapping():
         r = ask(query)
         assert r["tool"] == "trace_field" and any("Price" in f[0] for f in r["facts"])
     assert ask("Нужен источник одного из атрибутов в A3")["outcome"] == "clarify"
+
+
+def test_field_forms_and_value_paths_keep_role_boundary():
+    from apps.api.assistant import subjects_for
+
+    for role in ["security", "finance", "ops", "director", "reader"]:
+        for noun in (
+            "поле",
+            "поля",
+            "полем",
+            "полей",
+            "полям",
+            "полями",
+            "полях",
+            "атрибутами",
+            "реквизитов",
+        ):
+            with pytest.raises(HTTPException) as exc:
+                subjects_for(role, "Сопоставление в контракте F-Q2: " + noun)
+            assert exc.value.status_code == 403
+        for query in (
+            "Какова цепочка значений в контракте?",
+            "Проследи, из какого значения образуется сумма на шаге K5",
+            "Какие преобразования у значения веса?",
+            "Trace the value used by the next step",
+        ):
+            with pytest.raises(HTTPException) as denial:
+                subjects_for(role, query)
+            assert denial.value.status_code == 403
+    assert "review_links" not in subjects_for(
+        "sender", "Хочу сверить наименование системы в каталоге"
+    )
+    assert subjects_for("ops", "Какой источник подтверждает отказ сервиса в PROD?") == {
+        "incident_timeline"
+    }
+    assert subjects_for(
+        "finance", "Укажи основание и значение стоимости по договору"
+    ) == {"license_review"}

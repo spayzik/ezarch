@@ -211,6 +211,11 @@ def subjects_for(user, text):
     if (
         not subjects.intersection({"search_processes", "search_documents"})
         and re.search(REVIEW_ACTIVITY, text, re.IGNORECASE)
+        and not re.search(
+            r"\b(?:названи|наименовани|паспорт|карточк)\w*\s+(?:систем|приложени|ис\b)",
+            text,
+            re.IGNORECASE,
+        )
         and not re.search(FIELD_REFERENCE, text, re.IGNORECASE)
     ):
         subjects.add("review_links")
@@ -1160,7 +1165,7 @@ def _run(user, data, mapping):
                     "Укажите систему или договор и год. Для общего итога выберите весь портфель. Разбивка по другим признакам в этом ответе недоступна.",
                 )
         if (
-            re.search(FIELD_REFERENCE + r"|\bполей\b", q, re.IGNORECASE)
+            re.search(FIELD_REFERENCE, q, re.IGNORECASE)
             and re.search(
                 r"(?:имя|наименовани\w*|названи\w*)\s+(?:пока\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню))|(?:одн\w*|один) из (?:полей|атрибутов|реквизитов)",
                 q,

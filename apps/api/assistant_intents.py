@@ -84,7 +84,7 @@ METADATA = {
     "ram",
     "sql",
 }
-FIELD_REFERENCE = r"\b(пол[еяю]|атрибут\w*|реквизит\w*|field|маппинг\w*|мэппинг\w*)\b"
+FIELD_REFERENCE = r"\b(пол(?:е|я|ю|ем|ей|ям|ями|ях)|атрибут\w*|реквизит\w*|столб(?:ец|ц\w*)|колонк\w*|fields?|attributes?|columns?|маппинг\w*|мэппинг\w*)\b"
 
 
 def object_tokens(values):
@@ -151,6 +151,12 @@ def requests_lineage(text):
         text,
     )
     value = re.search(r"\b(?:значени\w*|данных|data|values?)\b", text)
+    movement = re.search(
+        r"\b(?:прослед\w*|отслед\w*|трассир\w*|поступ\w*|переда\w*|получ\w*|меня\w*|"
+        r"формиру\w*|образу\w*|бер[уе]т\w*|вычисля\w*|заполня\w*|"
+        r"trace|tracking|derived|copied|mapped|propagat\w*)\b",
+        text,
+    )
     transform = re.search(
         r"\b(?:преобразован\w*|трансформац\w*|конвертац\w*|transforms?|transformations?)\b",
         text,
@@ -166,7 +172,9 @@ def requests_lineage(text):
             r"\b(?:контракт\w*|атрибут\w*|полей|реквизит\w*|колонк\w*|столбц\w*|схем\w*|вычисля\w*|заполня\w*)\b",
             text,
         )
-        or (value or path)
+        or value
+        and (origin or transform or path or movement)
+        or path
         and (origin or transform)
         or transform
         and re.search(r"\b(?:контракт\w*|правил\w*|шаг\w*|поток\w*|обмен\w*)\b", text)
