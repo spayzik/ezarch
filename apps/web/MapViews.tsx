@@ -72,7 +72,7 @@ export default function MapViews({
           void rf.fitView({
             nodes: endpoints.map((id) => ({ id })),
             padding: window.innerWidth <= 490 ? 0.56 : 0.22,
-            maxZoom: 1.2,
+            maxZoom: window.innerWidth <= 490 ? 0.7 : 1.2,
             duration: window.matchMedia("(prefers-reduced-motion: reduce)")
               .matches
               ? 0

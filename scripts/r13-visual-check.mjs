@@ -15,8 +15,9 @@ try {
   });
   const p = await ctx.newPage();
   p.setDefaultTimeout(75000);
-  await p.goto("/map?flow=F-A4");
   await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto("/map?flow=F-A4");
+  await p.getByRole("button", { name: "Карта", exact: true }).click();
   await p.getByRole("button", { name: "К потоку", exact: true }).click();
   await p.waitForTimeout(500);
   for (const id of ["ESB", "CPQ"]) {

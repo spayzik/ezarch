@@ -1656,7 +1656,7 @@ function App() {
                       fitView={!camera}
                       fitViewOptions={selected && active ? {
                         nodes:[{id:active.sender},{id:active.receiver}],
-                        padding:widthClass==="phone"?0.56:0.22, maxZoom:1.2
+                        padding:widthClass==="phone"?0.56:0.22, maxZoom:widthClass==="phone"?0.7:1.2
                       }:undefined}
                       onMoveEnd={(_, view) =>
                         (sessionStorage[cameraKey] = JSON.stringify(view))
