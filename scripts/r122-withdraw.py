@@ -2,11 +2,15 @@
 
 import json
 import os
-from pathlib import Path
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+
+from apps.api import registry_actions
 from apps.api.main import app
 
 
@@ -71,38 +75,70 @@ def main():
             "body": "Сохранить основание",
         },
     )
-    protected = set()
-    removed = 0
     start = time.monotonic()
-    report = {"initial": initial, "batches": []}
-    for batch in batches:
-        plan = {"operation": "withdraw", "target": batch["id"], "base": rev}
-        preview = call("registry/preview", plan)
-        if "systems:REG-003" in preview["withdrawn"]:
-            plan["keep"] = ["systems:REG-003"]
-            preview = call("registry/preview", plan)
-        protected.update(preview["protected"])
-        if preview["withdrawn"] or preview["updates"]:
-            proposal = call(
-                "registry/propose",
-                {
-                    "plan": plan,
-                    "fingerprint": preview["fingerprint"],
-                    "reason": "Контроль ошибочной выгрузки на отдельной копии",
-                },
-            )
-            publish(proposal["id"])
-            rev += 1
-        removed += len(preview["withdrawn"])
-        report["batches"].append(
-            {
-                "target": batch["id"],
-                "revision": rev,
-                "removed": len(preview["withdrawn"]),
-                "held": len(preview["protected"]),
-            }
+    assert len(batches) == 43
+    plan = {"operation": "withdraw", "base": rev, "targets": [b["id"] for b in batches]}
+    initial_plan = call("registry/preview", plan)
+    assert "systems:REG-003" in initial_plan["withdrawn"]
+    plan["keep"] = ["systems:REG-003"]
+    preview = call("registry/preview", plan)
+    assert preview["fingerprint"] != initial_plan["fingerprint"]
+    protected = set(preview["protected"])
+    removed = len(preview["withdrawn"])
+    assert removed == 16646 and not preview["conflicts"]
+    request = {
+        "plan": plan,
+        "fingerprint": preview["fingerprint"],
+        "reason": "Контроль ошибочной выгрузки на отдельной копии",
+    }
+    proposal = call("registry/propose", request)
+    assert call("registry/propose", request) == proposal
+    path = f"changes/{proposal['id']}"
+    for action, role in (
+        ("submit", "analyst"),
+        ("review", "sender"),
+        ("review", "receiver"),
+    ):
+        call(f"{path}/{action}", {}, role)
+    assert totals() == initial
+    move = registry_actions.move_to_archive
+    moved = []
+
+    def interrupt(*args):
+        move(*args)
+        moved.append(args[1])
+        if args[1] == "fields":
+            raise RuntimeError("controlled interruption")
+
+    with patch.object(registry_actions, "move_to_archive", interrupt):
+        try:
+            call(path + "/publish", {}, "architect")
+        except RuntimeError as err:
+            assert str(err) == "controlled interruption"
+        else:
+            raise AssertionError("Expected rollback of interrupted withdrawal")
+    assert (
+        "fields" in moved and totals() == initial and call("state")["org"]["rev"] == rev
+    )
+    with ThreadPoolExecutor(2) as pool:
+        results = list(
+            pool.map(lambda _: call(path + "/publish", {}, "architect"), range(2))
         )
-        out.write_text(json.dumps(report, indent=2))
+    assert results == [{"status": "published"}] * 2
+    assert call("registry/propose", request) == proposal
+    assert call("state")["org"]["rev"] == rev + 1
+    assert not call("registry/actions?code=REG-000")["imports"]
+    report = {
+        "initial": initial,
+        "batches": batches,
+        "after_interruption": initial,
+        "proposal": proposal["id"],
+        "base": rev,
+        "revision": rev + 1,
+        "retry": True,
+        "concurrent_requests": 2,
+        "publications": 1,
+    }
     report.update(
         after=totals(),
         protected=sorted(protected),
@@ -116,7 +152,7 @@ def main():
         assert call("systems/" + key)["data"]["purpose"] == label
     assert call("documents/" + str(doc["id"]))["system_id"] == "REG-002"
     print(
-        f"::notice title=Withdrawal::{initial} to {report['after']}, {len(batches)} publications, {removed} removed in {report['seconds']} s"
+        f"::notice title=Withdrawal::{initial} to {report['after']}, {len(batches)} batches, one publication, 2 racing requests, interrupted transaction restored, {removed} removed in {report['seconds']} s"
     )
 
 

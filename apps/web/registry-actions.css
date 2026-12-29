@@ -83,3 +83,22 @@
     grid-column: 1/-1;
   }
 }
+
+.registryBatch {
+  display: grid;
+  gap: 8px;
+}
+.registryBatch > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  border-bottom: 1px solid var(--line);
+}
+.registryBatch input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  flex: none;
+  margin: 0;
+}
