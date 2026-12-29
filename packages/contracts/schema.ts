@@ -3235,6 +3235,11 @@ export interface components {
             /** Environment */
             environment?: ("PROD" | "TEST" | "DEV") | null;
             /**
+             * Explain
+             * @default false
+             */
+            explain: boolean;
+            /**
              * Include Objects
              * @default false
              */

@@ -2678,6 +2678,11 @@
             ],
             "title": "Environment"
           },
+          "explain": {
+            "default": false,
+            "title": "Explain",
+            "type": "boolean"
+          },
           "include_objects": {
             "default": false,
             "title": "Include Objects",

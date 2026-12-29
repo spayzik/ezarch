@@ -494,6 +494,7 @@ def execute(
     comparison=None,
     capability=None,
     include_routes=False,
+    explanation_input=None,
     include_objects=False,
     collection=None,
     period_days=None,
@@ -780,6 +781,13 @@ def execute(
                         link,
                     ]
                 )
+                if explanation_input is not None and not explanation_input:
+                    explanation_input.update(
+                        SOURCE=a["path"],
+                        TARGET=b["path"],
+                        RULE=step["rule"]["rule"],
+                        link=link,
+                    )
                 if (
                     include_routes
                     and tool == "trace_field"
@@ -1005,6 +1013,24 @@ def execute(
 
 
 def run(user, data):
+    mapping = {} if data.get("explain") and data.get("routing") != "local" else None
+    answer = _run(user, data, mapping)
+    # No open DB transaction during inference. The worker rechecks the
+    # caller and session again before committing and returning any result.
+    if (
+        mapping
+        and answer.get("outcome") == "answer"
+        and answer.get("routing") != "fallback"
+    ):
+        from .explanations import generate
+
+        answer["explanation"] = generate(mapping, _complete, timeout_seconds())
+    elif mapping is not None and answer.get("outcome") == "answer":
+        answer["explanation"] = {"status": "not_applicable"}
+    return answer
+
+
+def _run(user, data, mapping):
     tool, q = data["tool"], data["query"]
     require(
         data.get("requested_role", str(user)) == str(user),
@@ -1416,6 +1442,7 @@ def run(user, data):
             environment=environment,
             revision=revision,
             include_routes=automatic,
+            explanation_input=mapping,
             collection=aggregate[1] if aggregate else None,
             period_days=aggregate[2] if aggregate else None,
             map_system=automatic

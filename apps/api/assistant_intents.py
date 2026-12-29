@@ -44,6 +44,7 @@ class RequestContext(Arguments):
     environment: Literal["PROD", "TEST", "DEV"] | None = None
     revision: int | None = Field(default=None, ge=1)
     routing: Literal["hybrid", "local", "model"] = "hybrid"
+    explain: bool = Field(default=False, strict=True)
     include_objects: bool = Field(default=False, strict=True)
     confirmed: bool = Field(default=False, strict=True)
 
