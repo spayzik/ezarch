@@ -121,6 +121,21 @@ def field_directions(text):
     direction_text = re.sub(
         r"на стороне (?:системы[- ])?источника", "", text, flags=re.IGNORECASE
     )
+    reverse = re.search(
+        r"\b(?:назад|обратно|обратн\w*\s+(?:направлен|порядк)|backward)",
+        text,
+        re.IGNORECASE,
+    )
+    if (
+        reverse
+        and re.search(
+            r"цепочк|пут[ьи]|маршрут|преобразован|маппинг", text, re.IGNORECASE
+        )
+        and not re.search(
+            r"впер[её]д|обе стороны|потребител|последстви|изменени", text, re.IGNORECASE
+        )
+    ):
+        return True, False
     source = bool(re.search(SOURCE_DIRECTION, direction_text, re.IGNORECASE))
     # In "which rule is used" the predicate refers to the transformation.
     # Preserve all independent clues about consumers, changes and next steps.
@@ -1147,7 +1162,7 @@ def _run(user, data, mapping):
         if (
             re.search(FIELD_REFERENCE + r"|\bполей\b", q, re.IGNORECASE)
             and re.search(
-                r"(?:имя|наименовани\w*|названи\w*)\s+(?:пока\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню))|одн\w* из полей",
+                r"(?:имя|наименовани\w*|названи\w*)\s+(?:пока\s+)?(?:уточн\w*|не (?:указ\w*|знаю|помню))|(?:одн\w*|один) из (?:полей|атрибутов|реквизитов)",
                 q,
                 re.IGNORECASE,
             )
@@ -1206,6 +1221,10 @@ def _run(user, data, mapping):
     ):
         with tx() as c:
             field = assistant_local.field_in_flow(c, user, terms, environment)
+            if not field and field_directions(q) == (True, False):
+                field = assistant_local.field_from_source_step(
+                    c, user, terms, environment
+                )
             if (
                 not field
                 and re.search(FIELD_REFERENCE, q, re.IGNORECASE)

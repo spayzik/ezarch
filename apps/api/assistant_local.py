@@ -159,6 +159,34 @@ def field_in_flow(c, user, terms, environment):
     return rows[0]["id"] if len(rows) == 1 else None
 
 
+def field_from_source_step(c, user, terms, environment):
+    """The named step can describe the origin of the requested target field.
+
+    Follow only published, visible mappings within the same environment.
+    Multiple destinations must not resolve to an arbitrary field.
+    """
+    fields, flows, rules = (
+        visible(user, kind) for kind in ("fields", "flows", "mapping")
+    )
+    rows = c.execute(
+        f"""select distinct target.id
+        from {rules} m
+        join {fields} target on m.dst=target.id
+        join {fields} origin on m.src=origin.id
+        join {flows} source_step on source_step.id=origin.flow
+        join {flows} destination on destination.id=target.flow
+        where exists (
+            select 1 from (values (%s::text,%s::text),(%s,%s)) as hint(field,step)
+            where hint.field in (target.id,target.data->>'path')
+              and hint.step in (source_step.id,source_step.data->>'local_code')
+        ) and source_step.data->>'environment'=destination.data->>'environment'
+          and (%s::text is null or source_step.data->>'environment'=%s)
+        limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
 def flow_and_system(c, user, terms, environment):
     """A suggested endpoint is a hypothesis, never a filter on the actual route."""
     rows = c.execute(
@@ -237,6 +265,12 @@ def resolve(
             )
             if title:
                 keyword = title[1]
+        if not keyword:
+            mention = re.search(
+                r"(?i:\b(?:встречается|упоминается|упомянут\w*|содержится|написано про)\s+)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|$)",
+                text,
+            )
+            keyword = mention[1] if mention else None
         if not keyword:
             topic = re.search(
                 r"(?i:\b(?:про|об?)\s+)([А-ЯЁA-Z][\w-]+)(?=\s+в\s+|[?.!]|$)", text

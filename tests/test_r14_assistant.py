@@ -151,3 +151,38 @@ def test_value_lineage_is_not_ordinary_route_metadata(role):
             subjects_for(role, question)
         assert exc.value.status_code == 403
     assert subjects_for(role, "Получатель потока K7") == {"describe_flow"}
+
+
+def test_primary_source_needs_lineage_permission_without_an_explicit_noun():
+    from apps.api.assistant import subjects_for
+
+    for role in ["ops", "finance", "security", "reader", "director"]:
+        for question in [
+            "Как найти первоисточник Qty в контракте?",
+            "Проследи происхождение ABC",
+            "Откуда значение OLD-1?",
+        ]:
+            with pytest.raises(HTTPException) as e:
+                subjects_for(role, question)
+            assert e.value.status_code == 403
+    assert subjects_for("finance", "Укажи источник расчёта по договору") == {
+        "license_review"
+    }
+
+
+def test_lineage_with_step_on_the_other_end_of_the_mapping():
+    post(
+        "setup",
+        data={"name": "Test", "domain": "D", "dataset": "enterprise", "demo": True},
+    ).raise_for_status()
+
+    def ask(query):
+        return run("analyst", {"query": query, "tool": "", "routing": "local"})
+
+    for query in [
+        "Из какого поля шага A3 берётся purchasePrice?",
+        "Куда ведёт путь поля purchasePrice в обратном направлении?",
+    ]:
+        r = ask(query)
+        assert r["tool"] == "trace_field" and any("Price" in f[0] for f in r["facts"])
+    assert ask("Нужен источник одного из атрибутов в A3")["outcome"] == "clarify"

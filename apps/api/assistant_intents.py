@@ -158,7 +158,13 @@ def requests_lineage(text):
     return bool(
         re.search(FIELD_REFERENCE, text)
         or re.search(
-            r"\b(?:lineage|upstream|downstream|mapping|маппинг\w*|мэппинг\w*)\b", text
+            r"\b(?:первоисточник\w*|происхожден\w*|родословн\w*|lineage|upstream|downstream|mapping|маппинг\w*|мэппинг\w*)\b",
+            text,
+        )
+        or origin
+        and re.search(
+            r"\b(?:контракт\w*|атрибут\w*|полей|реквизит\w*|колонк\w*|столбц\w*|схем\w*|вычисля\w*|заполня\w*)\b",
+            text,
         )
         or (value or path)
         and (origin or transform)
