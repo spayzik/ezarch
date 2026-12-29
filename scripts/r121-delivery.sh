@@ -87,6 +87,17 @@ export EZARCH_OFFLINE=1 EZARCH_NO_BROWSER=1 XDG_STATE_HOME="$out/installer"
 for mode in demo local; do
   docker image tag ezarch-r12-acceptance-demo:local "ezarch-r14-$mode:local"
   scripts/r13-stand.sh doctor "$mode"
+  # A busy loopback port must fail before starting services.
+  port=56741
+  [[ "$mode" != local ]] || port=56742
+  python - "$port" "$mode" <<'PY2'
+import socket, subprocess, sys
+with socket.socket() as sock:
+    sock.bind(("127.0.0.1",int(sys.argv[1])))
+    sock.listen()
+    r=subprocess.run(["scripts/r13-stand.sh","start",sys.argv[2]],capture_output=True)
+    assert r.returncode and "Порт занят" in (r.stdout+r.stderr).decode()
+PY2
   scripts/r13-stand.sh start "$mode"
   if [[ "$mode" == local ]]; then
     test "$(curl -fsS --noproxy '*' http://127.0.0.1:56742/auth/methods | python -c 'import json,sys;r=json.load(sys.stdin);print(r["mode"],r["bootstrap"])')" = 'local True'
@@ -109,4 +120,7 @@ docker image save postgres:16-alpine ezarch-r14-demo:local >"$out/images.tar"
 sha256sum "$out/images.tar" >"$out/images.sha256"
 sha256sum -c "$out/images.sha256"
 docker image load -i "$out/images.tar"
+scripts/r13-stand.sh start demo
+curl --noproxy '*' -fsS http://127.0.0.1:56741/api/v1/ready >/dev/null
+scripts/r13-stand.sh stop demo
 echo "::notice title=Offline images::$(cut -d' ' -f1 "$out/images.sha256") $(tr '\n' ',' <"$out/images.txt")"

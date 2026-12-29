@@ -216,7 +216,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run clean delivery from the owner archive
+        run: |
+          set -euo pipefail
+          scripts/r14-package.sh "$RUNNER_TEMP/packages"
+          unzip -q "$RUNNER_TEMP/packages/EzArch-R14-Linux.zip" -d "$RUNNER_TEMP/unpacked"
+          cd "$RUNNER_TEMP/unpacked/EzArch-R14"
+          scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
   windows-launch:
     runs-on: windows-latest
     steps:
