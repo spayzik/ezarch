@@ -138,6 +138,16 @@ try {
       .waitFor({ timeout: 40000 });
   }
   const bothClosedAt = Date.now();
+  console.log(
+    "::notice title=Group timing::" +
+      JSON.stringify({
+        changedAt,
+        detectedAt,
+        enforcedAt,
+        bothClosedAt,
+        staleWindowMs: enforcedAt - changedAt,
+      }),
+  );
   const restoredAt = await membership("restore");
   assert.equal((await context.request.get("/auth/session")).status(), 401);
   await writeFile(

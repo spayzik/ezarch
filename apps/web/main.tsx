@@ -1654,6 +1654,10 @@ function App() {
                       defaultViewport={camera || undefined}
                       minZoom={0.1}
                       fitView={!camera}
+                      fitViewOptions={selected && active ? {
+                        nodes:[{id:active.sender},{id:active.receiver}],
+                        padding:widthClass==="phone"?0.56:0.22, maxZoom:1.2
+                      }:undefined}
                       onMoveEnd={(_, view) =>
                         (sessionStorage[cameraKey] = JSON.stringify(view))
                       }
@@ -1805,6 +1809,7 @@ function App() {
                       <MapViews
                         revision={s.org.rev}
                         flow={active.external_id}
+                        endpoints={[active.sender,active.receiver]}
                         move={move}
                         cameraKey={cameraKey}
                       />

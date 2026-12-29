@@ -92,6 +92,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
   const [restored, restore] = useState<RequestFields>({});
   const [question, keepQuestion] = useState("");
   const inFlight = useRef(false);
+  const [localOnly, setLocalOnly] = useState(false);
   const [unavailable, fail] = useState(false);
   const [attempt, retry] = useState(0);
   const [config, set] = useState<{
@@ -323,6 +324,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 <select
                   disabled={busy}
                   name="routing"
+                  onChange={(e) => setLocalOnly(e.target.value === "local")}
                   defaultValue={restored.routing ?? "hybrid"}
                 >
                   <option value="hybrid">Автоматически</option>
@@ -332,9 +334,13 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               </label>
             )}
             {config.configured && config.tools.includes("trace_field") && (
-              <label>
-                <input type="checkbox" name="explain" disabled={busy} />{" "}
-                Пояснить правило передачи поля с помощью ИИ
+              <label className="explainRule">
+                <input
+                  type="checkbox"
+                  name="explain"
+                  disabled={busy || localOnly}
+                />{" "}
+                Пояснить первое преобразование с помощью ИИ
               </label>
             )}
             <label className="assistantQuery">
