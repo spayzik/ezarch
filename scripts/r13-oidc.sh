@@ -27,6 +27,7 @@ kc="ezarch-keycloak-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 api=
 cleanup() {
   if [[ -n "$api" ]]; then kill -TERM "$api" 2>/dev/null || true; fi
+  docker unpause "$kc" >/dev/null 2>&1 || true
   docker stop "$kc" >/dev/null 2>&1 || true
   "${dc[@]}" stop db >/dev/null 2>&1 || true
 }
@@ -76,7 +77,8 @@ chmod 750 "$root/input"
 chmod 640 "$root/input/"*
 sudo chown -R 1000:1000 "$root/input"
 stage=keycloak
-docker run -d --name "$kc" -p 127.0.0.1:56953:8443 \
+bootstrap=$(openssl rand -hex 32)
+KC_BOOTSTRAP_ADMIN_PASSWORD="$bootstrap" docker run -e KC_BOOTSTRAP_ADMIN_PASSWORD -e KC_BOOTSTRAP_ADMIN_USERNAME=r14-runner -d --name "$kc" -p 127.0.0.1:56953:8443 \
   -v "$root/input:/opt/keycloak/data/import:ro" \
   quay.io/keycloak/keycloak:26.3.3 start-dev --import-realm \
   --hostname=https://localhost:56953 --http-enabled=false \
@@ -89,6 +91,8 @@ printf '%s\n' "$USER_UUID" | python -m apps.api.provision analyst
 stage=discovery
 curl --noproxy '*' -fsS --cacert "$root/ca.pem" --retry 60 --retry-delay 2 --max-time 5 --retry-all-errors \
   "$OIDC_ISSUER/.well-known/openid-configuration" > "$root/discovery.json"
+# First open the actual UI when discovery is unavailable, then resume.
+docker pause "$kc" >/dev/null
 stage=api
 SSL_CERT_FILE="$root/ca.pem" python -m uvicorn apps.api.main:app --no-proxy-headers --no-access-log \
   --host 127.0.0.1 --port 56954 --ssl-certfile "$root/ezarch.pem" --ssl-keyfile "$root/ezarch.key" \
@@ -102,12 +106,24 @@ browser_dir=$(node -p 'require("playwright").chromium.executablePath()')
 env -u DB_PASSWORD -u OIDC_CLIENT_SECRET -u SESSION_SECRET -u USER_UUID HOME="$root/browser" \
   CHROMIUM_PATH="$browser_dir" NODE_EXTRA_CA_CERTS="$root/ca.pem" node scripts/r13-oidc.mjs "$RUNNER_TEMP/oidc-evidence" "$root" &
 browser=$!
+wait_for_browser() {
 for _ in {1..120}; do
-  if [[ -f "$root/signed-in" ]]; then break; fi
+  if [[ -f "$root/$1" ]]; then return; fi
   if ! kill -0 "$browser" 2>/dev/null; then wait "$browser"; exit 1; fi
   sleep 1
 done
-test -f "$root/signed-in"
+return 1
+}
+wait_for_browser outage
+docker unpause "$kc" >/dev/null
+touch "$root/resumed"
+for action in remove restore; do
+    stage=group-"$action"
+    wait_for_browser "$action"
+    KC_BOOTSTRAP_ADMIN_PASSWORD="$bootstrap" python scripts/r14-idp-group.py "$root" "$action"
+done
+unset bootstrap
+wait_for_browser signed-in
 stage=revocation
 printf '%s\n' "$USER_UUID" | python -m apps.api.provision disable
 touch "$root/revoked"

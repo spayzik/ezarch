@@ -193,11 +193,22 @@ async def confirm_delivery(request, response):
     return response
 
 
-def check_restored():
+def check_restored(*, apply_policy=True):
     with tx() as c:
         if c.execute("select 1 from restore_hold").fetchone():
             raise RuntimeError(
                 "Восстановленная копия изолирована до сверки с источником"
+            )
+
+        # A previous cookie must stay invalid when a policy is removed and
+        # reinstated. Invalidate the records before accepting connections.
+        if apply_policy and not (DEMO or LOCAL):
+            prefix = policy_prefix()
+            c.execute(
+                """delete from web_sessions s using principals p
+                   where s.principal=p.id and p.issuer=%s and
+                     (not starts_with(s.sid,%s) or length(s.sid)<>%s)""",
+                (os.environ["OIDC_ISSUER"], prefix, len(prefix) + 64),
             )
 
 

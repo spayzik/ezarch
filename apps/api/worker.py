@@ -168,7 +168,7 @@ def serve():
     from .feeds import tick
     from .identity import check_restored
 
-    check_restored()
+    check_restored(apply_policy=False)
     stopping = False
 
     def stop_after_current_job(*_):

@@ -180,7 +180,7 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
     ["csv","portfolio/export?period=2024&kind=actual&format=csv",contains("CRM")],
     ["xlsx","portfolio/export?period=2024&kind=actual&format=xlsx",async r=>(await r.body()).subarray(0,2).toString()==="PK"],
     ["download",href.replace(root,""),async r=>(await r.body()).equals(workbook)],
-    ["saved-scenario",portfolio,async r=>(await r.json()).plans.some(item=>item.plan.system==="CRM")],
+    ["saved-scenario","portfolio?period=2026",async r=>(await r.json()).plans.some(item=>item.plan.system==="CRM")],
     ["financial-snapshot","assistant/snapshots/"+snapshot,contains("R13-CRM-001")],
     ["queue","jobs?kind=assistant",async r=>(await r.json()).some(x=>x.id===done)],
     ["job-log","jobs/"+done+"/log",async r=>(await r.json()).some(x=>x.status==="done")],

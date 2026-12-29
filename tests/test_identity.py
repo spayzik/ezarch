@@ -73,6 +73,7 @@ def login(monkeypatch):
         claims.update(
             iss=issuer,
             aud="catalog",
+            groups=["/Architecture"],
             sub=subject,
             exp=now + 120,
             iat=now,
@@ -225,3 +226,18 @@ def test_existing_session_cannot_cross_group_policy(login, monkeypatch):
     with pytest.raises(identity.HTTPException) as rejected:
         identity.worker_actor(actor)
     assert rejected.value.status_code == 403
+
+
+@pytest.mark.parametrize("initial", ["", '{"analyst":["/Architecture"]}'])
+def test_policy_round_trip_never_reactivates_session(login, monkeypatch, initial):
+    # The login fixture signs a real test ID token, with a matching group.
+    policy = '{"analyst":["/Architecture"]}'
+    monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", initial)
+    client = login("policy-cycle", "analyst")
+    assert client.get("/auth/session").is_success
+    monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", "" if initial else policy)
+    identity.check_restored()
+    assert client.get("/auth/session").status_code == 401
+    monkeypatch.setenv("EZ_OIDC_ROLE_GROUPS", initial)
+    identity.check_restored()
+    assert client.get("/auth/session").status_code == 401

@@ -1,7 +1,7 @@
 // The disposable Keycloak realm and certificates belong to r13-oidc.sh.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 const [output, signal] = process.argv.slice(2);
 const secret = process.env.HUMAN_SECRET;
@@ -27,17 +27,34 @@ try {
     exact: true,
   });
   const finish = () => checks.push(stage);
-  const login = async () => {
-    await signIn.click();
-    await page.waitForURL(/^https:\/\/localhost:56953\/realms\/ezarch\//);
-    await page.locator("#username").fill("operator");
-    await page.locator("#password").fill(secret);
-    const callback = page.waitForResponse(
+  const waitSignal = async (name) => {
+    const until = Date.now() + 45000;
+    while (!existsSync(signal + "/" + name) && Date.now() < until)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    assert(existsSync(signal + "/" + name));
+  };
+  const membership = async (action) => {
+    await writeFile(signal + "/" + action, "ready");
+    await waitSignal(action + "-complete");
+    const timestamp = Number(
+      await readFile(signal + "/" + action + "-complete", "utf8"),
+    );
+    assert(Number.isSafeInteger(timestamp) && timestamp > 0);
+    return timestamp;
+  };
+  const login = async (target = page) => {
+    await target
+      .getByRole("link", { name: "Корпоративный вход", exact: true })
+      .click();
+    await target.waitForURL(/^https:\/\/localhost:56953\/realms\/ezarch\//);
+    await target.locator("#username").fill("operator");
+    await target.locator("#password").fill(secret);
+    const callback = target.waitForResponse(
       (r) =>
         new URL(r.url()).pathname === "/auth/callback" &&
         new URL(r.url()).origin === process.env.EZ_ORIGIN,
     );
-    await page.locator("#kc-login").click();
+    await target.locator("#kc-login").click();
     assert.equal((await callback).status(), 303);
   };
   stage = "Enterprise entry";
@@ -54,6 +71,15 @@ try {
     403,
   );
   await page.screenshot({ path: output + "/entry.png" });
+  finish();
+  stage = "Provider outage";
+  await signIn.click();
+  await page
+    .getByText("Служба входа временно недоступна. Попробуйте позже.")
+    .waitFor();
+  assert.equal((await context.request.get("/auth/session")).status(), 401);
+  await writeFile(signal + "/outage", "detected");
+  await waitSignal("resumed");
   finish();
   stage = "Keycloak password and PKCE callback";
   await login();
@@ -90,6 +116,58 @@ try {
   assert(next.actor === session.actor && next.csrf !== session.csrf);
   await second.goto("/");
   await second.getByRole("heading", { name: "Настройка реестра" }).waitFor();
+  finish();
+  stage = "Group removed and detected on next authentication";
+  const test = await browser.newContext({ baseURL: process.env.EZ_ORIGIN });
+  const probe = await test.newPage();
+  await probe.goto("/login");
+  const changedAt = await membership("remove");
+  const beforeCheck = (await context.request.get("/api/v1/state")).status();
+  assert.equal(beforeCheck, 200);
+  await login(probe);
+  const detectedAt = Date.now();
+  await probe.getByRole("heading", { name: "Нет доступа к EzArch" }).waitFor();
+  assert.equal((await test.request.get("/auth/session")).status(), 401);
+  assert.equal((await context.request.get("/api/v1/state")).status(), 401);
+  const enforcedAt = Date.now();
+  await test.close();
+  for (const tab of [page, second]) {
+    await tab.bringToFront();
+    await tab
+      .getByRole("link", { name: "Корпоративный вход" })
+      .waitFor({ timeout: 40000 });
+  }
+  const bothClosedAt = Date.now();
+  const restoredAt = await membership("restore");
+  assert.equal((await context.request.get("/auth/session")).status(), 401);
+  await writeFile(
+    output + "/group.json",
+    JSON.stringify(
+      {
+        changedAt,
+        beforeCheck,
+        detectedAt,
+        enforcedAt,
+        bothClosedAt,
+        restoredAt,
+        staleWindowMs: enforcedAt - changedAt,
+        source: "disposable HTTPS Keycloak",
+        trigger: "new PKCE callback",
+        maximumSessionSeconds: 300,
+        oldSessionStatus: 401,
+      },
+      null,
+      2,
+    ),
+  );
+  finish();
+  stage = "New session after group restoration";
+  await context.clearCookies();
+  await login();
+  await page.getByRole("heading", { name: "Настройка реестра" }).waitFor();
+  await second.goto("/");
+  await second.getByRole("heading", { name: "Настройка реестра" }).waitFor();
+  assert.equal((await context.request.get("/auth/session")).status(), 200);
   finish();
   stage = "Operator revocation";
   await writeFile(signal + "/signed-in", "ready");
