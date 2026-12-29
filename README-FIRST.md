@@ -1,4 +1,4 @@
-# EzArch R13 • первый запуск
+# EzArch R14 • первый запуск
 
 Эта сборка предназначена для независимой проверки. Используйте синтетические данные. Не открывайте локальную установку в интернет.
 
@@ -24,4 +24,4 @@
 
 Из корня архива выполните `bash scripts/r13-stand.sh start demo` или `bash scripts/r13-stand.sh start local`. Адреса — http://127.0.0.1:56741/login и http://127.0.0.1:56742/login. Для остановки замените start на stop, сохранив режим.
 
-[Администрирование](docs/r13/ADMIN.md) · [Вход](LOGIN.md) · [Подключения](docs/r13/CONNECT.md) · [Пилот](docs/r13/PILOT.md) · [Приёмка](docs/r13/ACCEPTANCE.md)
+[Администрирование](docs/r13/ADMIN.md) · [Вход](LOGIN.md) · [Подключения](docs/r13/CONNECT.md) · [Пилот](docs/r14/PILOT.md) · [Приёмка](docs/r14/ACCEPTANCE.md)

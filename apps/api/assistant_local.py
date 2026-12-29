@@ -243,7 +243,9 @@ def resolve(
     if "search_processes" in subjects:
         name = marker(text) or arg
         if not name:
-            match = re.search(r"процесс(?:а|у|е|ом)?\s+(.+)", text, re.IGNORECASE)
+            match = re.search(
+                r"процесс(?:а|у|е|ом|ах|ов|ам|ы)?\s+(.+)", text, re.IGNORECASE
+            )
             name = match[1].strip(" .?!") if match else None
         return ("search_processes", name) if name else None
     if not subjects and has(r"\b(?:выделен|ассигнован|заложен|профинансир)"):
@@ -353,7 +355,7 @@ def resolve(
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):
         return ("system_health", arg) if environment else None
     if entity_kind == "system" and (
-        has(r"связан|связывает|взаимодейств|обменива")
+        has(r"интегрирован|связан|связывает|взаимодейств|обменива")
         or has(r"карт[уеы]")
         and has(r"зависим|поток|связ")
     ):
@@ -361,10 +363,12 @@ def resolve(
     if has(r"зависим|зависит|затрон|depends|dependenc"):
         return ("dependencies", arg) if environment else None
     if (
-        has(r"систем|карточк|владел|назначен|команд|каталог|домен|owner|system|domain")
+        has(
+            r"систем|паспорт|карточк|владел|назначен|команд|каталог|домен|owner|system|domain"
+        )
         or entity_kind == "system"
     ):
-        if has(r"интеграц|обмен|поток|interfac|flows") and not has(
+        if has(r"интегр|обмен|поток|interfac|flows") and not has(
             r"\bне\s+(?:поток|обмен|интеграц)|владел"
         ):
             return "system_flows", arg
@@ -432,12 +436,14 @@ def operations(c, tool, q, env):
 def collection(text, subjects):
     """Recognize unscoped questions that can be answered without an entity ID."""
     t = normalize(text)
+    if subjects == {"review_links"} and re.search(r"очеред|проверк", t):
+        return "review_links", "pending", None
     if subjects == {"license_review"}:
         days = re.search(r"\b(\d{1,3})\s*(?:дней|дня|день|суток)\b", t)
         if days and re.search(r"заканч|заверш|истека|истеч|продл|оканч|оконч", t):
             return "license_review", "renewals", int(days[1])
         if re.search(r"сэконом|экономи|сокра[тщ]", t) and not re.search(
-            r"\b(договор|лиценз|мест)", t
+            r"\b(договор|мест|лицензи(?:я|ю|ей|и по))\b", t
         ):
             return "license_review", "savings", None
     if (
