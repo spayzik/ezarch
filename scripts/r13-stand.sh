@@ -19,7 +19,7 @@ docker compose version
 [[ $(docker info --format '{{.OSType}}') == linux ]] || { echo 'Требуется Docker с контейнерами Linux' >&2; exit 1; }
 endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
 [[ "$endpoint" == unix://* ]] || { echo 'Нужен локальный Docker' >&2; exit 1; }
-project=ezarch-r13-$mode
+project=ezarch-r14-$mode
 state="${XDG_STATE_HOME:-$HOME/.local/state}/ezarch/$project"
 mkdir -p "$state"
 exec 9>"$state/lock"
@@ -85,6 +85,8 @@ case "$action" in
     db="restore_$(openssl rand -hex 8)"
     "${dc[@]}" exec -T db createdb -U postgres "$db"
     "${dc[@]}" exec -T db pg_restore --single-transaction --exit-on-error -U postgres -d "$db" < "$3"
+    "${dc[@]}" exec -T db psql -U postgres -d "$db" -v ON_ERROR_STOP=1 -c 'select quarantine_restore()' >/dev/null
+    echo "Сеансы сброшены. Доступ к копии закрыт до сверки."
     echo "Копия восстановлена в $db. Рабочая база не переключена.";;
   *) echo 'Доступно start, doctor, status, stop, backup, restore'; exit 2;;
 esac

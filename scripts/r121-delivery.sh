@@ -9,7 +9,7 @@ export R12_PROJECT=ezarch-r12-acceptance-demo
 ./scripts/r12-stand.sh demo up
 dc=(docker compose --env-file ".cache/r12/$R12_PROJECT/secrets.env" -p "$R12_PROJECT" --profile demo)
 "${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select version_num,(select count(*) from systems) from alembic_version" > "$out/demo.txt"
-test "$(cat "$out/demo.txt")" = '041|30'
+test "$(cat "$out/demo.txt")" = '042|30'
 test "$("${dc[@]}" exec -T db psql -U postgres -d ezarch -At -c "select count(*) from systems where data->>'criticality'='high'")" = 9
 for phase in idle reading; do
   pid=
@@ -85,7 +85,7 @@ done
 # Exercise the packaged Linux launcher with no dependency fetch.
 export EZARCH_OFFLINE=1 EZARCH_NO_BROWSER=1 XDG_STATE_HOME="$out/installer"
 for mode in demo local; do
-  docker image tag ezarch-r12-acceptance-demo:local "ezarch-r13-$mode:local"
+  docker image tag ezarch-r12-acceptance-demo:local "ezarch-r14-$mode:local"
   scripts/r13-stand.sh doctor "$mode"
   scripts/r13-stand.sh start "$mode"
   if [[ "$mode" == local ]]; then
@@ -96,10 +96,17 @@ for mode in demo local; do
   fi
   scripts/r13-stand.sh status "$mode"
   scripts/r13-stand.sh backup "$mode"
-  backup=$(find "$XDG_STATE_HOME/ezarch/ezarch-r13-$mode" -name 'backup-*.dump' -print -quit)
+  backup=$(find "$XDG_STATE_HOME/ezarch/ezarch-r14-$mode" -name 'backup-*.dump' -print -quit)
   scripts/r13-stand.sh restore "$mode" "$backup"
   scripts/r13-stand.sh stop "$mode"
   scripts/r13-stand.sh start "$mode"
   scripts/r13-stand.sh stop "$mode"
   echo "::notice title=Linux installation::$mode boot, backup, isolated restore and restart passed"
 done
+# The offline transfer contains images only, never runtime secrets or volumes.
+docker image inspect postgres:16-alpine ezarch-r14-demo:local --format '{{.Id}} {{.Architecture}}' > "$out/images.txt"
+docker image save postgres:16-alpine ezarch-r14-demo:local >"$out/images.tar"
+sha256sum "$out/images.tar" >"$out/images.sha256"
+sha256sum -c "$out/images.sha256"
+docker image load -i "$out/images.tar"
+echo "::notice title=Offline images::$(cut -d' ' -f1 "$out/images.sha256") $(tr '\n' ',' <"$out/images.txt")"

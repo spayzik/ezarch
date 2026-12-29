@@ -11,8 +11,9 @@ from uuid import UUID
 import httpx
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from joserfc.errors import JoseError
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from .core import event, require, roles, tx
@@ -145,6 +146,61 @@ def session(request):
     return account
 
 
+def current_sid(request):
+    if LOCAL:
+        from .local_auth import cookie
+
+        return digest(request.cookies.get(cookie(), ""))
+    return session_id(request.cookies.get(COOKIE, ""))
+
+
+def visibility(c, user):
+    from .access import scope_version
+
+    rev = None
+    if user in ("auditor", "sales_reader"):
+        rev = c.execute("select (select rev from org) as rev").fetchone()["rev"]
+    return scope_version(c, user), rev
+
+
+def still_authorized(grant):
+    user, scope = grant
+    with tx() as c:
+        valid = c.execute(
+            """select 1 from web_sessions s join principals p on p.id=s.principal
+               where s.sid=%s and s.expires>clock_timestamp() and p.id=%s
+               and p.enabled and p.issuer=%s and p.role=%s""",
+            (user.sid, UUID(user.actor), os.environ["OIDC_ISSUER"], str(user)),
+        ).fetchone()
+        if not valid:
+            return 401
+        if visibility(c, user) != scope:
+            return 403
+    return 200
+
+
+async def confirm_delivery(request, response):
+    # FastAPI dependencies using scope="function" have released their locks
+    # by now. Check the original session, including permission changes which
+    # do not modify the user's role. Do not send the stale body or its headers.
+    grant = getattr(request.state, "ezarch_grant", None)
+    if grant and response.status_code < 400:
+        status = await run_in_threadpool(still_authorized, grant)
+        if status != 200:
+            return JSONResponse(
+                {"detail": "Доступ изменился. Обновите страницу."}, status_code=status
+            )
+    return response
+
+
+def check_restored():
+    with tx() as c:
+        if c.execute("select 1 from restore_hold").fetchone():
+            raise RuntimeError(
+                "Восстановленная копия изолирована до сверки с источником"
+            )
+
+
 def role(request: Request):
     if DEMO:
         value = request.headers.get("x-demo")
@@ -152,7 +208,11 @@ def role(request: Request):
         return value
     require("x-demo" not in request.headers)
     row = session(request)
-    return Principal(row["role"], row["id"])
+    user = Principal(row["role"], row["id"])
+    user.sid = current_sid(request)
+    with tx() as c:
+        request.state.ezarch_grant = (user, visibility(c, user))
+    return user
 
 
 def lock_current_role(c, user):
@@ -191,6 +251,20 @@ def worker_actor(actor):
 
 
 def register(app):
+    # Only the deployed ASGI application runs this startup check. A restored
+    # database must not start serving even the setup or Demo endpoints.
+    from contextlib import asynccontextmanager
+
+    previous = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def gated(application):
+        await run_in_threadpool(check_restored)
+        async with previous(application) as context:
+            yield context
+
+    app.router.lifespan_context = gated
+
     @app.get("/auth/methods", include_in_schema=False)
     def methods():
         if LOCAL:
@@ -252,7 +326,7 @@ def register(app):
             return PlainTextResponse(
                 "Требуется настроенный HTTPS origin", status_code=400
             )
-        response = await call_next(request)
+        response = await confirm_delivery(request, await call_next(request))
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
