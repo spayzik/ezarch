@@ -93,6 +93,7 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             (*params, chosen),
         ).fetchone()["n"]
         require(count == len(chosen), "В списке есть недоступные потоки", 422)
+    scoped = bool(inputs.environment)
     before = after = delta = None
     if covered and all(v is not None for v in costs.values()):
         before = sum(costs.values())
@@ -100,7 +101,10 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             inputs.migration is not None
             and inputs.retirement is not None
             and inputs.extra_annual is not None
-            and (chosen is None or "retained" in inputs.model_fields_set)
+            and (not scoped or total > 0)
+            and (
+                (chosen is None and not scoped) or "retained" in inputs.model_fields_set
+            )
         ):
             after = (
                 costs[replacement]
@@ -208,7 +212,13 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             unresolved.append("Назначить владельца для " + code)
     if not covered:
         unresolved.append("Нет годовой базовой суммы по одной или обеим системам")
-    if chosen is not None or inputs.retained:
+    if scoped:
+        unresolved.append(
+            "В этом окружении нет доступных потоков. Эффект замены не определён."
+            if not total
+            else "Расчёт ограничен выбранной средой. Проверьте стоимость эксплуатации в других средах."
+        )
+    if scoped or chosen is not None or inputs.retained:
         unresolved.append(
             "Определить сохраняемые потоки и подтвердить остаточные расходы"
         )
@@ -224,7 +234,7 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
         "base": revision,
         "affected": affected,
         "coverage": covered,
-        "partial": chosen is not None or inputs.retained > 0,
+        "partial": scoped or chosen is not None or inputs.retained > 0,
         "economics": economics,
         "projection": projection,
         "deadlines": deadlines,

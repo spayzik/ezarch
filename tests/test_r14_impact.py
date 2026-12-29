@@ -149,3 +149,20 @@ def test_reachable_paths_are_bounded_by_direction_depth_and_edges():
     parallel = [edge("A", "B"), edge("A", "B"), edge("B", "C")]
     result = explain(parallel, "A", 1, "downstream", "PROD", 0, 8)
     assert len(result["paths"]) == 3 and not result["cycles"]
+
+
+def test_empty_environment_is_not_retirement():
+    start()
+    url = "impact/preview?system=CRM&replacement=CPQ&revision=1"
+    values = {
+        "environment": "TEST",
+        "migration": "0",
+        "extra_annual": "0",
+        "retirement": "0",
+        "retained": "0",
+    }
+    plan = post(url, "director", values).json()
+    assert plan["total"] == 0 and plan["partial"]
+    assert (
+        plan["economics"] is None and plan["delta"] is None and plan["projection"] == []
+    )

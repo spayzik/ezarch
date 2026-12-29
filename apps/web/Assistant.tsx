@@ -41,7 +41,7 @@ function rememberJob(id?: number, fields?: RequestFields) {
 }
 type Result = {
   jobID?: number;
-  explanation?: {status:string;text?:string;link?:string};
+  explanation?: { status: string; text?: string; link?: string };
   revision: number;
   routing?: "model" | "local" | "explicit" | "fallback";
   snapshot?: string;
@@ -244,7 +244,7 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 const j = await api("assistant", {
                   include_objects: true,
                   ...body,
-                  explain: body.explain==="on" && body.routing!=="local",
+                  explain: body.explain === "on" && body.routing !== "local",
                   ...(embedded &&
                   context &&
                   !body.tool &&
@@ -331,9 +331,12 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 </select>
               </label>
             )}
-            {config.configured&&config.tools.includes("trace_field")&&<label>
-            <input type="checkbox" name="explain" disabled={busy}/> Пояснить правило передачи поля с помощью ИИ
-            </label>}
+            {config.configured && config.tools.includes("trace_field") && (
+              <label>
+                <input type="checkbox" name="explain" disabled={busy} />{" "}
+                Пояснить правило передачи поля с помощью ИИ
+              </label>
+            )}
             <label className="assistantQuery">
               Ваш вопрос
               <input
@@ -490,18 +493,33 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
                 "Не удалось подтвердить ответ ИИ. Показываем данные реестра. "}
               {answer.routing === "model" && "Действие выбрал ИИ · "}
               {answer.routing === "local" && "Без модели · "}
-              {answer.historical ? "Версия контракта на дату ответа" : "Реестр"} · версия{" "}
-              {answer.revision}
+              {answer.historical
+                ? "Версия контракта на дату ответа"
+                : "Реестр"}{" "}
+              · версия {answer.revision}
               {answer.environment && " · " + answer.environment}
               {answer.period && " · " + answer.period + " г."}
               {answer.observed_at &&
                 " · " + new Date(answer.observed_at).toLocaleString("ru")}
             </p>
-            {answer.explanation?.status==="generated"&&answer.explanation.link&&<section>
-              <h3>Пояснение ИИ по первому правилу</h3>
-              <p>{answer.explanation.text}</p><Link to={answer.explanation.link}>Проверить версию контракта</Link>
-            </section>}
-            {answer.explanation&&answer.explanation.status!=="generated"&&<p role="status">{answer.explanation.status==="not_applicable"?"Для пояснения нужно опубликованное правило сопоставления полей.":"Пояснение модели недоступно. Ниже приведены данные реестра."}</p>}
+            {answer.explanation?.status === "generated" &&
+              answer.explanation.link && (
+                <section>
+                  <h3>Пояснение ИИ по первому правилу</h3>
+                  <p>{answer.explanation.text}</p>
+                  <Link to={answer.explanation.link}>
+                    Проверить версию контракта
+                  </Link>
+                </section>
+              )}
+            {answer.explanation &&
+              answer.explanation.status !== "generated" && (
+                <p role="status">
+                  {answer.explanation.status === "not_applicable"
+                    ? "Для пояснения нужно опубликованное правило сопоставления полей."
+                    : "Пояснение модели недоступно. Ниже приведены данные реестра."}
+                </p>
+              )}
             {answer.facts.length ? (
               <h3>Источники</h3>
             ) : (
@@ -540,7 +558,11 @@ function QuestionForm({ context = "", tool = "", embedded = false }: Props) {
               }
               const primary = (
                 <Link to={url} key={i} style={{ overflowWrap: "anywhere" }}>
-                  {fact.replace(/^Непроверенный документ · рев\. /, "Непроверенный документ · версия ")} <br />
+                  {fact.replace(
+                    /^Непроверенный документ · рев\. /,
+                    "Непроверенный документ · версия ",
+                  )}{" "}
+                  <br />
                   {url.startsWith("/contracts?")
                     ? "Показать путь"
                     : url.startsWith("/data/")

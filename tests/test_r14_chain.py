@@ -84,6 +84,9 @@ def test_chain_atomic_failure_replay_and_race(monkeypatch):
     with tx() as c:
         assert c.execute("select rev from org").fetchone()["rev"] == 3
         assert not c.execute("select id from systems").fetchone()
+        from apps.api.map_layers import published
+        assert published(c, "flows", ["S"], 2)
+        assert not published(c, "flows", ["S"], 3)
         assert c.execute("select count(*) n from outbox").fetchone()["n"] == 3
         assert (
             c.execute(

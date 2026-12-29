@@ -125,11 +125,13 @@ function Comparison({ plan, live = false }: { plan: Plan; live?: boolean }) {
       </div>
       <p>
         План за {plan.inputs.period} год.{" "}
-        {plan.partial || Number(plan.inputs.retained) > 0
-          ? "Частичный перенос. Остаточные годовые расходы " +
-            rub(plan.inputs.retained) +
-            ". В таблице показаны кандидаты на перенос."
-          : "Полная замена " + plan.system + "."}{" "}
+        {plan.inputs.environment && !plan.total
+          ? "В этой среде нет доступных потоков. Прогноз не рассчитан."
+          : plan.partial || Number(plan.inputs.retained) > 0
+            ? "Частичный перенос. Остаточные годовые расходы " +
+              rub(plan.inputs.retained) +
+              ". В таблице показаны кандидаты на перенос."
+            : "Полная замена " + plan.system + "."}{" "}
         Разница не входит в подтверждённую экономию.
       </p>
       <p>
@@ -471,7 +473,11 @@ export default function Scenario({
                 warn("");
               }}
             >
-              <option value="all">Полная замена</option>
+              <option value="all">
+                {environment
+                  ? "Все доступные потоки в " + environment
+                  : "Полная замена"}
+              </option>
               <option value="some">Частичный перенос</option>
             </select>
           </label>
@@ -538,7 +544,7 @@ export default function Scenario({
             Остаточные годовые расходы при частичном переносе, ₽
             <input
               name="retained"
-              disabled={!partial}
+              disabled={!partial && !environment}
               type="number"
               step=".01"
               min="0"

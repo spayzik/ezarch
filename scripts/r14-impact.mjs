@@ -87,6 +87,17 @@ try {
     await form.locator("[name=" + k + "]").fill(String(v));
   await btn(form, "Рассчитать вариант").click();
   await form.getByText("Прогноз по годам").waitFor();
+  const response = d.waitForResponse(
+    (r) => r.url().includes("impact/options?") && r.url().includes("q=CPQ"),
+  );
+  await form.getByLabel("Поиск замены").fill("CPQ");
+  assert.equal((await response).status(), 200);
+  await form.getByText("Прогноз по годам").waitFor();
+  assert.equal(await form.locator("[name=migration]").inputValue(), "1500000");
+  assert.equal(
+    await form.locator("[name=impactReplacement]").inputValue(),
+    "CPQ",
+  );
   await form
     .locator(".impactComparison")
     .evaluate((el) => el.scrollIntoView({ block: "start" }));

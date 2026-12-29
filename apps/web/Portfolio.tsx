@@ -328,6 +328,14 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           альтернативы.
         </p>
       )}
+      {role === "director" && (
+        <PortfolioAttention
+          data={data}
+          year={year}
+          licenseUrl={licenseUrl}
+          showSources={() => open("*")}
+        />
+      )}
       <section className="metrics">
         <div>
           Карточки систем
@@ -360,14 +368,6 @@ function PortfolioView({ params }: { params: URLSearchParams }) {
           </h2>
         </div>
       </section>
-      {role === "director" && (
-        <PortfolioAttention
-          data={data}
-          year={year}
-          licenseUrl={licenseUrl}
-          showSources={() => open("*")}
-        />
-      )}
       {data.prior_adjustments.length > 0 && (
         <section aria-label="Корректировки прошлых лет">
           <h2>Корректировки прошлых лет</h2>

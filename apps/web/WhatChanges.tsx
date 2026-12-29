@@ -98,13 +98,19 @@ function Chooser({
   const params = new URLSearchParams({
     revision: String(revision),
     environment: env,
-    q,
     after,
   });
   if (kind === "field" && route) params.set("flow", route);
   else if (source) params.set("system", source);
   else if (flow) params.set("flow", flow);
-  const { data, feedback } = useMapData<Options>("impact/options?" + params);
+  const endpoint = "impact/options?" + params;
+  const { data, feedback } = useMapData<Options>(endpoint);
+  const filtered = useMapData<Options>(
+    kind === "system" && q.trim()
+      ? endpoint + "&q=" + encodeURIComponent(q.trim())
+      : "",
+  );
+
   return (
     <>
       {technical && (
@@ -175,6 +181,7 @@ function Chooser({
         </div>
       )}
       {feedback}
+      {filtered.feedback}
       {data &&
         kind === "field" &&
         (route ? (
@@ -203,6 +210,9 @@ function Chooser({
         <Replacement
           key={env + ":" + data.system.id + ":" + after}
           data={data}
+          matches={
+            q.trim() ? (filtered.data?.alternatives ?? []) : data.alternatives
+          }
           revision={revision}
           replacement={replacement}
         />
@@ -523,14 +533,27 @@ function FieldDraft({
 }
 function Replacement({
   data,
+  matches,
   revision,
   replacement,
 }: {
   data: Options;
+  matches: Options["alternatives"];
   revision: number;
   replacement?: string;
 }) {
   const [next, choose] = useState(replacement || "");
+  const [selectedName, remember] = useState("");
+  const choices =
+    matches.some((s) => s.id === next) || !next
+      ? matches
+      : [
+          data.alternatives.find((s) => s.id === next) || {
+            id: next,
+            name: selectedName || "Выбранная система",
+          },
+          ...matches,
+        ];
   const [year, period] = useState(String(new Date().getFullYear()));
   const [transfer, update] = useState<string[]>([]);
   const [busy, wait] = useState(false);
@@ -573,13 +596,16 @@ function Replacement({
             name="impactReplacement"
             value={next}
             onChange={(e) => {
+              remember(
+                choices.find((s) => s.id === e.target.value)?.name || "",
+              );
               choose(e.target.value);
               update([]);
               warn("");
             }}
           >
             <option value="">Выберите систему</option>
-            {data.alternatives.map((s) => (
+            {choices.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} · {s.id}
               </option>

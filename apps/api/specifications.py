@@ -111,12 +111,14 @@ def register(api, User, DB):
         ids = {row["path"]: row["external_id"] for row in old}
         for item in fields:
             item["external_id"] = ids.get(item["path"], None)
+        reserved = set(ids.values())
         additions = [item["path"] for item in fields if item["external_id"] is None]
         for item in fields:
             if item["external_id"] is None:
                 item["external_id"] = "new:" + item["path"]
-                while item["external_id"] in ids.values():
+                while item["external_id"] in reserved:
                     item["external_id"] = "new:" + item["external_id"]
+                reserved.add(item["external_id"])
         hidden = set(blocked)
 
         def uncertain(path):

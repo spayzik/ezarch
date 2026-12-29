@@ -1,3 +1,4 @@
+import { FlowList } from "./FlowChoice";
 import {
   Link,
   useLocation,
@@ -488,10 +489,7 @@ function Editor({ item: p }: { item?: Detail }) {
           Коды систем через запятую
           <input name="systems" defaultValue={p?.systems.join(", ")} />
         </label>
-        <label>
-          Коды потоков через запятую
-          <input name="flows" defaultValue={p?.flows.join(", ")} />
-        </label>
+        <FlowList initial={p?.flows.join(", ")} />
         {processes.length > 0 && <h3>Зависит от процессов</h3>}
         {processes.map((x) => (
           <label key={x.id} className="processOption">

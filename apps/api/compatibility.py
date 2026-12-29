@@ -49,7 +49,7 @@ def assess(old_fields, new_fields, direction="conservative"):
                 and not flag(after.get("nullable"))
             ):
                 reasons.append("nullable")
-            if direction == "response":
+            if direction != "request":
                 if flag(before.get("required")) and not flag(after.get("required")):
                     reasons.append("optional")
                 if not flag(before.get("nullable")) and flag(after.get("nullable")):

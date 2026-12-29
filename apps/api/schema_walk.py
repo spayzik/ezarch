@@ -115,6 +115,13 @@ def project_schema(text, component="", direction="conservative"):
         if id(node) in parents:
             return unresolved(path, "Циклическая ссылка")
         parents = parents | {id(node)}
+        if (
+            direction == "request"
+            and node.get("readOnly") is True
+            or direction == "response"
+            and node.get("writeOnly") is True
+        ):
+            return
         if "$ref" in node:
             target = pointer(node["$ref"])
             if set(node) - ANNOTATIONS - {"$ref"}:
@@ -124,13 +131,6 @@ def project_schema(text, component="", direction="conservative"):
             return walk(target, path, required, parents, depth + 1)
         if set(node) & COMBINATORS:
             return unresolved(path, "Составная схема требует проверки")
-        if (
-            direction == "request"
-            and node.get("readOnly") is True
-            or direction == "response"
-            and node.get("writeOnly") is True
-        ):
-            return
         kind = node.get(
             "type",
             "object" if "properties" in node else "array" if "items" in node else None,

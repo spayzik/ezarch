@@ -19,8 +19,12 @@ def published(c, kind, ids, revision):
         from changes ch cross join lateral jsonb_array_elements(ch.body) item
         where ch.status='published' and ch.rev<=%s and item->>0=%s
           and item->1->>'external_id'=any(%s)
+          and not exists (
+            select 1 from changes undo where undo.status='published'
+            and undo.rev>ch.rev and undo.rev<=%s
+            and (undo.registry_action->'withdrawn') ? (%s::text || ':' || (item->1->>'external_id')))
         order by item->1->>'external_id',ch.rev desc""",
-            (revision, kind, ids),
+            (revision, kind, ids, revision, kind),
         )
     ]
 
