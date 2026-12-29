@@ -133,3 +133,21 @@ def test_step_is_not_the_name_of_an_unspecified_attribute():
     )
     assert result["outcome"] == "clarify"
     assert not result["facts"]
+
+
+@pytest.mark.parametrize("role", ["reader", "security", "ops", "finance", "director"])
+def test_value_lineage_is_not_ordinary_route_metadata(role):
+    from apps.api.assistant import subjects_for
+
+    for question in [
+        "Цепочка преобразований данных внутри контракта Q-9",
+        "Как узнать источник значения quantity на шаге C7?",
+        "Какие правила преобразования у значения суммы в обмене?",
+        "В каком месте меняется тип реквизита заказа?",
+        "Покажи маппинг в потоке K7",
+        "Trace the field lineage inside flow Z9",
+    ]:
+        with pytest.raises(HTTPException) as exc:
+            subjects_for(role, question)
+        assert exc.value.status_code == 403
+    assert subjects_for(role, "Получатель потока K7") == {"describe_flow"}

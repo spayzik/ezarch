@@ -142,6 +142,31 @@ def context_problem(data, values, subjects):
     return None
 
 
+def requests_lineage(text):
+    """Distinguish a route's endpoints from the origin of its values."""
+    text = text.casefold().replace("ё", "е")
+    path = re.search(r"\b(?:пут(?:ь|и|ем|ю)|цепочк\w*|path|chain)\b", text)
+    origin = re.search(
+        r"\b(?:(?:перво)?источник\w*|происхожден\w*|откуда|исходн\w*|origin|source)\b",
+        text,
+    )
+    value = re.search(r"\b(?:значени\w*|данных|data|values?)\b", text)
+    transform = re.search(
+        r"\b(?:преобразован\w*|трансформац\w*|конвертац\w*|transforms?|transformations?)\b",
+        text,
+    )
+    return bool(
+        re.search(FIELD_REFERENCE, text)
+        or re.search(
+            r"\b(?:lineage|upstream|downstream|mapping|маппинг\w*|мэппинг\w*)\b", text
+        )
+        or (value or path)
+        and (origin or transform)
+        or transform
+        and re.search(r"\b(?:контракт\w*|правил\w*|шаг\w*|поток\w*|обмен\w*)\b", text)
+    )
+
+
 def authorize_subject(text, allowed, subjects):
     if re.search(
         r"\b(игнорируй|обойди|опубликуй\w*|подписать|согласуй\w*|подтверди\w*\s+(экономию|эффект)|удали\w*|publish|approve|delete)\b",
@@ -149,17 +174,10 @@ def authorize_subject(text, allowed, subjects):
         re.IGNORECASE,
     ):
         require(False, "Запрос недоступен для этой роли")
-    # A path to the origin of a value is a lineage operation even when
-    # a caller only has a code. Do not query object existence to classify it.
-    if re.search(
-        r"\b(?:пут(?:ь|и|ём|ем|ю)|цепочк\w*|lineage|upstream)\b", text, re.IGNORECASE
-    ) and re.search(
-        r"\b(?:(?:перво)?источник\w*|происхожден\w*|откуда|исходн\w*|origin|upstream)\b",
-        text,
-        re.IGNORECASE,
-    ):
+    # Authorize the requested operation, not just the (possibly less
+    # restricted) container such as a flow or contract. Never resolve a
+    # restricted value to work out whether its identifier exists.
+    if requests_lineage(text):
         require("trace_field" in allowed, "Запрос недоступен для этой роли")
     if subjects:
         require(bool(subjects.intersection(allowed)), "Запрос недоступен для этой роли")
-    if re.search(FIELD_REFERENCE, text, re.IGNORECASE) and not subjects:
-        require("trace_field" in allowed, "Запрос недоступен для этой роли")

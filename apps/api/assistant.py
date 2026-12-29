@@ -1175,13 +1175,6 @@ def _run(user, data, mapping):
     else:
         subjects = {tool}
         require(tool in tools(user))
-    if (
-        automatic
-        and user not in field_roles
-        and re.search(FIELD_REFERENCE, q, re.IGNORECASE)
-        and subjects <= {"describe_flow"}
-    ):
-        require(False, "Запрос недоступен для этой роли")
     if automatic and routing != "model" and subjects == {"describe_flow"}:
         step = assistant_local.step_code(q)
         if step and step not in terms:
