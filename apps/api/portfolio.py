@@ -3,6 +3,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from . import initiatives
 from .core import Jsonb, require
@@ -34,6 +35,8 @@ def seed(c):
 def report(
     c, period=2026, kind="plan", minimum=None, domain="", user=None, simulation=None
 ):
+    org = c.execute("select rev from org").fetchone()
+    require(org, "Сначала создайте организацию", 409)
     data = breakdown(c, period, kind, domain, user=user)
     ledger = contracts(c, period, domain, user=user)
     # Elapsed and future periods are disjoint. Only the remainder contributes
@@ -162,8 +165,10 @@ def report(
     return {
         **data,
         "comparison": comparison,
-        "structure": structure(c,data),
-        "prior_adjustments": prior_adjustments(c,period) if kind=="actual" and not domain and not data["restricted"] else [],
+        "structure": structure(c, data),
+        "prior_adjustments": prior_adjustments(c, period)
+        if kind == "actual" and not domain and not data["restricted"]
+        else [],
         "vendors": [
             {
                 "vendor": k,
@@ -193,7 +198,7 @@ def report(
         ).fetchall(),
         "plans": plans[:25],
         "more_plans": len(plans) > 25,
-        "revision": c.execute("select rev from org").fetchone()["rev"],
+        "revision": org["rev"],
     }
 
 
@@ -403,4 +408,71 @@ def register(api, User, DB):
             out.getvalue().encode("utf-8-sig"),
             media_type="text/csv",
             headers=attachment,
+        )
+
+    @api.post("/portfolio/download")
+    def prepare_download(
+        period: int = 2026,
+        domain: str = "",
+        kind: Literal["plan", "actual"] = "plan",
+        format: Literal["csv", "xlsx"] = "csv",
+        user=User,
+        c=DB,
+    ):
+        # Explicit preparation, never a side effect of a public or cached GET.
+        require(hasattr(user, "sid"))
+        file = export(period, domain, kind, format, user, c)
+        require(
+            len(file.body) <= 16 * 1024 * 1024,
+            "Сузьте выборку для временного хранения файла",
+            413,
+        )
+        require(
+            c.execute(
+                "select 1 from web_sessions where sid=%s and expires>now() for share",
+                (user.sid,),
+            ).fetchone(),
+            "Сеанс завершён",
+            401,
+        )
+        return c.execute(
+            """insert into pending_downloads (sid,principal,role,version,mime,filename,content)
+               values (%s,%s,%s,(select version from finance_clock),%s,%s,%s)
+               on conflict(sid) do update set id=excluded.id, version=excluded.version,
+               valid_until=excluded.valid_until, mime=excluded.mime, filename=excluded.filename,
+               content=excluded.content returning id,valid_until""",
+            (
+                user.sid,
+                user.actor,
+                str(user),
+                file.media_type,
+                f"ezcost-{period}-{kind}.{format}",
+                bytes(file.body),
+            ),
+        ).fetchone()
+
+    @api.get("/downloads/{id}")
+    def download(id: UUID, user=User, c=DB):
+        from fastapi import Response
+
+        require(hasattr(user, "sid"))
+        version = initiatives.finance_read(c, user)
+        file = c.execute(
+            """select mime,filename,content from pending_downloads
+               where id=%s and sid=%s and principal=%s and role=%s and version=%s
+               and valid_until>clock_timestamp()""",
+            (id, user.sid, user.actor, str(user), version),
+        ).fetchone()
+        require(
+            file, "Срок ссылки истёк или права изменены. Создайте выгрузку заново.", 404
+        )
+        return Response(
+            bytes(file["content"]),
+            media_type=file["mime"],
+            headers={
+                "Content-Disposition": 'attachment; filename="'
+                + file["filename"]
+                + '"',
+                "X-Content-Type-Options": "nosniff",
+            },
         )

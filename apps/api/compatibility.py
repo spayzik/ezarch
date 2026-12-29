@@ -1,10 +1,16 @@
 """Conservative compatibility assessment from two approved field snapshots."""
 
+import json
+
 from fastapi import Query
 
 from .core import require, roles
 
 RULES = {
+    "optional": "Обязательное поле ответа стало необязательным",
+    "null_added": "В ответе теперь возможен null",
+    "enum_request": "Список допустимых значений запроса сужен",
+    "enum_response": "В ответе возможны новые значения",
     "removed": "Удалено поле из опубликованного контракта",
     "required_added": "Добавлено обязательное поле",
     "required": "Поле стало обязательным",
@@ -18,7 +24,7 @@ def flag(value):
     return value is True or value == "true"
 
 
-def assess(old_fields, new_fields):
+def assess(old_fields, new_fields, direction="conservative"):
     old = {field["external_id"]: field for field in old_fields}
     new = {field["external_id"]: field for field in new_fields}
     assessed = []
@@ -28,13 +34,43 @@ def assess(old_fields, new_fields):
         if after is None:
             reasons.append("removed")
         elif before is None:
-            if flag(after.get("required")):
+            if direction != "response" and flag(after.get("required")):
                 reasons.append("required_added")
         else:
-            if flag(after.get("required")) and not flag(before.get("required")):
+            if (
+                direction != "response"
+                and flag(after.get("required"))
+                and not flag(before.get("required"))
+            ):
                 reasons.append("required")
-            if flag(before.get("nullable")) and not flag(after.get("nullable")):
+            if (
+                direction != "response"
+                and flag(before.get("nullable"))
+                and not flag(after.get("nullable"))
+            ):
                 reasons.append("nullable")
+            if direction != "request":
+                if flag(before.get("required")) and not flag(after.get("required")):
+                    reasons.append("optional")
+                if not flag(before.get("nullable")) and flag(after.get("nullable")):
+                    reasons.append("null_added")
+            prior, now = before.get("enum"), after.get("enum")
+
+            def keys(values):
+                return {json.dumps(item, sort_keys=True) for item in values or []}
+
+            if (
+                direction != "response"
+                and now
+                and (not prior or keys(prior) - keys(now))
+            ):
+                reasons.append("enum_request")
+            if (
+                direction != "request"
+                and prior
+                and (not now or keys(now) - keys(prior))
+            ):
+                reasons.append("enum_response")
             reasons.extend(
                 key for key in ("type", "path") if before.get(key) != after.get(key)
             )

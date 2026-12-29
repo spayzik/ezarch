@@ -22,11 +22,13 @@ export default function MapViews({
   revision,
   flow,
   cameraKey,
+  endpoints,
   move,
 }: {
   revision: number;
   flow: string;
   cameraKey: string;
+  endpoints: string[];
   move: (x: View["layout"]) => void;
 }) {
   const rf = useReactFlow();
@@ -64,6 +66,22 @@ export default function MapViews({
   }
   return (
     <Panel position="top-right" className="viewPanel">
+      <button
+        type="button"
+        onClick={() =>
+          void rf.fitView({
+            nodes: endpoints.map((id) => ({ id })),
+            padding: window.innerWidth <= 490 ? 0.56 : 0.22,
+            maxZoom: window.innerWidth <= 490 ? 0.7 : 1.2,
+            duration: window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? 0
+              : 150,
+          })
+        }
+      >
+        К потоку
+      </button>{" "}
       <button aria-expanded={open} onClick={() => toggle(!open)}>
         Мои виды
       </button>

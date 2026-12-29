@@ -1,3 +1,4 @@
+import FlowChoice from "./FlowChoice";
 import { type Process, Targets } from "./Processes";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
@@ -99,6 +100,8 @@ export function DependencyForm({
           const data = Object.fromEntries(
             [...new FormData(form)].filter(([, v]) => v),
           );
+          if(data.flowSearch&&!data.flow)throw Error("Выберите найденный поток или очистите поиск");
+          delete data.flowSearch;
           await api("operations/" + (ops ? "placements" : "dependencies"), {
             ...data,
             environment,
@@ -141,10 +144,7 @@ export function DependencyForm({
               Поведение при отказе
               <input name="fallback" required />
             </label>
-            <label>
-              ID подтверждающего потока
-              <input name="flow" />
-            </label>
+            <FlowChoice key={environment} environment={environment}/>
           </>
         )}
         <label>

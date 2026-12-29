@@ -115,6 +115,14 @@ def register(api, User, DB):
             predicate = (
                 f"strpos(lower(concat_ws(' ',{','.join(expressions)})),lower(%s))>0"
             )
+            if kind=="flows":
+                # Combine names and codes from the already authorized endpoints.
+                systems = visible(user, "systems")
+                expressions.extend(["src.data->>'name'","dst.data->>'name'","r.data->>'environment'"])
+                predicate=f"""exists(select 1 from {systems} src join {systems} dst on dst.id=r.receiver
+                    where src.id=r.sender and strpos(lower(concat_ws(' ',{','.join(expressions)}) collate catalog_numeric),lower(%s collate catalog_numeric))>0)"""
+                q=q.replace("→"," ").replace("->"," ")
+                q=" ".join(q.split())
             args.append(q.strip())
             if kind == "systems":
                 predicate += " or exists(select from aliases where system_id=r.id and strpos(lower(alias),lower(%s))>0)"

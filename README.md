@@ -1,6 +1,6 @@
 # EzArch
 
-[R13 · запуск](README-FIRST.md) · [Вход](LOGIN.md) · [Администратору](docs/r13/ADMIN.md) · [Приёмка](docs/r13/ACCEPTANCE.md)
+[R14 · запуск](README-FIRST.md) · [Вход](LOGIN.md) · [Администратору](docs/r14/ADMIN.md) · [Приёмка](docs/r14/ACCEPTANCE.md)
 
 [R12.2 · быстрый запуск](README-FIRST.md) · [Установка](docs/r122/INSTALLATION.md) · [Результаты и ограничения](docs/r122/ACCEPTANCE.md)
 

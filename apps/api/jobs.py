@@ -5,13 +5,23 @@ from .core import Jsonb, require, who
 
 
 def enqueue(c, actor, kind, payload, key):
+    sid = getattr(actor, "sid", None) if kind == "assistant" else None
+    if sid:
+        require(
+            c.execute(
+                "select 1 from web_sessions where sid=%s and expires>now() for share",
+                (sid,),
+            ).fetchone(),
+            "Сеанс завершён",
+            401,
+        )
     actor = who(actor)
     digest = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     require(not key or len(key) <= 128, "Слишком длинный ключ", 422)
     row = c.execute(
-        """insert into jobs(actor,kind,payload,request_key,fingerprint)
-        values(%s,%s,%s,%s,%s) on conflict(actor,kind,request_key) do nothing returning id""",
-        (actor, kind, Jsonb(payload), key or None, digest),
+        """insert into jobs(actor,kind,payload,request_key,fingerprint,issued_sid)
+        values(%s,%s,%s,%s,%s,%s) on conflict(actor,kind,request_key) do nothing returning id""",
+        (actor, kind, Jsonb(payload), key or None, digest, sid),
     ).fetchone()
     if row:
         return row

@@ -267,7 +267,9 @@ def register(app):
             and request.headers.get("origin") != origin
         ):
             return PlainTextResponse("Запрос отклонён", 403)
-        response = await call_next(request)
+        from .identity import confirm_delivery
+
+        response = await confirm_delivery(request, await call_next(request))
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"

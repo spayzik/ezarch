@@ -112,7 +112,7 @@ jobs:
           packages/contracts/node_modules/.bin/openapi-typescript packages/contracts/openapi.json -o packages/contracts/schema.ts
           git diff --exit-code -- packages/contracts
   r12-performance:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -129,9 +129,11 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Compare R12.2 and R13 on this runner
+      - name: Compare against the verified parent on this runner
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r12-base" 49fa2a07f0b81085dbf46123c1f4dba1209eeee5
+          base=49fa2a07f0b81085dbf46123c1f4dba1209eeee5
+          if [[ "$GITHUB_HEAD_REF" == feature/r14-pilot ]]; then base=eff6f16f9f32fa7d1c8617fb45018463aa67c039; fi
+          git worktree add --detach "$RUNNER_TEMP/r12-base" "$base"
           scripts/r12-ci-benchmark.sh "$RUNNER_TEMP/r12-measurements" "$RUNNER_TEMP/r12-base"
       - name: Record measurements and failed attempts
         if: always()
@@ -163,7 +165,7 @@ jobs:
           path: ${{ runner.temp }}/r12-measurements/
           if-no-files-found: warn
   core-path:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -207,14 +209,21 @@ jobs:
           name: r121-core
           path: ${{ runner.temp }}/core
   clean-delivery:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run clean delivery from the owner archive
+        run: |
+          set -euo pipefail
+          scripts/r14-package.sh "$RUNNER_TEMP/packages"
+          unzip -q "$RUNNER_TEMP/packages/EzArch-R14-Linux.zip" -d "$RUNNER_TEMP/unpacked"
+          cd "$RUNNER_TEMP/unpacked/EzArch-R14"
+          scripts/r121-delivery.sh "$RUNNER_TEMP/r121-delivery"
   windows-launch:
     runs-on: windows-latest
     steps:
@@ -233,7 +242,7 @@ jobs:
           powershell.exe -NoProfile -File scripts/r122-windows-check.ps1 2> "$env:RUNNER_TEMP\windows-errors.txt"
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\windows-errors.txt" -First 4 | ForEach-Object { Write-Host "::error title=Windows::$_" }; throw "Launcher command test failed" }
   ai-diagnostics:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -252,7 +261,7 @@ jobs:
           name: r122-ai-diagnostics
           path: ${{ runner.temp }}/ai-evidence/
   standalone-path:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feature/r13-final-product'
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name == 'spayzik/ezarch' && ((github.head_ref == 'feature/r13-final-product' && github.base_ref == 'feature/r122-final-release-candidate') || (github.head_ref == 'feature/r14-pilot' && github.base_ref == 'feature/r13-final-product')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

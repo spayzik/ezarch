@@ -93,6 +93,7 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             (*params, chosen),
         ).fetchone()["n"]
         require(count == len(chosen), "В списке есть недоступные потоки", 422)
+    scoped = bool(inputs.environment)
     before = after = delta = None
     if covered and all(v is not None for v in costs.values()):
         before = sum(costs.values())
@@ -100,7 +101,10 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             inputs.migration is not None
             and inputs.retirement is not None
             and inputs.extra_annual is not None
-            and (chosen is None or "retained" in inputs.model_fields_set)
+            and (not scoped or total > 0)
+            and (
+                (chosen is None and not scoped) or "retained" in inputs.model_fields_set
+            )
         ):
             after = (
                 costs[replacement]
@@ -111,10 +115,21 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
                 + inputs.extra_annual
             )
             delta = before - after
+    projection = []
     economics = None
     if delta is not None:
         once = inputs.migration + inputs.parallel + inputs.retirement
         annual = delta + once
+        for year in range(1, inputs.horizon + 1):
+            projection.append(
+                {
+                    "year": inputs.period + year - 1,
+                    "keep": str(before),
+                    "transfer": str(after if year == 1 else before - annual),
+                    "net": str(delta if year == 1 else annual),
+                    "cumulative": str(annual * year - once),
+                }
+            )
         economics = {
             "once": str(once),
             "annual": str(annual),
@@ -125,6 +140,13 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             if annual > 0
             else None,
         }
+    deadlines = c.execute(
+        """select l.contract,l.system,l.terms->>'renewal' renewal,l.terms->>'review_by' review_by
+        from licenses l join systems s on s.id=l.system where l.system=any(%s)
+        and left(l.terms->>'as_of',4)=%s and (%s::text[] is null or s.data->>'domain'=any(%s))
+        order by renewal,l.contract""",
+        (ids, str(inputs.period), domains, domains),
+    ).fetchall()
     affected = []
     processes = {}
     # Operational endpoints are independent of the visible message flow.
@@ -143,6 +165,15 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
         ([r["id"] for r in routes], domains, domains, domains),
     ):
         processes.setdefault(record["flow"], []).append(record)
+    missing = {
+        r["flow"]: r["missing"]
+        for r in c.execute(
+            """select f.flow,count(*) missing from fields f where f.flow=any(%s)
+        and not exists(select 1 from mapping m where f.id in (m.src,m.dst))
+        group by f.flow""",
+            ([r["id"] for r in routes],),
+        )
+    }
     for row in routes:
         f = row["data"]
         move = chosen is None or row["id"] in chosen
@@ -154,6 +185,7 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             {
                 **f,
                 "fields": row["fields"],
+                "unmapped": missing.get(row["id"], 0) if domains is None else None,
                 "move": move,
                 "processes": processes.get(row["id"], []),
                 "rationale": (
@@ -180,7 +212,13 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             unresolved.append("Назначить владельца для " + code)
     if not covered:
         unresolved.append("Нет годовой базовой суммы по одной или обеим системам")
-    if chosen is not None or inputs.retained:
+    if scoped:
+        unresolved.append(
+            "В этом окружении нет доступных потоков. Эффект замены не определён."
+            if not total
+            else "Расчёт ограничен выбранной средой. Проверьте стоимость эксплуатации в других средах."
+        )
+    if scoped or chosen is not None or inputs.retained:
         unresolved.append(
             "Определить сохраняемые потоки и подтвердить остаточные расходы"
         )
@@ -196,8 +234,10 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
         "base": revision,
         "affected": affected,
         "coverage": covered,
-        "partial": chosen is not None or inputs.retained > 0,
+        "partial": scoped or chosen is not None or inputs.retained > 0,
         "economics": economics,
+        "projection": projection,
+        "deadlines": deadlines,
         "total": total,
         "next_after": next_after,
         "owners": owners,

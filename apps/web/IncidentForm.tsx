@@ -1,3 +1,4 @@
+import { FlowList } from "./FlowChoice";
 import WorkspaceForm from "./WorkspaceForm";
 import { Sheet } from "./Workspace";
 import { api } from "./main";
@@ -78,10 +79,7 @@ export function IncidentForm({
             <option value="1">Доступен</option>
           </select>
         </label>
-        <label>
-          Связанные ID потоков через запятую
-          <input name="flows" />
-        </label>
+        <FlowList environment={env} />
         <button className="primary">Сохранить подтверждение</button>
       </WorkspaceForm>
     </Sheet>

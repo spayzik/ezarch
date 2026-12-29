@@ -15,7 +15,18 @@ try {
   });
   const p = await ctx.newPage();
   p.setDefaultTimeout(75000);
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.goto("/map?flow=F-A4");
+  await p.getByRole("button", { name: "Карта", exact: true }).click();
+  await p.getByRole("button", { name: "К потоку", exact: true }).click();
+  await p.waitForTimeout(500);
+  for (const id of ["ESB", "CPQ"]) {
+    const node = p.locator('.react-flow__node[data-id="' + id + '"]');
+    await node.waitFor();
+    const box = await node.boundingBox();
+    assert(box && box.width > 85 && box.x >= 0 && box.x + box.width <= 391);
+  }
+  await p.setViewportSize({ width: 1440, height: 900 });
   await p.getByRole("button", { name: "Мои виды" }).click();
   const saved = p.waitForEvent("download");
   await p.getByRole("button", { name: "Скачать схему SVG" }).click();

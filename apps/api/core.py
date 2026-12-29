@@ -275,6 +275,17 @@ def advance(c, user, id, action, match=None):
             status = "approved"
     elif action == "publish":
         require(user == "architect" and who(user) != row["author"])
+        if status == "published" and (row.get("registry_action") or {}).get("targets"):
+            require(
+                row["signed_digest"] == digest
+                and c.execute(
+                    "select 1 from events where actor=%s and action='publish' and detail=%s limit 1",
+                    (who(user), Jsonb(id)),
+                ).fetchone(),
+                "Проект уже опубликован другим архитектором",
+                409,
+            )
+            return {"status": status}
         require(
             status == "approved" and set(votes) == {"sender", "receiver"},
             "Нет согласований",

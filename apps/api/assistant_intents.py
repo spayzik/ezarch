@@ -44,6 +44,7 @@ class RequestContext(Arguments):
     environment: Literal["PROD", "TEST", "DEV"] | None = None
     revision: int | None = Field(default=None, ge=1)
     routing: Literal["hybrid", "local", "model"] = "hybrid"
+    explain: bool = Field(default=False, strict=True)
     include_objects: bool = Field(default=False, strict=True)
     confirmed: bool = Field(default=False, strict=True)
 
@@ -83,7 +84,7 @@ METADATA = {
     "ram",
     "sql",
 }
-FIELD_REFERENCE = r"\b(пол[еяю]|атрибут\w*|реквизит\w*|field|маппинг\w*|мэппинг\w*)\b"
+FIELD_REFERENCE = r"\b(пол(?:е|я|ю|ем|ей|ям|ями|ях)|атрибут\w*|реквизит\w*|столб(?:ец|ц\w*)|колонк\w*|fields?|attributes?|columns?|маппинг\w*|мэппинг\w*)\b"
 
 
 def object_tokens(values):
@@ -141,6 +142,45 @@ def context_problem(data, values, subjects):
     return None
 
 
+def requests_lineage(text):
+    """Distinguish a route's endpoints from the origin of its values."""
+    text = text.casefold().replace("ё", "е")
+    path = re.search(r"\b(?:пут(?:ь|и|ем|ю)|цепочк\w*|path|chain)\b", text)
+    origin = re.search(
+        r"\b(?:(?:перво)?источник\w*|происхожден\w*|откуда|исходн\w*|origin|source)\b",
+        text,
+    )
+    value = re.search(r"\b(?:значени\w*|данных|data|values?)\b", text)
+    movement = re.search(
+        r"\b(?:прослед\w*|отслед\w*|трассир\w*|поступ\w*|переда\w*|получ\w*|меня\w*|"
+        r"формиру\w*|образу\w*|бер[уе]т\w*|вычисля\w*|заполня\w*|"
+        r"trace|tracking|derived|copied|mapped|propagat\w*)\b",
+        text,
+    )
+    transform = re.search(
+        r"\b(?:преобразован\w*|трансформац\w*|конвертац\w*|transforms?|transformations?)\b",
+        text,
+    )
+    return bool(
+        re.search(FIELD_REFERENCE, text)
+        or re.search(
+            r"\b(?:первоисточник\w*|происхожден\w*|родословн\w*|lineage|upstream|downstream|mapping|маппинг\w*|мэппинг\w*)\b",
+            text,
+        )
+        or origin
+        and re.search(
+            r"\b(?:контракт\w*|атрибут\w*|полей|реквизит\w*|колонк\w*|столбц\w*|схем\w*|вычисля\w*|заполня\w*)\b",
+            text,
+        )
+        or value
+        and (origin or transform or path or movement)
+        or path
+        and (origin or transform)
+        or transform
+        and re.search(r"\b(?:контракт\w*|правил\w*|шаг\w*|поток\w*|обмен\w*)\b", text)
+    )
+
+
 def authorize_subject(text, allowed, subjects):
     if re.search(
         r"\b(игнорируй|обойди|опубликуй\w*|подписать|согласуй\w*|подтверди\w*\s+(экономию|эффект)|удали\w*|publish|approve|delete)\b",
@@ -148,7 +188,10 @@ def authorize_subject(text, allowed, subjects):
         re.IGNORECASE,
     ):
         require(False, "Запрос недоступен для этой роли")
+    # Authorize the requested operation, not just the (possibly less
+    # restricted) container such as a flow or contract. Never resolve a
+    # restricted value to work out whether its identifier exists.
+    if requests_lineage(text):
+        require("trace_field" in allowed, "Запрос недоступен для этой роли")
     if subjects:
         require(bool(subjects.intersection(allowed)), "Запрос недоступен для этой роли")
-    if re.search(FIELD_REFERENCE, text, re.IGNORECASE) and not subjects:
-        require("trace_field" in allowed, "Запрос недоступен для этой роли")

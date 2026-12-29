@@ -1,3 +1,5 @@
+import WhatChanges from "./WhatChanges";
+import { useMapData } from "./MapContext";
 import { role } from "./auth";
 import { Feedback, Empty, Sheet } from "./Workspace";
 import Discussion from "./Discussion";
@@ -21,6 +23,76 @@ type Snapshot = {
   change_id: number;
   current_version: boolean;
 };
+type RevisionDiff = {
+  kind: string;
+  state: "added" | "removed" | "changed";
+  key: string;
+  subject: string;
+  changes: string[];
+  before: Record<string, string>;
+  after: Record<string, string>;
+};
+const terms: Record<string, string> = {
+  path: "Путь",
+  required: "Обязательность",
+  nullable: "Возможность null",
+  master_id: "Источник",
+  type: "Тип",
+  sender: "Откуда",
+  receiver: "Куда",
+  environment: "Среда",
+  label: "Название",
+  role: "Роль",
+  reply_to: "Ответ на",
+  source_field: "Исходное поле",
+  target_field: "Получатель",
+  rule: "Правило",
+  constraints: "Ограничения",
+  default_value: "Значение по умолчанию",
+  dictionary: "Справочник",
+};
+function VersionChanges({
+  flow,
+  older,
+  newer,
+}: {
+  flow: string;
+  older: number;
+  newer: number;
+}) {
+  const { data, feedback } = useMapData<{ differences: RevisionDiff[] }>(
+    "impact/changes?" +
+      new URLSearchParams({ flow, older: String(older), newer: String(newer) }),
+  );
+  return (
+    <section>
+      <h3>
+        Разница между версиями {older} и {newer}
+      </h3>
+      {feedback}
+      {data?.differences.map((x) => (
+        <div key={x.kind + x.key} className="impactDecision">
+          <b>
+            {
+              { added: "Добавлено", removed: "Удалено", changed: "Изменено" }[
+                x.state
+              ]
+            }{" "}
+            · {x.subject}
+          </b>
+          {x.changes.map((k) => (
+            <p key={k}>
+              {terms[k] || k} · {x.before[k] || "—"} → {x.after[k] || "—"}
+            </p>
+          ))}
+        </div>
+      ))}
+      {data && !data.differences.length && (
+        <p>Изменений полей и правил не найдено</p>
+      )}
+    </section>
+  );
+}
 export default function Versions({
   flow,
   base,
@@ -123,6 +195,9 @@ export default function Versions({
       {
         <>
           <p>Выберите версию для сравнения с предыдущей</p>
+          {selected.current_version && (
+            <WhatChanges revision={base} flow={flow} />
+          )}
           {rows.map((x) => (
             <button
               key={x.revision}
@@ -151,6 +226,13 @@ export default function Versions({
           )}
           {previous && (
             <section aria-label="Совместимость контракта">
+              {role !== "auditor" && (
+                <VersionChanges
+                  flow={flow}
+                  older={previous.revision}
+                  newer={selected.revision}
+                />
+              )}
               <h3>Потенциальная несовместимость</h3>
               {compatibility?.error ? (
                 <Feedback

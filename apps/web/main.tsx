@@ -1,3 +1,4 @@
+import WhatChanges from "./WhatChanges";
 import { takeState } from "./initialSession";
 import Specification from "./Specification";
 import { LocalProfile, LocalUsers } from "./LocalUsers";
@@ -907,6 +908,7 @@ function App() {
         ) : focus ? (
           <>
             <div className="entityActions">
+              <WhatChanges revision={s.org.rev} flow={focus.external_id} environment={focus.environment} />
               <Link
                 className="secondary"
                 to={mapLink(mapOrigin, focus.external_id)}
@@ -1217,7 +1219,7 @@ function App() {
           </>
         )}
         {field ? (
-          <Lineage
+          <Lineage flow={field.flow_id}
             key={id}
             field={id}
             environment={detail?.flow?.environment}
@@ -1652,6 +1654,10 @@ function App() {
                       defaultViewport={camera || undefined}
                       minZoom={0.1}
                       fitView={!camera}
+                      fitViewOptions={selected && active ? {
+                        nodes:[{id:active.sender},{id:active.receiver}],
+                        padding:widthClass==="phone"?0.56:0.22, maxZoom:widthClass==="phone"?0.7:1.2
+                      }:undefined}
                       onMoveEnd={(_, view) =>
                         (sessionStorage[cameraKey] = JSON.stringify(view))
                       }
@@ -1803,6 +1809,7 @@ function App() {
                       <MapViews
                         revision={s.org.rev}
                         flow={active.external_id}
+                        endpoints={[active.sender,active.receiver]}
                         move={move}
                         cameraKey={cameraKey}
                       />
@@ -1838,6 +1845,7 @@ function App() {
                   </div>
                 )}
                 <article className="inspector">
+                  {!archiveLayer && !contextLayer && <WhatChanges revision={s.org.rev} system={node?.external_id} flow={node?undefined:active.external_id} environment={node?scopeQuery.get("environment")||undefined:active.environment} />}
                   {contextLayer ? (
                     <MapLayer active={active} revision={s.org.rev} />
                   ) : node ? (

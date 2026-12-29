@@ -159,6 +159,34 @@ def field_in_flow(c, user, terms, environment):
     return rows[0]["id"] if len(rows) == 1 else None
 
 
+def field_from_source_step(c, user, terms, environment):
+    """The named step can describe the origin of the requested target field.
+
+    Follow only published, visible mappings within the same environment.
+    Multiple destinations must not resolve to an arbitrary field.
+    """
+    fields, flows, rules = (
+        visible(user, kind) for kind in ("fields", "flows", "mapping")
+    )
+    rows = c.execute(
+        f"""select distinct target.id
+        from {rules} m
+        join {fields} target on m.dst=target.id
+        join {fields} origin on m.src=origin.id
+        join {flows} source_step on source_step.id=origin.flow
+        join {flows} destination on destination.id=target.flow
+        where exists (
+            select 1 from (values (%s::text,%s::text),(%s,%s)) as hint(field,step)
+            where hint.field in (target.id,target.data->>'path')
+              and hint.step in (source_step.id,source_step.data->>'local_code')
+        ) and source_step.data->>'environment'=destination.data->>'environment'
+          and (%s::text is null or source_step.data->>'environment'=%s)
+        limit 2""",
+        (terms[0], terms[1], terms[1], terms[0], environment, environment),
+    ).fetchall()
+    return rows[0]["id"] if len(rows) == 1 else None
+
+
 def flow_and_system(c, user, terms, environment):
     """A suggested endpoint is a hypothesis, never a filter on the actual route."""
     rows = c.execute(
@@ -175,7 +203,7 @@ def flow_and_system(c, user, terms, environment):
 def system_by_name(c, user, text):
     # Only an exact visible name in the object position can supply an ID.
     name = re.search(
-        r"(?i:\b(?:систем[аыуеой]*|ИС))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149})[?!.]*$",
+        r"(?i:\b(?:систем[аыуеой]*|ИС|приложени[еяю]|покажи|найти|посмотреть|найди))\s+([А-ЯЁ][а-яА-ЯёЁ .-]{1,149}?)(?=\s+(?i:из каталога|из реестра|в справочнике)|[?,!.]*$)",
         text.strip(),
     )
     if not name:
@@ -232,20 +260,40 @@ def resolve(
         if not keyword:
             # A single title, possibly following a preposition or colon.
             title = re.search(
-                r"(?i:\b(?:документ\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
+                r"(?i:\b(?:документ\w*|материал\w*|инструкци\w*|регламент\w*|сведени\w*|фрагмент\w*)\s*:?\s+(?:(?:про|о|об)\s+)?)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|\s+и\b|$)",
                 text,
             )
             if title:
                 keyword = title[1]
+        if not keyword:
+            mention = re.search(
+                r"(?i:\b(?:встречается|упоминается|упомянут\w*|содержится|написано про)\s+)([А-ЯЁA-Z][\w-]+)(?=[?.,!]|$)",
+                text,
+            )
+            keyword = mention[1] if mention else None
+        if not keyword:
+            topic = re.search(
+                r"(?i:\b(?:про|об?)\s+)([А-ЯЁA-Z][\w-]+)(?=\s+в\s+|[?.!]|$)", text
+            )
+            keyword = topic[1] if topic else None
         if keyword:
             return "search_documents", keyword
         return None
     if "search_processes" in subjects:
         name = marker(text) or arg
         if not name:
-            match = re.search(r"процесс(?:а|у|е|ом)?\s+(.+)", text, re.IGNORECASE)
+            match = re.search(
+                r"процесс(?:а|у|е|ом|ах|ов|ам|ы)?\s+(.+)", text, re.IGNORECASE
+            )
             name = match[1].strip(" .?!") if match else None
         return ("search_processes", name) if name else None
+    if (
+        user in field_roles
+        and arg
+        and has(r"пут[ьи] данных|цепочк\w* преобразован")
+        and not subjects
+    ):
+        return ("impact_analysis" if directions[1] else "trace_field"), arg
     if not subjects and has(r"\b(?:выделен|ассигнован|заложен|профинансир)"):
         return "calculate_tco", arg or str(period)
     if arg and user in ("finance", "director") and not subjects:
@@ -353,7 +401,7 @@ def resolve(
     if has(r"статус|доступност|работает ли|status|health") and not has(r"карточк"):
         return ("system_health", arg) if environment else None
     if entity_kind == "system" and (
-        has(r"связан|связывает|взаимодейств|обменива")
+        has(r"интегрирован|связан|связывает|взаимодейств|обменива")
         or has(r"карт[уеы]")
         and has(r"зависим|поток|связ")
     ):
@@ -361,10 +409,12 @@ def resolve(
     if has(r"зависим|зависит|затрон|depends|dependenc"):
         return ("dependencies", arg) if environment else None
     if (
-        has(r"систем|карточк|владел|назначен|команд|каталог|домен|owner|system|domain")
+        has(
+            r"систем|справочник|паспорт|карточк|владел|назначен|команд|каталог|домен|owner|system|domain"
+        )
         or entity_kind == "system"
     ):
-        if has(r"интеграц|обмен|поток|interfac|flows") and not has(
+        if has(r"интегр|обмен|поток|interfac|flows") and not has(
             r"\bне\s+(?:поток|обмен|интеграц)|владел"
         ):
             return "system_flows", arg
@@ -432,13 +482,15 @@ def operations(c, tool, q, env):
 def collection(text, subjects):
     """Recognize unscoped questions that can be answered without an entity ID."""
     t = normalize(text)
+    if subjects == {"review_links"} and re.search(r"очеред|проверк", t):
+        return "review_links", "pending", None
     if subjects == {"license_review"}:
         days = re.search(r"\b(\d{1,3})\s*(?:дней|дня|день|суток)\b", t)
         if days and re.search(r"заканч|заверш|истека|истеч|продл|оканч|оконч", t):
             return "license_review", "renewals", int(days[1])
-        if re.search(r"сэконом|экономи|сокра[тщ]", t) and not re.search(
-            r"\b(договор|лиценз|мест)", t
-        ):
+        if re.search(
+            r"сэконом|экономи|сокра[тщ]|резерв\w*.*лиценз", t
+        ) and not re.search(r"\b(договор|мест|лицензи(?:я|ю|ей|и по))\b", t):
             return "license_review", "savings", None
     if (
         (not subjects or subjects == {"search_catalog"})
@@ -510,3 +562,76 @@ def recent_flows(c, user, environment):
             "За последний месяц не найдено опубликованных изменений доступных потоков."
         )
     return facts, ("Первые 20 потоков. " if len(rows) > 20 else "") + gap
+
+
+def contractor_question(text):
+    return bool(
+        re.search(r"зависим|зависит|зависи[мт]|dependen", text, re.IGNORECASE)
+        and re.search(r"подрядчик|поставщик|contractor|vendor\b", text, re.IGNORECASE)
+    )
+
+
+def needs_finance_scope(text, subject, has_object):
+    """A missing selector must never become an all-portfolio calculation.
+
+    The finance tool accepts a year and system/contract only. An explicit but
+    unsupported dimension cannot be silently discarded, even with a valid ID.
+    """
+    t = text.casefold().replace("ё", "е")
+    # A hyphenated external code is a selector, not a financial dimension.
+    t = re.sub(r"\b[a-z][a-z0-9]*(?:[-._][a-z0-9]+)+\b", "", t)
+    if subject == "license_review" and has_object and contractor_question(text):
+        return False
+    if re.search(
+        r"\b(?:подразделен|департамент|отдел(?:а|у|е|ом)?\b|бизнес[- ]единиц|домен|"
+        r"поставщик|подрядчик|филиал|проект\w*\b|регион|квартал|полугод|месяц|"
+        r"department|supplier|vendor|division|domain|quarter|month)",
+        t,
+    ):
+        return True
+    if has_object:
+        return False
+    if re.search(
+        r"\b(?:одн(?:у|ой|ого|ому|ом|о|а|им)|единственн\w*|конкретн\w*|выбранн\w*|отдельн\w*)\s+"
+        r"(?:\w+\s+){0,2}(?:приложен|систем|ис\b|сервис|договор|контракт|лиценз)|"
+        r"\b(?:код|название|номер)\b.{0,30}(?:не\s+указ|неизвест|позже)|"
+        r"\b(?:не указ\w*|не назва\w*|уточн\w* позже|без названия)\b",
+        t,
+    ):
+        return True
+    if subject != "calculate_tco":
+        return False
+    # Legacy clients send a bare metric and the selected year. Only accept
+    # a closed vocabulary here, never strip a possible missing object name.
+    words = re.findall(r"[а-яa-z0-9]+", t)
+    if re.search(r"\b(?:план|бюджет|расходы|затраты|tco)\b", t) and all(
+        word
+        in {
+            "какой",
+            "каков",
+            "какие",
+            "на",
+            "за",
+            "план",
+            "бюджет",
+            "расходы",
+            "затраты",
+            "tco",
+            "контекст",
+            "год",
+            "году",
+            "годовой",
+            "без",
+            "ндс",
+            "в",
+            "рублях",
+        }
+        or re.fullmatch("20[0-9]{2}", word)
+        for word in words
+    ):
+        return False
+    return not re.search(
+        r"\b(?:портфел|совокупн|всех\b|всем\b|все\b|всего\b|общ(?:ая|ие|ий|ую|их|ему|его)\b|"
+        r"суммарн|целиком|итого\b|всему\b|весь\b|бюджет ит\b|total\b|portfolio\b)",
+        t,
+    )

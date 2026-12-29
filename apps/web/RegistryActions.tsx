@@ -17,6 +17,9 @@ type Preview = {
   protected?: Row;
   withdrawn?: string[];
   fingerprint: string;
+  revisions?: number[];
+  conflicts?: Row;
+  preserved_edits?: Record<string, string[]>;
 };
 const labels: Row = {
   name: "Название",
@@ -49,16 +52,41 @@ const labels: Row = {
   rpo_minutes: "RPO, мин",
   prod_environment: "Среда PROD",
   test_environment: "Среда TEST",
+  preprod_environment: "Среда PREPROD",
+  dev_environment: "Среда DEV",
+  capabilities: "Функции",
+  architect: "Ответственный архитектор",
+  contractor: "Подрядчик",
+  product_version: "Версия продукта",
+  support_until: "Поддержка до",
+  technology_status: "Состояние технологий",
+  decision_basis: "Основание оценки",
+  infrastructure: "Серверы и инфраструктура",
+  sender: "Отправитель",
+  receiver: "Получатель",
+  master_id: "Источник данных",
+  rule: "Правило",
+  frequency: "Частота",
+  pattern: "Способ обмена",
+  timing: "Режим",
+  label: "Операция",
+  format: "Формат",
+  service_level: "SLA",
 };
 const operations: Row = {
   merge: "Объединить карточки",
   undo: "Отменить объединение",
   withdraw: "Отменить импорт",
+  chain: "Отменить несколько загрузок",
 };
 export type Action = {
   operation: string;
   reason: string;
   target?: number;
+  targets?: number[];
+  revisions?: number[];
+  conflicts?: Row;
+  preserved_edits?: Record<string, string[]>;
   primary?: string;
   others?: string[];
   withdrawn: string[];
@@ -130,10 +158,151 @@ function Entries({
   );
 }
 
+function Warnings({ report }: { report: Preview | Action }) {
+  return (
+    <>
+      {report.conflicts && Object.keys(report.conflicts).length > 0 && (
+        <section>
+          <h3>Требуют отдельного решения</h3>
+          <p>
+            Эти записи останутся без изменений. Проверьте их историю перед
+            отдельным исправлением.
+          </p>
+          <Entries
+            items={Object.entries(report.conflicts).map(
+              ([k, v]) => k + " · " + v,
+            )}
+          />
+        </section>
+      )}
+      {report.preserved_edits && (
+        <section>
+          <h3>Поздние изменения сохранятся</h3>
+          <Entries
+            items={Object.entries(report.preserved_edits).map(
+              ([k, v]) =>
+                k + " · " + v.map((key) => labels[key] || key).join(", "),
+            )}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+function BatchPicker({
+  imports,
+  selected,
+  onChange,
+}: {
+  imports: Options["imports"];
+  selected: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  const [source, setSource] = useState(imports[0]?.source || "");
+  const same = imports.filter((row) => row.source === source);
+  const [page, go] = useState(0);
+  const start = page * 10;
+  return (
+    <div className="registryBatch">
+      <label>
+        Источник загрузок
+        <select
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            go(0);
+            onChange([]);
+          }}
+        >
+          {Array.from(new Set(imports.map((r) => r.source))).map((key) => (
+            <option key={key}>{key}</option>
+          ))}
+        </select>
+      </label>
+      <div className="toolbar">
+        <button
+          type="button"
+          disabled={!same.length || same.length > 500}
+          onClick={() => onChange(same.map((x) => x.id))}
+        >
+          Выбрать все загрузки источника
+        </button>
+        <button
+          type="button"
+          disabled={!selected.length}
+          onClick={() => onChange([])}
+        >
+          Снять выбор
+        </button>
+      </div>
+      {same.length > 500 && (
+        <p>Для одного решения выберите не более 500 загрузок.</p>
+      )}
+      {same.length < 2 && (
+        <p>Для отмены одной загрузки выберите действие «Отменить импорт».</p>
+      )}
+      {same.slice(start, start + 10).map((row) => (
+        <label key={row.id}>
+          <input
+            type="checkbox"
+            checked={selected.includes(row.id)}
+            disabled={!selected.includes(row.id) && selected.length >= 500}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? [...selected, row.id]
+                  : selected.filter((id) => id !== row.id),
+              )
+            }
+          />
+          Версия {row.rev} · записей {row.records}
+        </label>
+      ))}
+      {same.length > 10 && (
+        <div className="toolbar">
+          <button
+            type="button"
+            disabled={page === 0}
+            onClick={() => go(page - 1)}
+          >
+            Назад
+          </button>
+          <span>
+            {start + 1}–{Math.min(same.length, start + 10)} из {same.length}
+          </span>
+          <button
+            type="button"
+            disabled={start + 10 >= same.length}
+            onClick={() => go(page + 1)}
+          >
+            Далее
+          </button>
+        </div>
+      )}
+      <p aria-live="polite">
+        Выбрано загрузок · {selected.length}. После согласования их отменят
+        вместе одной публикацией. Если данные изменятся, потребуется повторная
+        проверка.
+      </p>
+    </div>
+  );
+}
+
 export function Decision({ action }: { action: Action }) {
   return (
     <section className="registryPanel">
-      <h3>{operations[action.operation]}</h3>
+      <h3>{operations[action.targets ? "chain" : action.operation]}</h3>
+      {action.targets && (
+        <div className="toolbar">
+          {action.targets.map((id) => (
+            <Link key={id} to={"/changes/" + id}>
+              Проект № {id}
+            </Link>
+          ))}
+        </div>
+      )}
+      <Warnings report={action} />
       {action.target && (
         <Link to={"/changes/" + action.target}>
           Исходный проект № {action.target}
@@ -147,9 +316,7 @@ export function Decision({ action }: { action: Action }) {
       <p>Основание · {action.reason}</p>
       {!!action.withdrawn.length && (
         <>
-          <strong>
-            Будут удалены из реестра · {action.withdrawn.length}
-          </strong>
+          <strong>Будут удалены из реестра · {action.withdrawn.length}</strong>
           <Entries items={action.withdrawn} />
         </>
       )}
@@ -187,6 +354,7 @@ export default function RegistryActions({
     [choices, pick] = useState<Row>({}),
     [keep, retain] = useState<string[]>([]),
     [target, setTarget] = useState(0),
+    [selectedBatches, batches] = useState<number[]>([]),
     [result, display] = useState<Preview>(),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
@@ -249,7 +417,9 @@ export default function RegistryActions({
           others: ids.filter((x) => x !== primary),
           choices,
         }
-      : { operation, base, target, keep };
+      : operation === "chain"
+        ? { operation: "withdraw", base, targets: selectedBatches, keep }
+        : { operation, base, target, keep };
   function reset() {
     display(undefined);
     warn("");
@@ -292,6 +462,7 @@ export default function RegistryActions({
               mode(e.target.value);
               reset();
               setTarget(0);
+              batches([]);
               retain([]);
             }}
           >
@@ -367,14 +538,26 @@ export default function RegistryActions({
               ))}
             </div>
             <p>
-              Потоки и поля перейдут в основную карточку. Остальные карточки попадут в архив. Документы, расходы и процессы останутся связаны с исходными карточками.
+              Потоки и поля перейдут в основную карточку. Остальные карточки
+              попадут в архив. Документы, расходы и процессы останутся связаны с
+              исходными карточками.
             </p>
           </>
+        ) : operation === "chain" ? (
+          options && (
+            <BatchPicker
+              imports={options.imports}
+              selected={selectedBatches}
+              onChange={(ids) => {
+                batches(ids);
+                retain([]);
+                reset();
+              }}
+            />
+          )
         ) : (
           <label>
-            {operation === "undo"
-              ? "Объединение"
-              : "Какую загрузку отменить"}
+            {operation === "undo" ? "Объединение" : "Какую загрузку отменить"}
             <select
               value={target}
               onChange={(e) => {
@@ -409,12 +592,22 @@ export default function RegistryActions({
               reset();
             }}
           >
-            Вернуть в список · {x}
+            Вернуть в список ·{" "}
+            {x.replace(
+              /^(flows|fields|systems|mapping):/,
+              (_, kind) => labels[kind] + " · ",
+            )}
           </button>
         ))}
         <button
           type="button"
-          disabled={operation === "merge" ? ids.length < 2 : !target}
+          disabled={
+            operation === "merge"
+              ? ids.length < 2
+              : operation === "chain"
+                ? selectedBatches.length < 2
+                : !target
+          }
           onClick={preview}
         >
           {busy ? "Сверяем…" : "Проверить последствия"}
@@ -462,6 +655,14 @@ export default function RegistryActions({
       </fieldset>
       {result?.fingerprint && (
         <>
+          {result.revisions && (
+            <p>
+              Загрузок в решении · {result.revisions.length}. Удаление
+              выполняется только после двух согласований и публикации
+              архитектором.
+            </p>
+          )}
+          <Warnings report={result} />
           {Object.entries(result.linked || {}).map(([kind, list]) => (
             <div key={kind}>
               <h3>
@@ -500,7 +701,7 @@ export default function RegistryActions({
               <Entries
                 items={result.updates}
                 choose={
-                  operation === "withdraw"
+                  operation === "withdraw" || operation === "chain"
                     ? (x) => {
                         retain([...keep, x]);
                         reset();

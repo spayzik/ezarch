@@ -68,7 +68,7 @@ def main():
     subprocess.run(command, check=True, timeout=180)
     new = schema()
     assert new == {
-        "version_num": "041",
+        "version_num": "042",
         "contract_allocations": True,
         "billing_column": True,
     }

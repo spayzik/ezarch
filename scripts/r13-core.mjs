@@ -1,5 +1,5 @@
 /** A single interactive run in a fresh Local organization. Only infrastructure
- * health checks and backup comparison use connections outside the visible UI.
+ * health checks, authorization probes and backup comparison use connections outside the visible UI.
  * No cookies, passwords, DOM dumps or network traces are written as evidence.
  */
 import assert from "node:assert/strict";
@@ -7,10 +7,12 @@ import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { readFile,writeFile,stat } from "node:fs/promises";
+import { readFile,writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import {chromium} from "playwright";
+import {recoverCopy} from "./r14-restore.mjs";
+import {revoke,coverage} from "./r14-revoke.mjs";
 import {localSession} from "./r13-browser-session.mjs";
 const {EZ_ORIGIN, DB_PORT,R13_RESTORED_PORT,DB_NAME, R13_TEST_PORT,PYTHON,R13_PRIVATE}=process.env;
 const mode=process.env.R13_MODE||"CORE";
@@ -29,9 +31,9 @@ const sha=revision();
 const expected=38;
 let phase="startup", browser;
 const children=[];
-async function launch(port) {
-  const env={...process.env,DB_PORT:port};
-  for(const args of [["-m","uvicorn","apps.api.main:app","--no-access-log","--port",R13_TEST_PORT],["-m","apps.api.worker"]]){
+async function launch(port,database=DB_NAME) {
+  const env={...process.env,DB_PORT:port,DB_NAME:database};
+  for(const args of ["api","worker"].map(name=>[resolve("scripts/r14-gate.py"),name])){
     const child=spawn(PYTHON,args,{env,cwd:R13_PRIVATE,stdio:["ignore","ignore","inherit"]});
     children.push(child);
   }
@@ -52,7 +54,7 @@ async function stop() {
   p.kill("SIGTERM");
   const [code,signal]=await exit;
   // Uvicorn propagates its handled TERM after lifespan shutdown.
-  return code===null&&signal==="SIGTERM"&&p.spawnargs.includes("uvicorn")?0:code;
+  return code===null&&signal==="SIGTERM"&&p.spawnargs.includes("api")?0:code;
  }));
  assert(codes.every(code=>code===0),"Graceful shutdown");
 }
@@ -105,7 +107,8 @@ async function record(number,page,action,ids={}){
  const old=from38[number];
  if(old){
    const links=number===38?[36,37,38]:number===23?[22,23]:[number];
-   const limitation=number===33?"Две вкладки и переходы по защищённым страницам. API, кеши, очереди и все варианты экспорта после отзыва требуют отдельных серверных тестов.":"";
+   const missing=number===33?coverage(ids):[];
+   const limitation=missing.length?"Непроверенные условия: "+missing.join(", "):"";
    observe(old,action,links,item.screen?[item.screen]:[],ids,limitation);
  }
  console.log("PASS",number,action);
@@ -457,6 +460,7 @@ async function main(){
  phase="complete";
  assert.equal(steps.length,expected);
  assert.equal(original.length,sequence.length);
+ assert(original.every((row,index)=>row.step===index+1 && row.status==="PASS" && row.at && row.action));
  console.log("::notice title=Original route::"+JSON.stringify(Object.fromEntries(["PASS","PARTIAL"].map(s=>[s,original.filter(r=>r.status===s).length]))));
  assert.deepEqual(errors,[]);
  console.log("::notice title=Standalone browser::"+mode+" "+steps.length+"/38, "+changes.length+" independent approvals and publications");
@@ -882,28 +886,8 @@ async function exportAndRevoke(admin,roles){
  await reader.locator("[name=tool]").waitFor();
  assert.equal(await reader.locator('[name=tool] option[value="trace_field"]').count(),0);
  observe(30,"Ограниченный читатель не может выбрать инструмент происхождения поля",[30],[await evidenceShot(reader,"reader-before.jpg")]);
- const second=await reader.context().newPage();
- await second.goto("/systems");
- await heading(second,"Системы").first().waitFor();
- await admin.goto("/settings");
- await accounts.editUser(admin,"reader","disable");
- await record(32,admin,"Администратор заблокировал читателя");
- await Promise.all([reader,second].map(async p=>{
-  await heading(p,"Вход в EzArch").waitFor();
-  await p.goto("/systems");
-  await heading(p,"Вход в EzArch").waitFor();
-  assert.equal(await p.locator("main .catalog").count(),0);
-  assert(!/DealSystem|1С ERP/.test(await p.locator("body").innerText()));
- }));
- const surfaces=["/map?flow=F-A4","/systems/ERP","/integrations/INT-142?flow=F-A4","/data/F-A4.purchasePrice","/processes/1","/portfolio","/costs","/monitoring","/assistant","/review","/imports","/changes/"+changes.at(-1),"/settings"];
- for (const [index,target] of surfaces.entries()){
-   const tab=index%2?reader:second;
-   await tab.goto(target);
-   await heading(tab,"Вход в EzArch").waitFor();
-   assert.equal(await tab.locator(".localProfile,.answer,.scenarioTable,.instance,.processPage,.localUsers").count(),0);
-   assert(!/DealSystem|1С ERP|purchasePrice|DEMO-CRM-03|R13-CRM-001/.test(await tab.locator("body").innerText()));
- }
- await record(33,reader,"Обе вкладки закрыты для читателя. Проверены повторные переходы по защищённым страницам",{surfaces});
+ const proof=await revoke({accounts,admin,roles,analyst:roles.analyst,open,baseURL,evidence,changes,record});
+ await record(33,reader,"Проверены блокировка, смена роли и сужение прав. Вкладки закрыты, выгрузка и ответ остановлены до выдачи",proof);
 }
 async function verifyPublished(point){
  const page=await open();
@@ -932,7 +916,7 @@ async function complete(admin,analyst,roles){
  await scenario(roles.director);
  await incident(roles.ops);
  await assistant(analyst);
- await exportAndRevoke(admin,roles);
+ await exportAndRevoke(admin,{...roles,analyst});
  phase="restart";
  for(const ctx of contexts.splice(0))await ctx.close();
  await stop();
@@ -943,37 +927,14 @@ async function complete(admin,analyst,roles){
  for(const ctx of contexts.splice(0))await ctx.close();
  await stop();
  phase="backup";
- const started=Date.now();
- const file=resolve(R13_PRIVATE,"full.dump");
- const args=port=>["-h","127.0.0.1","-p",port,"-U","postgres"];
- utility("pg_dump",[...args(DB_PORT),"-Fc","-f",file,DB_NAME]);
- const bytes=(await stat(file)).size;
- assert(bytes>0 && utility("pg_restore",["-l",file]).includes("web_sessions"));
- await record(36,null,"Полный дамп в закрытом временном каталоге",{bytes,ms:Date.now()-started});
- phase="restore";
- const t=Date.now();
- utility("pg_restore",[...args(R13_RESTORED_PORT),"--single-transaction","--exit-on-error","-d",DB_NAME,file]);
- const check=JSON.parse(utility(PYTHON,["-c",`
-import json,os,runpy
-snapshot=runpy.run_path("scripts/r11-compare-db.py")["snapshot"]
-first=snapshot(os.environ["DB_NAME"])
-os.environ["DB_PORT"]=os.environ["R13_RESTORED_PORT"]
-second=snapshot(os.environ["DB_NAME"])
-if first!=second:raise RuntimeError("Restore mismatch")
-print(json.dumps(dict(tables=len(first['tables']), sequences=len(first['sequences']),migration=first["migration"],schema=list(first["structure"]))))
-`]));
- assert(check.tables>=30);
- await record(37,null,"Восстановлен независимый сервер PostgreSQL, сверены данные, схема и последовательности",{...check,ms:Date.now()-t});
- await launch(R13_RESTORED_PORT);
- restored=await verifyPublished(point);
- await record(38,restored,"Аналитик и финансист повторно вошли в восстановленную организацию");
+ await recoverCopy({utility,launch,stop,record,accounts,open,contexts,evidence,point});
 }
 
 try{await main()}catch(e){
  errors.push({phase,last:steps.length,reason:e.name});
  console.error("::error title=Local "+mode+"::Phase "+phase+" after step "+steps.length+" ("+e.name+")");
  console.error("Failed phase",phase,"after",steps.length,e.message.split("\n")[0].slice(0,128));
- const where=e.stack?.split("\n").filter(x=>x.includes("r13-")).slice(-4)||[];
+ const where=e.stack?.split("\n").filter(x=>(x.includes("r13-")||x.includes("r14-"))).slice(-8)||[];
  for(const line of where)console.error("::error title=Local trace::"+line.trim());
  for (const ctx of contexts)for(const page of ctx.pages()){
    const alerts=await page.locator('[role=alert]').allTextContents().catch(()=>[]);

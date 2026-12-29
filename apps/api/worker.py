@@ -73,6 +73,16 @@ def finish(j, status, result, delay=0):
 
 
 def complete(c, j, status, result, delay=0):
+    if (
+        j.get("issued_sid")
+        and not c.execute(
+            """select 1 from web_sessions s join principals p on p.id=s.principal
+        where s.sid=%s and s.expires>clock_timestamp() and p.enabled and p.id::text=%s for share""",
+            (j["issued_sid"], j["actor"]),
+        ).fetchone()
+    ):
+        status = "cancelled"
+        result = {"error": "Сеанс завершён"}
     if j["kind"] == "poll" and j["payload"].get("check"):
         result = {**(result or {}), "check": True}
     if j["kind"] == "poll" and j["payload"].get("preview"):
@@ -156,7 +166,9 @@ def work():
 def serve():
     from .attestation import reconcile
     from .feeds import tick
+    from .identity import check_restored
 
+    check_restored(apply_policy=False)
     stopping = False
 
     def stop_after_current_job(*_):
@@ -170,6 +182,9 @@ def serve():
         try:
             if time.monotonic() >= next_scan:
                 with tx() as c:
+                    c.execute(
+                        "delete from pending_downloads where valid_until<=clock_timestamp()"
+                    )
                     reconcile(c)
                 next_scan = time.monotonic() + 60
             tick()

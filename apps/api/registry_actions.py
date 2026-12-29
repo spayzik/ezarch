@@ -1,9 +1,10 @@
 """Reversible registry operations, published through the existing two signatures."""
 
 from collections import defaultdict, deque
+from itertools import pairwise
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
 from .contracts import validate_versions
 from .core import Jsonb, columns, event, require, validate, who
@@ -18,6 +19,9 @@ class Plan(BaseModel):
     base: int = Field(ge=0)
     operation: Literal["merge", "undo", "withdraw"]
     target: int | None = Field(default=None, gt=0)
+    targets: list[PositiveInt] | None = Field(
+        default=None, min_length=2, max_length=500
+    )
     primary: str = ""
     others: list[str] = Field(default_factory=list, max_length=50)
     choices: dict[str, str] = Field(default_factory=dict)
@@ -36,7 +40,8 @@ def active_groups(c):
                m.registry_action->'others' as members
         from changes m where m.status='published' and m.registry_action->>'operation'='merge'
         and not exists(select from changes u where u.status='published'
-            and u.registry_action->>'target'=m.id::text)
+            and (u.registry_action->>'target'=m.id::text
+                 or u.registry_action->'targets' @> jsonb_build_array(m.id)))
         order by m.id desc
     """).fetchall()
 
@@ -135,7 +140,8 @@ def ancestor(c, plan):
         """select id,rev,body,baseline,registry_action from changes m
             where id=%s and status='published' and not exists(
                 select from changes u where u.status='published'
-                and u.registry_action->>'target'=m.id::text)""",
+                and (u.registry_action->>'target'=m.id::text
+                 or u.registry_action->'targets' @> jsonb_build_array(m.id)))""",
         (plan.target,),
     ).fetchone()
     require(
@@ -156,19 +162,45 @@ def undo(c, plan):
     )
     live = snapshot(c, row["body"])
     body = []
+    preserved = {}
+    missing = object()
     for (kind, record), prior, current in zip(
         row["body"], row["baseline"], live, strict=True
     ):
+        code = record["external_id"]
+        require(prior and current, "Нет прежней версии для " + code, 409)
+        # Revert only values actually changed by this merge. Never silently
+        # undo an unrelated edit or override a more recent conflicting value.
+        restored = current.copy()
+        changed = {
+            key
+            for key in prior.keys() | record.keys()
+            if prior.get(key, missing) != record.get(key, missing)
+        }
+        edited = {
+            key
+            for key in current.keys() | record.keys()
+            if current.get(key, missing) != record.get(key, missing)
+        }
         require(
-            prior and current == record,
+            not changed.intersection(edited),
             "После объединения изменена запись "
-            + record["external_id"]
-            + ". Требуется отдельная сверка",
+            + code
+            + ". Сначала сверяйте конфликтующие свойства.",
             409,
         )
-        restored = prior.copy()
+        if edited:
+            preserved[kind + ":" + code] = sorted(edited)
+        for key in changed:
+            if key in prior:
+                restored[key] = prior[key]
+            else:
+                restored.pop(key, None)
         body.append([kind, restored])
-    return body, {"primary": action["primary"], "others": action["others"]}
+    report = {"primary": action["primary"], "others": action["others"]}
+    if preserved:
+        report["preserved_edits"] = preserved
+    return body, report
 
 
 def external_references(c, removed):
@@ -181,12 +213,17 @@ def external_references(c, removed):
         union select system_id from documents union select system from instances
         union select system from costs union select system from licenses union select system from functions
         union select system from initiatives union select system from allocations
+        union select jsonb_object_keys(layout) from saved_views
+        union select plan->>'system' from scenarios union select plan->>'replacement' from scenarios
         union select target from schedules where kind='system' union select system_code from owner_requests""",
         ),
         (
             "flows",
             """select flow id from incident_paths union select flow from operational_links
         union select flow from route_links union select flow from saved_views
+        union select f->>'external_id' from scenarios cross join lateral
+          jsonb_array_elements(case when jsonb_typeof(plan->'affected')='array'
+              then plan->'affected' else '[]'::jsonb end) f
         union select f.id from flows f join assignments a on f.data->>'interaction_id'=a.interaction""",
         ),
     ):
@@ -243,44 +280,127 @@ def protect_dependencies(c, pending, held):
 
 
 def withdrawal(c, plan):
-    row = ancestor(c, plan)
+    # Old clients keep sending target. The order of multi-part histories
+    # follows the published revisions, never the caller's order of IDs.
+    targets = plan.targets or [plan.target]
+    require(
+        not plan.primary
+        and not plan.others
+        and not plan.choices
+        and bool(plan.targets) != bool(plan.target)
+        and len(targets) == len(set(targets)),
+        "Выберите разные публикации одного источника",
+        422,
+    )
+    rows = c.execute(
+        """
+        select id,rev,body,baseline from changes m where id=any(%s)
+        and status='published' and registry_action is null and not exists(
+            select 1 from changes u where u.status='published' and
+            (u.registry_action->>'target'=m.id::text or
+             u.registry_action->'targets' @> jsonb_build_array(m.id)))
+        order by rev desc""",
+        (targets,),
+    ).fetchall()
+    require(
+        len(rows) == len(targets),
+        "Нет исходной версии или публикация уже отменена",
+        409,
+    )
     evidence = {
-        (r["kind"], r["external_id"]): r["revision"]
+        (r["change_id"], r["kind"], r["external_id"]): r
         for r in c.execute(
             """
-        select e.kind,e.external_id,b.revision from import_evidence e
+        select e.change_id,e.kind,e.external_id,e.namespace,b.revision from import_evidence e
         left join source_bindings b using(namespace,kind,external_id)
-        where e.change_id=%s and e.job is not null""",
-            (plan.target,),
+        where e.change_id=any(%s) and e.job is not null""",
+            (targets,),
         )
     }
     require(
-        evidence and not row["registry_action"], "Выберите опубликованный импорт", 422
+        len({r["namespace"] for r in evidence.values()}) == 1,
+        "Выберите опубликованные загрузки одного источника",
+        422,
     )
-    live = snapshot(c, row["body"])
-    pending = set()
-    held = {}
-    keep = set(plan.keep)
-    body = []
-    for (kind, record), prior, current in zip(
-        row["body"], row["baseline"], live, strict=True
-    ):
-        key = (kind, record["external_id"])
+    history = defaultdict(list)
+    for row in rows:
         require(
-            kind in columns and key in evidence,
-            "Нет основания для всей публикации",
+            row["baseline"] and len(row["body"]) == len(row["baseline"]),
+            "Нет полной исходной версии",
             409,
         )
-        if ":".join(key) in keep:
+        for (kind, record), prior in zip(row["body"], row["baseline"], strict=True):
+            key = (kind, record["external_id"])
+            source = evidence.get((row["id"], *key))
+            require(
+                kind in columns and source, "Нет основания для всей публикации", 409
+            )
+            history[key].append((record, prior, row["rev"], source["revision"]))
+    current = snapshot(c, [(kind, stack[0][0]) for (kind, _), stack in history.items()])
+    body = []
+    pending = set()
+    held = {}
+    conflicts = {}
+    keep = set(plan.keep)
+    require(keep <= {":".join(k) for k in history}, "Проверьте исключения", 422)
+    # Detect even a later edit which restored the original bytes (ABA).
+    newer = {}
+    if plan.targets:
+        newer = {
+            (r["kind"], r["id"]): r["revision"]
+            for r in c.execute(
+                """
+            select item->>0 kind,item->1->>'external_id' id,max(rev) revision
+            from changes m cross join lateral jsonb_array_elements(m.body) item
+            where status='published' and rev>%s and not (id=any(%s))
+            group by 1,2""",
+                (rows[-1]["rev"], targets),
+            )
+        }
+    for (key, stack), live in zip(history.items(), current, strict=True):
+        kind, code = key
+        label = kind + ":" + code
+        record, _, rev, binding = stack[0]
+        prior = stack[-1][1]
+        if label in keep:
             held[key] = "Оставить по выбору"
-        elif not current or evidence[key] != row["rev"] or current != record:
+        elif not live or binding != rev or live != record or newer.get(key, 0) > rev:
             held[key] = "Последующая правка или другая загрузка"
+        elif newer.get(key, 0) > stack[-1][2] or any(
+            a[1] != b[0] for a, b in pairwise(stack)
+        ):
+            conflicts[label] = "Между загрузками есть другое изменение"
+            held[key] = conflicts[label]
+        elif prior and kind == "systems" and prior.get("domain") != live.get("domain"):
+            conflicts[label] = "Смена домена может изменить права"
+            held[key] = conflicts[label]
         elif prior:
             body.append([kind, prior.copy()])
         else:
             pending.add(key)
-    require(keep <= {":".join(k) for k in evidence}, "Проверьте исключения", 422)
     protect_dependencies(c, pending, held)
+    # Relational FKs protect live parents, but the restored payload may
+    # additionally point to a planned removal. Keep those ancestors too.
+    references = {
+        "flow_id": "flows",
+        "master_id": "systems",
+        "sender": "systems",
+        "receiver": "systems",
+        "reply_to": "flows",
+        "source_field": "fields",
+        "target_field": "fields",
+    }
+    restored_parents = {
+        (parent, d[attr])
+        for _, d in body
+        for attr, parent in references.items()
+        if d.get(attr)
+    } & pending
+    if restored_parents:
+        for key in restored_parents:
+            pending.remove(key)
+            held[key] = "Нужен для восстановления прежней версии"
+        protect_dependencies(c, pending, held)
     # capture() propagates a contract version to all its fields. Never
     # overwrite later or independently imported siblings by that side effect.
     versions = {d["flow_id"]: d["contract_version"] for k, d in body if k == "fields"}
@@ -298,6 +418,11 @@ def withdrawal(c, plan):
                 409,
             )
     return body, {
+        **(
+            {"conflicts": conflicts, "revisions": [r["rev"] for r in rows]}
+            if plan.targets
+            else {}
+        ),
         "withdrawn": sorted(":".join(k) for k in pending),
         "protected": {":".join(k): msg for k, msg in held.items()},
     }
@@ -327,6 +452,11 @@ def ensure_processes(c, body):
 
 
 def evaluate(c, plan):
+    require(
+        not plan.targets or plan.operation == "withdraw",
+        "Для цепочки выберите отмену импорта",
+        422,
+    )
     if plan.operation == "merge":
         require(not plan.target, "Выберите карточки", 422)
         body, report = merge(c, plan)
@@ -344,8 +474,26 @@ def evaluate(c, plan):
     validate_versions(c, diff)
     ensure_processes(c, diff)
     report["updates"] = [k + ":" + d["external_id"] for k, d in diff]
-    token = digest([plan.model_dump(), report, diff])
+    # Preserve R13 single-publication fingerprints when the new field is absent.
+    token = digest(
+        [
+            plan.model_dump(exclude={"targets"} if plan.targets is None else set()),
+            report,
+            diff,
+        ]
+    )
     return diff, {**report, "fingerprint": token}
+
+
+def move_to_archive(c, table, key, values, change):
+    c.execute(
+        f"""
+                with moved as (delete from {table} where {key}=any(%s) returning *)
+                update changes set registry_archive=coalesce(registry_archive,'{{}}'::jsonb)
+                    || jsonb_build_object('{table}',(select jsonb_agg(to_jsonb(moved)) from moved))
+                    where id=%s""",
+        (values, change),
+    )
 
 
 def withdraw_current(c, row, action):
@@ -373,23 +521,17 @@ def withdraw_current(c, row, action):
         ("systems", "id", ids["systems"]),
     ]:
         if values:
-            c.execute(
-                f"""
-                with moved as (delete from {table} where {key}=any(%s) returning *)
-                update changes set registry_archive=coalesce(registry_archive,'{{}}'::jsonb)
-                    || jsonb_build_object('{table}',(select jsonb_agg(to_jsonb(moved)) from moved))
-                    where id=%s""",
-                (values, row["id"]),
-            )
+            move_to_archive(c, table, key, values, row["id"])
     # Restore the previous import fingerprint if present. Subsequent
     # manual changes and held rows retain their current source bindings.
+    targets = action.get("targets") or [action["target"]]
     for kind, values in ids.items():
         updated = [d["external_id"] for k, d in row["body"] if k == kind]
         if values or updated:
             c.execute(
                 """delete from source_bindings where kind=%s and external_id=any(%s)
-                       and revision=(select rev from changes where id=%s)""",
-                (kind, values + updated, action["target"]),
+                       and revision in (select rev from changes where id=any(%s))""",
+                (kind, values + updated, targets),
             )
         if updated:
             c.execute(
@@ -398,10 +540,14 @@ def withdraw_current(c, row, action):
               select distinct on(e.external_id) e.namespace,e.kind,e.external_id,e.checksum,m.rev
               from import_evidence e join changes m on m.id=e.change_id
               where m.status='published' and e.kind=%s and e.external_id=any(%s)
-              and m.rev<(select rev from changes where id=%s)
+              and m.rev<(select min(prior.rev) from changes prior join import_evidence ev
+                on ev.change_id=prior.id where prior.id=any(%s)
+                and ev.kind=e.kind and ev.external_id=e.external_id)
+              and not exists(select 1 from changes u where u.status='published' and
+                (u.registry_action->>'target'=m.id::text or u.registry_action->'targets' @> jsonb_build_array(m.id)))
               order by e.external_id,m.rev desc
             """,
-                (kind, updated, action["target"]),
+                (kind, updated, targets),
             )
     return affected - set(ids["flows"])
 
@@ -434,7 +580,7 @@ def prepare_publication(c, row):
         # Re-evaluate the preview under locks, including references created
         # after signing that do not advance the architecture revision.
         c.execute("""lock table systems,flows,fields,mapping,events,owner_requests,
-                     assignments,schedules in share row exclusive mode""")
+                     assignments,schedules,saved_views,scenarios in share row exclusive mode""")
         for kind in columns:
             ids = [
                 key.split(":", 1)[1]
@@ -468,7 +614,8 @@ def register(api, User, DB):
             "imports": c.execute("""select m.id,m.rev,min(e.namespace) as source,count(*) as records
               from changes m join import_evidence e on m.id=e.change_id
               where m.status='published' and m.baseline is not null and e.job is not null
-              and not exists(select from changes u where u.status='published' and u.registry_action->>'target'=m.id::text)
+              and not exists(select from changes u where u.status='published' and (u.registry_action->>'target'=m.id::text
+                 or u.registry_action->'targets' @> jsonb_build_array(m.id)))
               group by m.id order by m.rev desc""").fetchall(),
         }
 
@@ -489,10 +636,19 @@ def register(api, User, DB):
         require(user == "analyst")
         lock_current_role(c, user)
         plan = request.plan
+        org = c.execute("select rev from org for update").fetchone()
+        if plan.targets:
+            receipt = digest(request.model_dump())
+            previous = c.execute(
+                """
+                select id from changes where author=%s and registry_action->>'receipt'=%s
+                and status<>'rejected' order by id desc limit 1""",
+                (who(user), receipt),
+            ).fetchone()
+            if previous:
+                return previous
         require(
-            c.execute(
-                "select 1 from org where rev=%s for update", (plan.base,)
-            ).fetchone(),
+            org and org["rev"] == plan.base,
             "Реестр изменился. Обновите карточку",
             412,
         )
@@ -507,6 +663,20 @@ def register(api, User, DB):
             "fingerprint": request.fingerprint,
             "withdrawn": report.get("withdrawn", []),
             "protected": report.get("protected", {}),
+            **(
+                {
+                    "receipt": receipt,
+                    "revisions": report["revisions"],
+                    "conflicts": report["conflicts"],
+                }
+                if plan.targets
+                else {}
+            ),
+            **(
+                {"preserved_edits": report["preserved_edits"]}
+                if report.get("preserved_edits")
+                else {}
+            ),
         }
         result = c.execute(
             """insert into changes(base,author,body,baseline,registry_action)
@@ -523,6 +693,6 @@ def register(api, User, DB):
             c,
             user,
             "registry_" + plan.operation,
-            {"id": result["id"], "target": plan.target},
+            {"id": result["id"], "target": plan.target, "targets": plan.targets},
         )
         return result

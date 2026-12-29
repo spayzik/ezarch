@@ -8,7 +8,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
-$project='ezarch-r13-'+$Mode.ToLowerInvariant()
+$project='ezarch-r14-'+$Mode.ToLowerInvariant()
 $secure=$Mode -eq 'Enterprise'
 $port=@{Demo=56721; Empty=56722; Enterprise=56723}[$Mode]
 $dbPort=@{Demo=56571; Empty=56572; Enterprise=0}[$Mode]
@@ -32,7 +32,7 @@ function Assert-FreePort([int]$Number) {
 if ($Action -eq 'Check') {
     if ((New-LocalSecret) -notmatch '^[A-F0-9]{64}$') { throw 'Secret generation failed' }
     Assert-FreePort 0
-    if ($project -notmatch '^ezarch-r13-(demo|empty|enterprise)$') { throw 'Unexpected project name' }
+    if ($project -notmatch '^ezarch-r14-(demo|empty|enterprise)$') { throw 'Unexpected project name' }
     Write-Output "PASS $project / loopback $port"
     exit 0
 }
@@ -151,6 +151,8 @@ switch ($Action) {
             Invoke-Docker @dc exec -T db pg_restore -l $temp | Out-Null
             Invoke-Docker @dc exec -T db createdb -U postgres $target
             Invoke-Docker @dc exec -T db pg_restore -U postgres --single-transaction --exit-on-error -d $target $temp
+            Invoke-Docker @dc exec -T db psql -U postgres -d $target -v ON_ERROR_STOP=1 -c 'select quarantine_restore()' | Out-Null
+            Write-Output "Сеансы сброшены. Доступ к копии закрыт до сверки."
             Write-Output "Восстановлено в $target. Рабочая база не изменена."
         } finally { Invoke-Docker @dc exec -T db unlink $temp }
     }

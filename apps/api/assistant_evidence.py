@@ -270,6 +270,21 @@ def financial_answer(
     collection=None,
     period_days=None,
 ):
+    if tool == "license_review" and collection == "dependency":
+        found = any(
+            argument.casefold()
+            in {entry["terms"][key].casefold() for key in ("contract", "system")}
+            for entry in contracts(c, period, user=user)
+        )
+        return (
+            [],
+            (
+                "Условия лицензии не доказывают зависимости от поставщика. Сверьте услуги и возможности замены."
+                if found
+                else "Нет доступного договора за выбранный год."
+            ),
+            None,
+        )
     if tool == "license_review" and collection == "savings":
         facts, gap, refs, details = savings_report(c, user, period)
     elif tool == "license_review" and collection == "renewals":
