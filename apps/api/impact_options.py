@@ -54,12 +54,18 @@ def business(c, user, flows):
 
 
 def differences(c, old, new, flow):
-    rows = c.execute(
-        """select revision,fields,mappings from contract_versions
-        where flow=%s and revision=any(%s) order by revision""",
-        (flow, [old, new]),
-    ).fetchall()
-    require(len(rows) == 2, "Версия контракта не найдена", 404)
+    # Flow endpoints can change even when no field schema was republished.
+    # Resolve the applicable schema at each architecture revision.
+    org = c.execute("select rev from org for share").fetchone()
+    require(org and new <= org["rev"], "Версия реестра не найдена", 404)
+    rows = []
+    for rev in (old, new):
+        row = c.execute(
+            """select revision,fields,mappings from contract_versions
+            where flow=%s and revision<=%s order by revision desc limit 1""",
+            (flow, rev),
+        ).fetchone()
+        rows.append(row or {"fields": [], "mappings": []})
     result = []
 
     def diff(kind, before, after, attrs):
@@ -93,10 +99,12 @@ def differences(c, old, new, flow):
     def endpoints(rev):
         return {r["external_id"]: r for r in published(c, "flows", [flow], rev)}
 
+    before, after = endpoints(old), endpoints(new)
+    require(before and after, "Версия потока не найдена", 404)
     diff(
         "flow",
-        endpoints(old),
-        endpoints(new),
+        before,
+        after,
         ("sender", "receiver", "label", "environment", "role", "reply_to"),
     )
     diff(
@@ -187,10 +195,21 @@ def register(api, User, DB):
         ).fetchone()
         require(item, "Система не найдена", 404)
         alternatives = c.execute(
-            """select id,data->>'name' name from systems where id<>%s and
+            """select id,data->>'name' name from systems s where id<>%s and
             data->>'lifecycle' is distinct from 'archived' and (%s::text[] is null or data->>'domain'=any(%s))
-            and strpos(lower(concat_ws(' ',id,data->>'name')),lower(%s))>0 order by name,id limit 51""",
-            (system, domains, domains, q.strip()),
+            and (strpos(lower(concat_ws(' ',id,data->>'name')),lower(%s))>0
+                or (%s and exists(select from aliases where system_id=s.id and lower(alias)=lower(%s)
+                and (%s='' or environment=%s)))) order by name,id limit 51""",
+            (
+                system,
+                domains,
+                domains,
+                q.strip(),
+                user in roles[1:5],
+                q.strip(),
+                environment,
+                environment,
+            ),
         ).fetchall()
         found = c.execute(
             """select f.data from flows f join systems a on a.id=f.sender join systems b on b.id=f.receiver
@@ -213,6 +232,7 @@ def register(api, User, DB):
         for r in routes:
             r["process_links"] = process_links.get(r["external_id"], [])
         fields = []
+        links = []
         if user in roles[1:5] and flow:
             # One mapping row per published rule. Never derive field lineage from
             # matching names or a shared transport.
@@ -221,12 +241,13 @@ def register(api, User, DB):
                 (flow,),
             ).fetchall()
             details = {r["data"]["external_id"]: r["data"] for r in fields[:500]}
-            for link in c.execute(
+            links = c.execute(
                 """select l.source,l.target,l.rule from field_links l join flows src on src.id=l.origin
                 where l.destination=%s and src.data->>'environment'=%s and l.target->>'external_id'=any(%s)
                 order by l.rule->>'external_id' limit 1001""",
                 (flow, environment, list(details)),
-            ).fetchall():
+            ).fetchall()
+            for link in links[:1000]:
                 details[link["target"]["external_id"]].setdefault("origins", []).append(
                     link
                 )
@@ -237,6 +258,7 @@ def register(api, User, DB):
             "environment": environment,
             "fields": fields[:500],
             "more_fields": len(fields) > 500,
+            "more_origins": len(links) > 1000,
             "alternatives": alternatives[:50],
             "more_systems": len(alternatives) > 50,
             "routes": routes,

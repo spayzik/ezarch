@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import "./impact-diagram.css";
 
@@ -54,6 +54,16 @@ export default function ImpactDiagram({
   const [view, choose] = useState(2);
   const [selected, focus] = useState("");
   const [panel, show] = useState(false);
+  const inspector = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (panel && matchMedia("(max-width:680px)").matches) {
+      inspector.current
+        ?.querySelector("button")
+        ?.focus({ preventScroll: true });
+      inspector.current?.scrollIntoView({ block: "start" });
+    }
+  }, [panel]);
   const item = rows.find((r) => r.id === selected) ?? rows[0];
   if (!item) return <p>Нет доступных связей в выбранной среде.</p>;
   const info = (
@@ -130,7 +140,8 @@ export default function ImpactDiagram({
                 type="button"
                 className="impactPair"
                 aria-pressed={item.id === r.id}
-                onClick={() => {
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
                   focus(r.id);
                   show(true);
                 }}
@@ -153,13 +164,17 @@ export default function ImpactDiagram({
           })}
         </div>
         <div
+          ref={inspector}
           className={"impactExplanation" + (panel ? " isOpen" : "")}
           aria-live="polite"
         >
           <button
             type="button"
             className="impactBack"
-            onClick={() => show(false)}
+            onClick={() => {
+              show(false);
+              requestAnimationFrame(() => opener.current?.focus());
+            }}
           >
             ← К связям
           </button>

@@ -181,7 +181,7 @@ def compare(c, system, replacement, revision, inputs, user=None, after_id=""):
             {
                 **f,
                 "fields": row["fields"],
-                "unmapped": missing.get(row["id"], 0),
+                "unmapped": missing.get(row["id"], 0) if domains is None else None,
                 "move": move,
                 "processes": processes.get(row["id"], []),
                 "rationale": (

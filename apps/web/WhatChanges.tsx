@@ -76,7 +76,7 @@ const finance = ["finance", "director"].includes(role);
 export default function WhatChanges(props: Props) {
   if ((!technical && !finance) || !props.revision) return null;
   return (
-    <Sheet title="Что изменится?" wide>
+    <Sheet title="Что изменится?" wide className="impactLaunch">
       <Chooser {...props} />
     </Sheet>
   );
@@ -139,6 +139,7 @@ function Chooser({
             <select
               value={env}
               onChange={(e) => {
+                if (data) selectSystem(data.system.id);
                 selectEnv(e.target.value);
                 page("");
                 selectRoute("");
@@ -150,7 +151,7 @@ function Chooser({
                   "PROD",
                   "TEST",
                   "DEV",
-                  "PREPROD",
+                  ...(!finance ? ["PREPROD"] : []),
                   ...(environment ? [environment] : []),
                 ]),
               ].map((v) => (
@@ -163,7 +164,11 @@ function Chooser({
             <input
               type="search"
               value={q}
-              placeholder="Название или код системы"
+              placeholder={
+                technical
+                  ? "Название, код или точный псевдоним"
+                  : "Название или код системы"
+              }
               onChange={(e) => query(e.target.value)}
             />
           </label>
@@ -176,9 +181,9 @@ function Chooser({
           <FieldScenario
             key={route}
             options={data}
-            field={field}
+            field={route === flow ? field : undefined}
             revision={revision}
-            onBack={system ? () => selectRoute("") : undefined}
+            onBack={source ? () => selectRoute("") : undefined}
           />
         ) : (
           <>
@@ -196,13 +201,13 @@ function Chooser({
         ))}
       {data && kind === "system" && (
         <Replacement
-          key={env + ":" + data.system.id}
+          key={env + ":" + data.system.id + ":" + after}
           data={data}
           revision={revision}
           replacement={replacement}
         />
       )}
-      {data && (!route || kind === "system") && (
+      {data && (!route || (kind === "system" && !finance)) && (
         <div className="toolbar">
           {after && <button onClick={() => page("")}>К началу</button>}
           {data.next_after && (
@@ -318,6 +323,12 @@ function FieldDraft({
     target_type: type.trim(),
     revision,
   };
+  useEffect(() => {
+    if (plan)
+      document
+        .querySelector("dialog[open] .impactComparison")
+        ?.scrollIntoView({ block: "start" });
+  }, [plan]);
   const [controller] = useState(() => new AbortController());
   useEffect(() => () => controller.abort(), [controller]);
   async function calculate(offset: number, depth: number, save = false) {
@@ -533,7 +544,10 @@ function Replacement({
     return {
       id: f.external_id,
       before: [f.sender, f.receiver],
-      after: [sender, receiver],
+      after: [
+        sender,
+        move && sender === receiver ? "Внутренняя операция?" : receiver,
+      ],
       title: f.environment + " · " + f.local_code + " · " + f.label,
       owner: f.owner_group,
       reason: !move

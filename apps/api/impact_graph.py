@@ -16,7 +16,10 @@ def explain(edges, field_id, revision, direction, environment, offset, depth):
     lanes = ("downstream", "upstream") if direction == "both" else (direction,)
     todo = deque((lane, field_id, [field_id], []) for lane in lanes)
     seen = set()
+    discovered = {(lane, field_id, revision, environment) for lane in lanes}
     rows = []
+    traversed = defaultdict(list)
+    incoming = defaultdict(int)
     cycles = converges = deeper = False
     n = 0
     while todo and len(rows) <= 100:
@@ -32,6 +35,9 @@ def explain(edges, field_id, revision, direction, environment, offset, depth):
             if len(steps) >= depth:
                 deeper = True
                 continue
+            # A cycle can cross sibling paths and evade the per-path check.
+            traversed[lane, key].append((lane, dest))
+            incoming[lane, dest] += 1
             route = steps + [edge]
             chain = visited + [dest]
             if n >= offset:
@@ -39,10 +45,18 @@ def explain(edges, field_id, revision, direction, environment, offset, depth):
             n += 1
             if len(rows) > 100:
                 break
-            if (lane, dest, revision, environment) not in seen:
+            if (lane, dest, revision, environment) not in discovered:
+                discovered.add((lane, dest, revision, environment))
                 todo.append((lane, dest, chain, route))
             else:
                 converges = True
+    roots = deque(node for node in traversed if incoming[node] == 0)
+    while roots:
+        for child in traversed.get(roots.popleft(), []):
+            incoming[child] -= 1
+            if incoming[child] == 0:
+                roots.append(child)
+    cycles = cycles or any(incoming.values())
     limited = len(edges) > EDGE_LIMIT
     return {
         "revision": revision,
@@ -76,10 +90,23 @@ def walk(c, field_id, revision, direction, user, offset=0, environment=None, dep
            and (%s::text is null or a.data->>'environment'=%s)"""
         bindings.extend([environment, environment])
     else:
-        environment_rule = ""
+        # Never combine historical PROD and TEST just because IDs or labels match.
+        scope = """join past a on a.code=m->>'origin'
+                join past b on b.code=m->>'destination'"""
+        environment_rule = "and a.env=b.env"
+    past = ""
+    if not current:
+        past = """past as (
+           select distinct on (d->1->>'external_id') d->1->>'external_id' as code,
+              d->1->>'environment' as env from changes ch
+              cross join lateral jsonb_array_elements(ch.body) d
+           where status='published' and rev<=%s and d->>0='flows'
+           order by d->1->>'external_id',ch.rev desc
+        ),"""
+        bindings.insert(0, revision)
     records = c.execute(
         f"""
-        with versions as (
+        with {past} versions as (
            select distinct on (flow) flow,mappings from {source}
            where revision<=%s order by flow,revision desc
         )

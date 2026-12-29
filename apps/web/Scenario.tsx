@@ -2,6 +2,9 @@ import ImpactDiagram, { mapRoute } from "./ImpactDiagram";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { api } from "./main";
+import { useMapData } from "./MapContext";
+import { role } from "./auth";
+import { type ProcessLink } from "./ImpactDiagram";
 type Inputs = Record<string, string>;
 export type Plan = {
   system: string;
@@ -79,7 +82,19 @@ const decisions: Inputs = {
   hold: "Отложить",
   reject: "Отклонить",
 };
-function Comparison({ plan }: { plan: Plan }) {
+function Comparison({ plan, live = false }: { plan: Plan; live?: boolean }) {
+  const { data: context } = useMapData<{
+    routes: { external_id: string; process_links: ProcessLink[] }[];
+  }>(
+    role === "director" && live
+      ? "impact/options?" +
+          new URLSearchParams({
+            system: plan.system,
+            revision: String(plan.base),
+            environment: plan.inputs?.environment || "",
+          })
+      : "",
+  );
   if (!plan.inputs) return <p>Сохранён ранний вариант без расчёта затрат</p>;
   return (
     <>
@@ -146,7 +161,13 @@ function Comparison({ plan }: { plan: Plan }) {
           id: f.external_id,
           title: f.local_code + " · " + f.interaction_name,
           before: [f.sender, f.receiver],
-          after: [f.next_sender, f.next_receiver],
+          after: [
+            f.next_sender,
+            f.internal && f.move ? "Внутренняя операция?" : f.next_receiver,
+          ],
+          processes: context?.routes.find(
+            (item) => item.external_id === f.external_id,
+          )?.process_links,
           owner: f.owner_group,
           reason: f.rationale || "Требуется проверка",
           links: [
@@ -188,30 +209,29 @@ function Comparison({ plan }: { plan: Plan }) {
             План и ставки приняты постоянными. Переходные расходы учтены в
             первый год.
           </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Год</th>
-                <th>Сохранение</th>
-                <th>Перенос</th>
-                <th>Разница с начала</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.projection.map((pt) => (
-                <tr key={pt.year}>
-                  <td data-label="Год">{pt.year}</td>
-                  <td data-label="Сохранение">{rub(pt.keep)}</td>
-                  <td data-label="Перенос">{rub(pt.transfer)}</td>
-                  <td data-label="Разница с начала">
-                    {pt.year === plan.projection![0].year
-                      ? "См. разницу за первый год"
-                      : rub(pt.cumulative)}
-                  </td>
+          {plan.projection.length > 1 && (
+            <table>
+              <caption>Со второго года</caption>
+              <thead>
+                <tr>
+                  <th>Год</th>
+                  <th>Сохранение</th>
+                  <th>Перенос</th>
+                  <th>Разница с начала</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {plan.projection.slice(1).map((pt) => (
+                  <tr key={pt.year}>
+                    <td data-label="Год">{pt.year}</td>
+                    <td data-label="Сохранение">{rub(pt.keep)}</td>
+                    <td data-label="Перенос">{rub(pt.transfer)}</td>
+                    <td data-label="Разница с начала">{rub(pt.cumulative)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       ) : null}
       <div
@@ -556,7 +576,7 @@ export default function Scenario({
         </fieldset>
         {plan && (
           <>
-            <Comparison plan={plan} />
+            <Comparison plan={plan} live />
             <button className="primary" value="save" disabled={busy}>
               Сохранить вариант
             </button>

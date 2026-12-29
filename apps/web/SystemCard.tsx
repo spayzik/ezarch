@@ -240,10 +240,6 @@ export default function SystemCard({
                         } as Row
                       )[card.data.criticality] || "Не указана"}
                     </dd>
-                    <dt>UUID</dt>
-                    <dd>
-                      <code>{card.uid}</code>
-                    </dd>
                   </dl>
                 </section>
                 <section>

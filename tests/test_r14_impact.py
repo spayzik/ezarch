@@ -94,3 +94,58 @@ def test_crm_scopes_and_draft():
         )
     assert read("impact/options?system=CRM&revision=1", "director").status_code == 404
     assert post(preview, "director", values).status_code == 404
+
+
+def test_crm_draft_preserves_registry_and_requires_approval():
+    start()
+    payload = {
+        "system": "CRM",
+        "replacement": "MDM",
+        "revision": 1,
+        "transfer": ["F-B1"],
+        "environment": "PROD",
+    }
+    assert (
+        post(
+            "impact/transfer/propose", "analyst", {**payload, "environment": "TEST"}
+        ).status_code
+        == 409
+    )
+    draft = post("impact/transfer/propose", "analyst", payload)
+    assert draft.is_success, draft.text
+    assert read("state").json()["org"]["rev"] == 1
+    assert publish(draft.json()["id"]) == 200
+    diff = read("impact/changes?flow=F-B1&older=1&newer=2").json()
+    assert any(
+        r["kind"] == "flow" and "MDM" in r["after"].values()
+        for r in diff["differences"]
+    )
+    assert post("impact/transfer/propose", "analyst", payload).status_code == 409
+
+
+def test_reachable_paths_are_bounded_by_direction_depth_and_edges():
+    from apps.api.impact_graph import explain
+
+    def edge(a, b):
+        return {"source": {"external_id": a}, "target": {"external_id": b}}
+
+    links = [edge(a, b) for a, b in ("AB", "AC", "BD", "CD", "DA", "DE", "FA")]
+    walk = explain(links, "A", 1, "downstream", "PROD", 0, 8)
+    assert walk["cycles"] and walk["intersections"]
+    assert [p["visited"] for p in walk["paths"]] == [
+        list(path) for path in ["AB", "AC", "ABD", "ACD", "ABDE"]
+    ]
+    limited = explain(links, "A", 1, "downstream", "PROD", 0, 1)
+    assert len(limited["paths"]) == 2 and limited["truncated"] and limited["deeper"]
+    many = [edge("A", str(i)) for i in range(120)]
+    first, second = [
+        explain(many, "A", 1, "both", "PROD", skip, 8) for skip in [0, 100]
+    ]
+    assert first["more"] and not second["more"]
+    assert len({p["visited"][-1] for p in first["paths"] + second["paths"]}) == 120
+
+    sideways = [edge(a, b) for a, b in ("AB", "AC", "BC", "CB")]
+    assert explain(sideways, "A", 1, "downstream", "PROD", 0, 8)["cycles"]
+    parallel = [edge("A", "B"), edge("A", "B"), edge("B", "C")]
+    result = explain(parallel, "A", 1, "downstream", "PROD", 0, 8)
+    assert len(result["paths"]) == 3 and not result["cycles"]

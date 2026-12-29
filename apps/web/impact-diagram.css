@@ -209,3 +209,23 @@
     font-size: 12px;
   }
 }
+.sheet:has(.impactComparison) [aria-pressed="true"]:not(.impactPair),
+.sheetBody .impactDecision button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  border-color: #a6c1ed;
+}
+.impactLaunch {
+  margin: 4px 0;
+}
+.impactCompareHead {
+  padding: 10px 0;
+}
+.impactYears caption {
+  text-align: left;
+  color: var(--muted);
+  padding: 4px 0 8px;
+}
+.impactExplanation {
+  scroll-margin: 10px;
+}
