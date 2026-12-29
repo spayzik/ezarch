@@ -232,7 +232,7 @@ export async function revoke({accounts, admin, roles, analyst, open, baseURL, ev
   // Both tabs need an actual protected predecessor, not about:blank.
   for(const tab of [reader,second]){
     await tab.goto("/systems/CRM");
-    await tab.locator("main h1").first().waitFor();
+    await tab.locator("main h1").filter({hasText:/^CRM$/}).first().waitFor();
     assert.match(await tab.locator("main").innerText(),/CRM/);
   }
   await reader.goto("/assistant");
